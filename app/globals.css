@@ -175,61 +175,63 @@
     );
 
     /* ======================================================================
-       VARIABEL KHUSUS EKOSISTEM MATERI & SIMULATOR MOBILE SISWA
+       VARIABEL KHUSUS EKOSISTEM MATERI & SIMULATOR MOBILE SISWA (SANDOW UI)
        ====================================================================== */
-    --materi-canvas-bg: #f3f6f4;
+    --materi-canvas-bg: #f6f5f2;
     --materi-card-solid: #ffffff;
-    --materi-card-secondary: #ebf0ed;
-    --materi-card-subtle: #e2e9e5;
-    --materi-card-border: rgba(18, 32, 26, 0.09);
-    --materi-card-border-strong: rgba(31, 122, 92, 0.28);
+    --materi-card-secondary: #f2f1ed;
+    --materi-card-subtle: #eae8e3;
+    --materi-card-border: rgba(20, 20, 20, 0.07);
+    --materi-card-border-strong: rgba(255, 100, 34, 0.38);
 
-    --materi-dark-panel: #13211c;
-    --materi-dark-panel-ultra: #0c1713;
-    --materi-dark-panel-sub: #1b2e27;
+    --materi-dark-panel: #141414;
+    --materi-dark-panel-ultra: #0a0a0a;
+    --materi-dark-panel-sub: #222222;
 
-    --materi-text-primary: #14120e;
-    --materi-text-secondary: #44403c;
-    --materi-text-muted: #52635b;
+    --materi-text-primary: #141414;
+    --materi-text-secondary: #3f3f46;
+    --materi-text-muted: #71717a;
 
-    --materi-accent-primary: #1f7a5c;
-    --materi-accent-primary-soft: #d1fae5;
-    --materi-accent-primary-text: #065f46;
-    --materi-accent-orange: #ea580c;
-    --materi-accent-orange-soft: #ffedd5;
-    --materi-accent-gold: #d99b26;
+    --materi-accent-primary: #141414;
+    --materi-accent-primary-soft: #fff3ed;
+    --materi-accent-primary-text: #c2410c;
+    --materi-accent-orange: #ff6422;
+    --materi-accent-orange-soft: #fff0e8;
+    --materi-accent-blue: #2563eb;
+    --materi-accent-blue-soft: #eff6ff;
+    --materi-accent-gold: #f59e0b;
     --materi-accent-gold-bright: #facc15;
     --materi-accent-gold-soft: #fef3c7;
     --materi-accent-sky: #0284c7;
     --materi-accent-violet: #7c3aed;
 
-    --materi-bento-0-bg: #e6f5ed;
-    --materi-bento-0-border: #a7f3d0;
-    --materi-bento-1-bg: #fef9c3;
-    --materi-bento-1-border: #fde047;
-    --materi-bento-2-bg: #e0f2fe;
-    --materi-bento-2-border: #bae6fd;
-    --materi-bento-3-bg: #ffedd5;
-    --materi-bento-3-border: #fdba74;
+    --materi-bento-0-bg: #fff5f0;
+    --materi-bento-0-border: #ffd8c4;
+    --materi-bento-1-bg: #eff6ff;
+    --materi-bento-1-border: #bfdbfe;
+    --materi-bento-2-bg: #f4f4f5;
+    --materi-bento-2-border: #e4e4e7;
+    --materi-bento-3-bg: #fefce8;
+    --materi-bento-3-border: #fef08a;
 
-    --materi-tint-emerald-bg: #dcfce7;
-    --materi-tint-emerald-border: #86efac;
+    --materi-tint-emerald-bg: #ecfdf5;
+    --materi-tint-emerald-border: #a7f3d0;
     --materi-tint-emerald-text: #065f46;
 
-    --materi-tint-sky-bg: #e0f2fe;
-    --materi-tint-sky-border: #7dd3fc;
-    --materi-tint-sky-text: #075985;
+    --materi-tint-sky-bg: #eff6ff;
+    --materi-tint-sky-border: #bfdbfe;
+    --materi-tint-sky-text: #1d4ed8;
 
-    --materi-tint-amber-bg: #fef3c7;
-    --materi-tint-amber-border: #fde047;
-    --materi-tint-amber-text: #78350f;
+    --materi-tint-amber-bg: #fff7ed;
+    --materi-tint-amber-border: #fed7aa;
+    --materi-tint-amber-text: #c2410c;
 
-    --materi-tint-rose-bg: #ffe4e6;
-    --materi-tint-rose-border: #fda4af;
-    --materi-tint-rose-text: #9f1239;
+    --materi-tint-rose-bg: #fff1f2;
+    --materi-tint-rose-border: #fecdd3;
+    --materi-tint-rose-text: #be123c;
 
-    --materi-tint-violet-bg: #f3e8ff;
-    --materi-tint-violet-border: #d8b4fe;
+    --materi-tint-violet-bg: #f5f3ff;
+    --materi-tint-violet-border: #ddd6fe;
     --materi-tint-violet-text: #5b21b6;
   }
 
@@ -363,7 +365,6 @@
     --bento-3-bg: #f1f5f3;
     --bento-3-border: #cbd5d0;
 
-    /* Gradasi dihilangkan total sesuai instruksi */
     --ref-stripe-pattern: none;
   }
 
@@ -399,7 +400,6 @@
     --bento-3-bg: #141c19;
     --bento-3-border: rgba(148, 163, 184, 0.2);
 
-    /* Gradasi dihilangkan total sesuai instruksi */
     --ref-stripe-pattern: none;
   }
 
@@ -725,29 +725,30 @@
   }
 
   /* ==========================================================================
-     3. SISTEM DESAIN KHUSUS STUDIO MATERI & MOCKUP HP UTUH
+     3. SISTEM DESAIN KHUSUS STUDIO MATERI & MOCKUP HP UTUH (SANDOW MOBILE UI)
      ========================================================================== */
   .materi-device-stage {
-    background-color: var(--ref-card-subtle);
-    background-image: linear-gradient(var(--ref-card-border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--ref-card-border) 1px, transparent 1px);
-    background-size: 20px 20px;
+    background: radial-gradient(circle at 50% 25%, #fff5ec 0%, #f3ece2 60%, #ebe3d7 100%);
     flex: 1 1 0% !important;
     min-height: 0 !important;
     overflow: hidden !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    padding: 0.85rem !important;
+    padding: 0.9rem !important;
+  }
+
+  .dark .materi-device-stage {
+    background: radial-gradient(circle at 50% 25%, #1f1914 0%, #12100d 75%);
   }
 
   .materi-device-viewport {
-    background-color: var(--materi-canvas-bg);
-    color: var(--materi-text-primary);
-    border: 8px solid #13211c;
-    border-radius: 2.25rem;
-    box-shadow: 0 20px 50px -12px rgba(12, 23, 19, 0.35),
-      0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+    background-color: #f7f6f2;
+    color: #141414;
+    border: 9px solid #141414;
+    border-radius: 2.75rem;
+    box-shadow: 0 26px 60px -14px rgba(20, 18, 14, 0.34),
+      0 0 0 1px rgba(255, 255, 255, 0.14) inset;
     transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
       max-width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     height: 100% !important;
@@ -760,57 +761,111 @@
   }
 
   .materi-phone-screen {
+    background-color: #f7f6f2;
+    color: #141414;
     flex: 1 1 0% !important;
     min-height: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     scroll-behavior: smooth;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(19, 33, 28, 0.28) transparent;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   .materi-phone-screen::-webkit-scrollbar {
-    width: 4px;
-  }
-  .materi-phone-screen::-webkit-scrollbar-thumb {
-    background-color: rgba(19, 33, 28, 0.28);
-    border-radius: 9999px;
+    display: none;
+    width: 0;
   }
 
   .materi-viewport-320 { width: 100%; max-width: 320px; }
   .materi-viewport-375 { width: 100%; max-width: 375px; }
   .materi-viewport-425 { width: 100%; max-width: 425px; }
-  .materi-viewport-768 { width: 100%; max-width: 100%; border-radius: 1.5rem; }
+  .materi-viewport-768 { width: 100%; max-width: 100%; border-radius: 1.75rem; }
 
+  /* Kartu Mengambang Sandow (Putih Bersih + Sudut 28px + Bayangan Halus) */
   .materi-floating-card {
-    background-color: var(--materi-card-solid);
-    border: 1px solid var(--materi-card-border);
-    box-shadow: 0 14px 30px -10px rgba(18, 32, 26, 0.12);
-    color: var(--materi-text-primary);
+    background-color: #ffffff;
+    border: 1px solid rgba(20, 20, 20, 0.06);
+    border-radius: 1.75rem;
+    box-shadow: 0 16px 36px -12px rgba(20, 20, 20, 0.09);
+    color: #141414;
   }
 
+  /* Filter Pill Sandow (Hitam Pekat & Oranye Enerjik) */
   .materi-pill-orange-active {
-    background-color: var(--materi-accent-orange);
+    background-color: #141414;
     color: #ffffff;
-    border: 1px solid var(--materi-accent-orange);
+    border: 1px solid #141414;
+    box-shadow: 0 6px 16px -4px rgba(20, 20, 20, 0.25);
   }
 
   .materi-pill-idle {
-    background-color: var(--materi-card-solid);
-    color: var(--materi-text-muted);
-    border: 1px solid var(--materi-card-border);
+    background-color: #ffffff;
+    color: #71717a;
+    border: 1px solid rgba(20, 20, 20, 0.08);
   }
 
+  /* Komponen Input & Pilihan Interaktif Gaya Sandow (Double-Ring Orange Glow) */
+  .sandow-option-card {
+    background-color: #f4f3ef;
+    border: 1.5px solid transparent;
+    border-radius: 1.15rem;
+    color: #141414;
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sandow-option-card:hover {
+    background-color: #efede7;
+  }
+  .sandow-option-card-active {
+    background-color: #fff6f1;
+    border: 1.5px solid #ff6422;
+    box-shadow: 0 0 0 3px rgba(255, 100, 34, 0.14);
+    color: #141414;
+  }
+
+  /* Tombol Hitam Pill Sandow ("Continue ->" / Action Button) */
+  .sandow-dark-pill-btn {
+    background-color: #141414;
+    color: #ffffff;
+    border-radius: 9999px;
+    font-weight: 700;
+    box-shadow: 0 10px 24px -6px rgba(20, 20, 20, 0.32);
+    transition: transform 0.2s ease, background-color 0.2s ease;
+  }
+  .sandow-dark-pill-btn:hover {
+    background-color: #262626;
+    transform: translateY(-1px);
+  }
+
+  /* Lingkaran Aksen Oranye Sandow */
+  .sandow-orange-badge {
+    background-color: #ff6422;
+    color: #ffffff;
+    box-shadow: 0 6px 16px -3px rgba(255, 100, 34, 0.45);
+  }
+
+  /* Lingkaran Aksen Cobalt Blue Sandow */
+  .sandow-blue-badge {
+    background-color: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 6px 16px -3px rgba(37, 99, 235, 0.38);
+  }
+
+  /* Blok Identitas CP/TP Gaya Sandow */
   .materi-block-cptp {
-    background-color: var(--materi-bento-0-bg);
-    border: 1px solid var(--materi-bento-0-border);
-    color: var(--materi-text-primary);
+    background-color: #ffffff;
+    border: 1.5px solid rgba(20, 20, 20, 0.08);
+    border-radius: 1.5rem;
+    box-shadow: 0 10px 26px -10px rgba(20, 20, 20, 0.06);
+    color: #141414;
   }
 
+  /* Blok Rumus & Kalkulasi Gaya Sandow (Warm Peach / Orange Accent) */
   .materi-block-formula {
-    background-color: var(--materi-card-secondary);
-    border: 1px solid var(--materi-card-border-strong);
-    color: var(--materi-text-primary);
+    background-color: #fff8f4;
+    border: 1.5px solid #ffd8c4;
+    border-radius: 1.5rem;
+    color: #141414;
   }
 
   .materi-formula-fraction {
@@ -819,42 +874,45 @@
     align-items: center;
     vertical-align: middle;
     text-align: center;
-    padding: 0 0.35rem;
+    padding: 0 0.4rem;
   }
 
   .materi-formula-numerator {
-    border-bottom: 1.5px solid var(--materi-text-primary);
-    padding: 0 0.35rem 0.15rem;
-    font-weight: 700;
+    border-bottom: 2px solid #141414;
+    padding: 0 0.4rem 0.2rem;
+    font-weight: 800;
   }
 
   .materi-formula-denominator {
-    padding: 0.15rem 0.35rem 0;
-    font-weight: 700;
+    padding: 0.2rem 0.4rem 0;
+    font-weight: 800;
   }
 
   .materi-block-procedure {
-    background-color: var(--materi-card-solid);
-    border: 1px solid var(--materi-card-border);
-    color: var(--materi-text-primary);
+    background-color: #ffffff;
+    border: 1px solid rgba(20, 20, 20, 0.08);
+    border-radius: 1.5rem;
+    color: #141414;
   }
 
   .materi-procedure-invalid-box {
-    background-color: var(--materi-tint-rose-bg);
-    border: 1px solid var(--materi-tint-rose-border);
-    color: var(--materi-tint-rose-text);
+    background-color: #fff1f2;
+    border: 1.5px solid #fecdd3;
+    border-radius: 1rem;
+    color: #be123c;
   }
 
   .materi-table-summary-bar {
-    background-color: var(--materi-dark-panel);
+    background-color: #141414;
     color: #ffffff;
-    border-top: 2px solid var(--materi-accent-gold-bright);
+    border-top: 2px solid #ff6422;
   }
 
   .materi-block-glossary-card {
-    background-color: var(--materi-canvas-bg);
-    border: 1px solid var(--materi-card-border);
-    color: var(--materi-text-primary);
+    background-color: #f4f3ef;
+    border: 1px solid rgba(20, 20, 20, 0.07);
+    border-radius: 1.15rem;
+    color: #141414;
   }
 }
 
