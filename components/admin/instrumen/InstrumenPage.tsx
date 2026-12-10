@@ -1,15 +1,15 @@
 // @ts-nocheck
 "use client";
 
+import DynamicIsland, {
+  useDynamicIsland,
+} from "@/components/shared/DynamicIsland";
 import { supabase } from "@/lib/supabase";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
-  AlertCircle,
   ArrowLeft,
   ArrowUpRight,
-  Bell,
-  CheckCircle2,
   ChevronDown,
   Database,
   Download,
@@ -17,28 +17,27 @@ import {
   FileText,
   LayoutTemplate,
   Plus,
+  RefreshCw,
+  Save,
   SlidersHorizontal,
   Target,
-  Trash2
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { toast } from "sonner";
+import { BENTO_SHOWCASE_CLASSES } from "../adminShared";
 
-interface IslandNotification {
-  id: number;
-  message: string;
-  subtitle?: string;
-  type: "success" | "error" | "info";
-}
+const MOBILE_FLUID_EASE = [0.22, 1, 0.36, 1] as const;
 
-const BENTO_SHOWCASE_CLASSES = [
-  "bento-showcase-0",
-  "bento-showcase-1",
-  "bento-showcase-2",
-  "bento-showcase-3",
-];
+const staggerReveal = (index: number) => ({
+  initial: { opacity: 0, y: 14 },
+  animate: { opacity: 1, y: 0 },
+  transition: {
+    duration: 0.44,
+    delay: Math.min(index, 10) * 0.052,
+    ease: MOBILE_FLUID_EASE,
+  },
+});
 
 const getRomanGrade = (grade: number) => {
   if (grade === 11) return "XI";
@@ -52,41 +51,19 @@ export default function InstrumenPage() {
     setMounted(true);
   }, []);
 
+  const { islandAlert, triggerDynamicIsland, dismissDynamicIsland } =
+    useDynamicIsland();
+
   const [activeGrade, setActiveGrade] = useState<number>(10);
   const [allInstruments, setAllInstruments] = useState<any[]>([]);
   const [gradeQuestions, setGradeQuestions] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [lastSyncTime, setLastSyncTime] = useState<string>("");
 
   const [viewMode, setViewMode] = useState<"view" | "form">("view");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Dynamic Island Alert State
-  const [islandAlert, setIslandAlert] = useState<IslandNotification | null>(
-    null
-  );
-  const islandTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  const triggerDynamicIsland = useCallback(
-    (
-      message: string,
-      subtitle?: string,
-      type: "success" | "error" | "info" = "info"
-    ) => {
-      if (islandTimerRef.current) clearTimeout(islandTimerRef.current);
-      setIslandAlert({
-        id: Date.now(),
-        message,
-        subtitle,
-        type,
-      });
-      islandTimerRef.current = setTimeout(() => {
-        setIslandAlert(null);
-      }, 3400);
-    },
-    []
-  );
-
-  // State Kontrol Visual
+  const [selectedTpCode, setSelectedTpCode] = useState<string | null>(null);
   const [gaugeMode, setGaugeMode] = useState<"completeness" | "tp" | "bank">(
     "completeness"
   );
@@ -96,7 +73,6 @@ export default function InstrumenPage() {
   const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
   const quickMenuRef = useRef<HTMLDivElement>(null);
 
-  // State Form Editor
   const [formData, setFormData] = useState({
     id: "",
     fase: "E",
@@ -124,52 +100,69 @@ export default function InstrumenPage() {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
-  const fetchInstrumentData = async () => {
-    setIsLoading(true);
-    try {
-      const [instRes, evalRes] = await Promise.all([
-        supabase
-          .from("master_instruments")
-          .select("*")
-          .order("grade_level", { ascending: true }),
-        supabase
-          .from("master_evaluations")
-          .select(
-            "id, grade_level, type, question_bank(id, learning_objective_code)"
-          )
-          .eq("grade_level", activeGrade),
-      ]);
+  const fetchInstrumentData = useCallback(
+    async (notifySuccess = false) => {
+      setIsLoading(true);
+      try {
+        const [instRes, evalRes] = await Promise.all([
+          supabase
+            .from("master_instruments")
+            .select("*")
+            .order("grade_level", { ascending: true }),
+          supabase
+            .from("master_evaluations")
+            .select(
+              "id, grade_level, type, question_bank(id, learning_objective_code)"
+            )
+            .eq("grade_level", activeGrade),
+        ]);
 
-      if (instRes.error) throw instRes.error;
-      setAllInstruments(instRes.data || []);
+        if (instRes.error) throw instRes.error;
+        setAllInstruments(instRes.data || []);
 
-      const qList: any[] = [];
-      (evalRes.data || []).forEach((ev: any) => {
-        if (Array.isArray(ev.question_bank)) {
-          ev.question_bank.forEach((q: any) => {
-            qList.push({
-              ...q,
-              eval_type: ev.type,
+        const qList: any[] = [];
+        (evalRes.data || []).forEach((ev: any) => {
+          if (Array.isArray(ev.question_bank)) {
+            ev.question_bank.forEach((q: any) => {
+              qList.push({
+                ...q,
+                eval_type: String(ev.type || "").toLowerCase(),
+              });
             });
-          });
+          }
+        });
+        setGradeQuestions(qList);
+
+        const nowStr = new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        setLastSyncTime(nowStr);
+
+        if (notifySuccess) {
+          triggerDynamicIsland(
+            "Kisi-Kisi Diperbarui",
+            `Pembaruan selesai pukul ${nowStr} WIB.`,
+            "success"
+          );
         }
-      });
-      setGradeQuestions(qList);
-    } catch (error: any) {
-      toast.error("Gagal menarik data rancangan & instrumen");
-      triggerDynamicIsland(
-        "Gagal Memuat Rancangan",
-        "Periksa sambungan ke tabel master_instruments.",
-        "error"
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      } catch {
+        triggerDynamicIsland(
+          "Gagal Memuat Kisi-Kisi",
+          "Periksa koneksi internet lalu tekan Muat Ulang.",
+          "error"
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [activeGrade, triggerDynamicIsland]
+  );
 
   useEffect(() => {
-    if (viewMode === "view") fetchInstrumentData();
-  }, [activeGrade, viewMode]);
+    setSelectedTpCode(null);
+    if (viewMode === "view") fetchInstrumentData(false);
+  }, [activeGrade, viewMode, fetchInstrumentData]);
 
   const instrument = useMemo(() => {
     return (
@@ -205,21 +198,22 @@ export default function InstrumenPage() {
     return [];
   }, [instrument]);
 
-  // Hitung jumlah butir soal di question_bank yang terhubung ke setiap kode TP
-  const questionCountByTpCode = useMemo(() => {
-    const map: Record<string, number> = {};
+  const questionStatsByTpCode = useMemo(() => {
+    const map: Record<string, { total: number; pre: number; post: number }> =
+      {};
     gradeQuestions.forEach((q) => {
       const code = String(q.learning_objective_code || "")
         .trim()
         .toUpperCase();
-      if (code) {
-        map[code] = (map[code] || 0) + 1;
-      }
+      if (!code) return;
+      if (!map[code]) map[code] = { total: 0, pre: 0, post: 0 };
+      map[code].total += 1;
+      if (q.eval_type.includes("post")) map[code].post += 1;
+      else map[code].pre += 1;
     });
     return map;
   }, [gradeQuestions]);
 
-  // Persentase kelengkapan atribut dokumen instrumen pada kelas aktif
   const documentCompletenessPct = useMemo(() => {
     if (!instrument) return 0;
     let score = 0;
@@ -248,12 +242,7 @@ export default function InstrumenPage() {
               code: o.code || "",
               text: o.text || "",
             }))
-          : [
-              {
-                code: `${roman}-1`,
-                text: "",
-              },
-            ]
+          : [{ code: `${roman}-1`, text: "" }]
       );
       setMappings(
         parsedMappings.length > 0
@@ -271,26 +260,15 @@ export default function InstrumenPage() {
         base_rationale: "",
         instrument_description: "",
       });
-      setObjectives([
-        {
-          code: `${roman}-1`,
-          text: "",
-        },
-      ]);
+      setObjectives([{ code: `${roman}-1`, text: "" }]);
       setMappings([{ code: `IND-${activeGrade}.1`, desc: "" }]);
     }
     setViewMode("form");
-    triggerDynamicIsland(
-      `Editor Kurikulum Kelas ${activeGrade}`,
-      `Fase ${
-        activeGrade === 10 ? "E" : "F"
-      } · Susun CP, TP, dan Kisi-kisi Indikator.`,
-      "info"
-    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
     const cleanObjectives = objectives.filter(
       (o) => o.code.trim() || o.text.trim()
@@ -312,31 +290,38 @@ export default function InstrumenPage() {
 
     try {
       if (formData.id) {
-        const { error } = await supabase
+        const { data, error } = await supabase
           .from("master_instruments")
           .update(payload)
-          .eq("id", formData.id);
+          .eq("id", formData.id)
+          .select();
         if (error) throw error;
+        if (!data || data.length === 0) {
+          const upsertRes = await supabase
+            .from("master_instruments")
+            .upsert([{ id: formData.id, ...payload }], {
+              onConflict: "grade_level",
+            })
+            .select();
+          if (upsertRes.error) throw upsertRes.error;
+        }
       } else {
         const { error } = await supabase
           .from("master_instruments")
-          .insert([payload]);
+          .upsert([payload], { onConflict: "grade_level" });
         if (error) throw error;
       }
-      toast.success(
-        `Rancangan & Instrumen Kelas ${activeGrade} berhasil disimpan!`
-      );
+
       triggerDynamicIsland(
-        "Rancangan Kurikulum Tersimpan",
-        `Kelas ${activeGrade} (Fase ${payload.fase}) · ${cleanObjectives.length} TP & ${cleanMappings.length} Indikator.`,
+        "Kisi-Kisi Tersimpan",
+        `Kelas ${activeGrade} (Fase ${payload.fase}) · ${cleanObjectives.length} Tujuan & ${cleanMappings.length} Indikator berhasil disimpan.`,
         "success"
       );
       setViewMode("view");
     } catch (err: any) {
-      toast.error("Gagal menyimpan rancangan: " + (err?.message || ""));
       triggerDynamicIsland(
-        "Gagal Menyimpan Rancangan",
-        err?.message || "Periksa kebijakan RLS pada master_instruments.",
+        "Gagal Menyimpan Kisi-Kisi",
+        err?.message || "Periksa koneksi internet lalu coba lagi.",
         "error"
       );
     } finally {
@@ -348,20 +333,20 @@ export default function InstrumenPage() {
     if (!instrument) {
       triggerDynamicIsland(
         "Dokumen Belum Tersedia",
-        `Belum ada rancangan kurikulum untuk Kelas ${activeGrade}.`,
+        `Belum ada kisi-kisi pembelajaran untuk Kelas ${activeGrade}.`,
         "error"
       );
       return;
     }
     const lines = [
-      `RANCANGAN & INSTRUMEN KURIKULUM PJOK KELAS ${activeGrade} (FASE ${instrument.fase})`,
+      `CAPAIAN & KISI-KISI PEMBELAJARAN PJOK KELAS ${activeGrade} (FASE ${instrument.fase})`,
       `====================================================================`,
       `Fokus Unit: ${instrument.focus_unit || "-"}`,
       ``,
       `1. LANDASAN RASIONAL PEMBELAJARAN:`,
       `${instrument.base_rationale || "-"}`,
       ``,
-      `2. DESKRIPSI INSTRUMEN & KISI-KISI:`,
+      `2. DESKRIPSI KISI-KISI PENILAIAN:`,
       `${instrument.instrument_description || "-"}`,
       ``,
       `3. DAFTAR TUJUAN PEMBELAJARAN (TP):`,
@@ -369,7 +354,7 @@ export default function InstrumenPage() {
         (o: any, idx: number) => `   ${idx + 1}. [${o.code}] ${o.text}`
       ),
       ``,
-      `4. PEMETAAN INDIKATOR INSTRUMEN:`,
+      `4. PEMETAAN INDIKATOR PENILAIAN:`,
       ...parsedMappings.map(
         (m: any, idx: number) => `   ${idx + 1}. [${m.code}] ${m.desc}`
       ),
@@ -380,175 +365,117 @@ export default function InstrumenPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Instrumen_Kurikulum_Kelas_${activeGrade}_Fase_${instrument.fase}.txt`;
+    a.download = `Kisi_Kisi_Kurikulum_Kelas_${activeGrade}_Fase_${instrument.fase}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     triggerDynamicIsland(
-      "Dokumen Rancangan Diunduh",
-      `Berkas Instrumen Kelas ${activeGrade} (Fase ${instrument.fase}) berhasil diekspor.`,
+      "Dokumen Kisi-Kisi Diunduh",
+      `Kisi-kisi Kelas ${activeGrade} (Fase ${instrument.fase}) siap dibuka atau dicetak.`,
       "success"
     );
   };
 
   if (!mounted) return null;
 
-  const renderDynamicIsland = () => {
-    if (typeof document === 'undefined') return null;
-    return createPortal(
-      <AnimatePresence>
-        {islandAlert && (
-          <div className="fixed top-5 left-0 right-0 z-[9999] flex justify-center pointer-events-none px-4">
-            <motion.div
-              key={islandAlert.id}
-              initial={{ opacity: 0, scale: 0.86, y: -18 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.9, y: -12 }}
-              transition={{
-                type: "spring",
-                stiffness: 420,
-                damping: 26,
-              }}
-              onClick={() => setIslandAlert(null)}
-              className={`pointer-events-auto cursor-pointer flex items-center gap-3 px-4 py-3 rounded-[28px] min-w-[220px] max-w-[420px] dynamic-island-shell ${
-                islandAlert.type === "success"
-                  ? "dynamic-island-success"
-                  : islandAlert.type === "error"
-                  ? "dynamic-island-error"
-                  : "dynamic-island-info"
-              }`}
-            >
-              <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                  islandAlert.type === "success"
-                    ? "dynamic-island-icon-success"
-                    : islandAlert.type === "error"
-                    ? "dynamic-island-icon-error"
-                    : "dynamic-island-icon-info"
-                }`}
-              >
-                {islandAlert.type === "success" ? (
-                  <CheckCircle2 size={16} />
-                ) : islandAlert.type === "error" ? (
-                  <AlertCircle size={16} />
-                ) : (
-                  <Bell size={16} />
-                )}
-              </div>
-              <div className="min-w-0 pr-2">
-                <p className="text-xs font-bold text-white leading-tight truncate">
-                  {islandAlert.message}
-                </p>
-                {islandAlert.subtitle && (
-                  <p className="text-[11px] font-medium text-white/70 truncate mt-0.5">
-                    {islandAlert.subtitle}
-                  </p>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>,
-      document.body
-    );
-  };
+  const romanActive = getRomanGrade(activeGrade);
 
   // ==========================================================================
-  // MODE FORM: FULL-WIDTH ARCHITECTURAL EDITOR
+  // MODE FORM: SUNTING KISI-KISI & TUJUAN PEMBELAJARAN (RAMAH HP 320PX+)
   // ==========================================================================
   if (viewMode === "form") {
-    const roman = getRomanGrade(activeGrade);
-
     return (
-      <div className="edufit-admin-theme w-full pt-2 pb-20 animate-in fade-in slide-in-from-bottom-8 duration-700 relative">
-        {renderDynamicIsland()}
+      <div className="edufit-admin-theme w-full pt-1 pb-6 sm:pb-8 relative">
+        <DynamicIsland
+          alert={islandAlert}
+          onDismiss={dismissDynamicIsland}
+          role="admin"
+        />
 
-        {/* ARCHITECTURAL HEADER FOR EDITOR */}
-        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-8 pb-10 mb-10 border-b border-hairline relative z-20">
-          <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-3 mb-5">
+        <motion.div
+          {...staggerReveal(0)}
+          className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-5 pb-6 sm:pb-8 mb-5 sm:mb-7 border-b border-hairline relative z-20"
+        >
+          <div className="max-w-3xl min-w-0">
+            <div className="mb-4">
               <button
                 type="button"
                 onClick={() => setViewMode("view")}
-                className="px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-widest flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer edufit-card-primary"
+                className="h-10 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer edufit-card-primary !rounded-full edufit-tactile"
               >
-                <ArrowLeft size={15} /> Kembali ke Tampilan Instrumen
+                <ArrowLeft size={14} /> Kembali ke Kisi-Kisi
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-widest mb-3 opacity-60">
-              <span className="font-mono text-gold-accent">
-                EDITOR ARSITEKTUR KURIKULUM
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-medium mb-2 opacity-75">
+              <span className="font-semibold text-role-accent">
+                Penyusunan Kisi-Kisi
               </span>
-              <span>—</span>
+              <span className="opacity-45">·</span>
               <span className="inline-flex items-center gap-1.5 font-mono">
-                <LayoutTemplate size={14} /> KELAS {activeGrade} (FASE{" "}
-                {formData.fase})
+                <LayoutTemplate size={13} className="shrink-0" /> Kelas{" "}
+                {activeGrade} (Fase {formData.fase})
               </span>
             </div>
-            <h1 className="text-4xl md:text-6xl font-light tracking-tighter leading-tight">
+            <h1 className="text-2xl min-[375px]:text-3xl sm:text-4xl md:text-5xl font-light tracking-tight leading-tight break-words">
               {formData.id ? "Perbarui" : "Susun"}{" "}
               <span className="font-semibold">
-                Rancangan & Instrumen Kelas {activeGrade}
+                Kisi-Kisi Kelas {activeGrade}
               </span>
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-end gap-8 shrink-0">
-            <div>
-              <div className="text-5xl md:text-6xl font-light font-mono tracking-tighter leading-none">
-                {objectives.length}
+          <div className="flex flex-wrap items-center justify-between sm:justify-start gap-4 sm:gap-6 w-full xl:w-auto shrink-0">
+            <div className="flex items-baseline gap-6">
+              <div>
+                <div className="text-2xl sm:text-4xl font-light font-mono leading-none">
+                  {objectives.length}
+                </div>
+                <div className="text-[11px] opacity-60 mt-1">Tujuan (TP)</div>
               </div>
-              <div className="text-[11px] font-bold uppercase tracking-widest opacity-55 mt-2">
-                Butir TP
-              </div>
-            </div>
-            <div>
-              <div className="text-5xl md:text-6xl font-light font-mono tracking-tighter leading-none text-emerald-accent">
-                {mappings.length}
-              </div>
-              <div className="text-[11px] font-bold uppercase tracking-widest opacity-55 mt-2">
-                Indikator
+              <div>
+                <div className="text-2xl sm:text-4xl font-light font-mono leading-none text-role-accent">
+                  {mappings.length}
+                </div>
+                <div className="text-[11px] opacity-60 mt-1">Indikator</div>
               </div>
             </div>
+
             <button
               type="button"
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="px-8 py-4 font-bold text-xs uppercase tracking-widest rounded-2xl shadow-md cursor-pointer transition-transform hover:scale-[1.02] btn-forest-emerald"
+              className="w-full sm:w-auto h-11 px-6 font-semibold text-xs shadow-sm cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2 btn-role-primary edufit-tactile"
             >
-              {isSubmitting ? "Menyimpan..." : "Simpan Rancangan"}
+              <Save size={14} />
+              {isSubmitting ? "Menyimpan..." : "Simpan Kisi-Kisi"}
             </button>
           </div>
-        </div>
+        </motion.div>
 
-        <form onSubmit={handleSubmit} className="space-y-8">
-          {/* 1. INFORMASI DASAR & LANDASAN KURIKULUM */}
-          <div className="rounded-[2rem] p-8 md:p-10 space-y-8 relative overflow-hidden edufit-card-primary">
-            <div className="absolute inset-0 pointer-events-none pattern-polkadot" />
-
-            <div className="flex items-center justify-between border-b border-hairline pb-4 relative z-10">
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="p-4 min-[375px]:p-5 sm:p-7 space-y-5 edufit-card-primary">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
               <div>
-                <span className="text-xs font-bold font-mono uppercase tracking-widest text-gold-accent block mb-1">
-                  FONDASI PEDAGOGIS
+                <span className="text-xs font-semibold text-role-accent block">
+                  Identitas Pembelajaran
                 </span>
-                <h3 className="text-2xl font-light tracking-tight">
-                  Identitas Fase &{" "}
-                  <span className="font-semibold">Landasan Kurikulum</span>
+                <h3 className="text-lg sm:text-xl font-medium tracking-tight">
+                  Fase &amp; Landasan Kurikulum
                 </h3>
               </div>
-              <span className="text-xs font-bold font-mono uppercase tracking-widest opacity-60">
-                KELAS {activeGrade}
+              <span className="px-2.5 py-1 rounded-lg text-xs font-semibold font-mono badge-tint-role">
+                Kelas {activeGrade}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 relative z-10">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
               <div className="md:col-span-3">
-                <label className="text-xs font-bold uppercase tracking-widest opacity-60 block mb-2.5">
-                  Fase Kurikulum Merdeka
+                <label className="text-xs font-medium opacity-70 block mb-2">
+                  Fase Kurikulum
                 </label>
-                <div className="flex gap-2 p-1.5 rounded-2xl edufit-surface-subtle">
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-full edufit-surface-subtle">
                   {["E", "F"].map((f) => {
                     const active = formData.fase === f;
                     return (
@@ -556,11 +483,11 @@ export default function InstrumenPage() {
                         key={f}
                         type="button"
                         onClick={() => setFormData({ ...formData, fase: f })}
-                        className={`flex-1 py-3 rounded-xl text-xs font-bold font-mono transition-all cursor-pointer ${
-                          active ? "seg-btn-active" : "seg-btn-idle"
+                        className={`py-2.5 rounded-full text-xs font-semibold font-mono transition-all cursor-pointer ${
+                          active ? "seg-btn-active shadow-sm" : "seg-btn-idle"
                         }`}
                       >
-                        FASE {f}
+                        Fase {f}
                       </button>
                     );
                   })}
@@ -568,8 +495,8 @@ export default function InstrumenPage() {
               </div>
 
               <div className="md:col-span-9">
-                <label className="text-xs font-bold uppercase tracking-widest opacity-60 block mb-2">
-                  Fokus Utama Unit Kelas {activeGrade}
+                <label className="text-xs font-medium opacity-70 block mb-1.5">
+                  Fokus Utama Pembelajaran Kelas {activeGrade}
                 </label>
                 <input
                   required
@@ -578,15 +505,15 @@ export default function InstrumenPage() {
                   onChange={(e) =>
                     setFormData({ ...formData, focus_unit: e.target.value })
                   }
-                  placeholder="Contoh: Menganalisis konsep kebugaran jasmani terkait kesehatan dan keterampilan..."
-                  className="w-full bg-transparent py-3 text-2xl font-light tracking-tight outline-none edufit-underline-select"
+                  placeholder="Contoh: Menganalisis konsep kebugaran jasmani terkait kesehatan..."
+                  className="w-full px-4 py-3 rounded-[16px] text-sm font-semibold outline-none edufit-surface-subtle"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative z-10">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest opacity-60 block mb-2">
+                <label className="text-xs font-medium opacity-70 block mb-1.5">
                   Landasan Rasional Pembelajaran
                 </label>
                 <textarea
@@ -596,13 +523,13 @@ export default function InstrumenPage() {
                   onChange={(e) =>
                     setFormData({ ...formData, base_rationale: e.target.value })
                   }
-                  placeholder="Tuliskan rasional ilmiah dan pedagogis untuk jenjang ini..."
-                  className="w-full p-5 rounded-2xl text-sm outline-none resize-y leading-relaxed edufit-surface-subtle"
+                  placeholder="Tuliskan alasan dan tujuan ilmiah pembelajaran pada jenjang ini..."
+                  className="w-full p-3.5 rounded-[18px] text-xs sm:text-sm outline-none resize-y leading-relaxed edufit-surface-subtle"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold uppercase tracking-widest opacity-60 block mb-2">
-                  Deskripsi Kisi-Kisi Instrumen
+                <label className="text-xs font-medium opacity-70 block mb-1.5">
+                  Deskripsi Kisi-Kisi Penilaian
                 </label>
                 <textarea
                   required
@@ -614,24 +541,23 @@ export default function InstrumenPage() {
                       instrument_description: e.target.value,
                     })
                   }
-                  placeholder="Tuliskan struktur kisi-kisi penilaian kognitif, refleksi, dan praktik..."
-                  className="w-full p-5 rounded-2xl text-sm outline-none resize-y leading-relaxed edufit-surface-subtle"
+                  placeholder="Tuliskan struktur penilaian pemahaman, refleksi, dan praktik..."
+                  className="w-full p-3.5 rounded-[18px] text-xs sm:text-sm outline-none resize-y leading-relaxed edufit-surface-subtle"
                 />
               </div>
             </div>
           </div>
 
-          {/* 2. TUJUAN PEMBELAJARAN (OBJECTIVES) & PEMETAAN INDIKATOR (MAPPINGS) */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Kolom Kiri: Tujuan Pembelajaran */}
-            <div className="rounded-[2rem] p-8 md:p-10 space-y-6 edufit-card-primary">
-              <div className="flex items-center justify-between border-b border-hairline pb-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+            {/* DAFTAR TUJUAN PEMBELAJARAN */}
+            <div className="p-4 min-[375px]:p-5 sm:p-6 space-y-4 edufit-card-primary">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
                 <div>
-                  <span className="text-[10px] font-bold font-mono uppercase tracking-widest opacity-55 block">
-                    KOMPONEN KOMPETENSI
+                  <span className="text-[11px] font-semibold text-role-accent block">
+                    Kompetensi Inti
                   </span>
-                  <h3 className="text-2xl font-light tracking-tight">
-                    Daftar <span className="font-semibold">Tujuan Belajar</span>
+                  <h3 className="text-lg sm:text-xl font-medium tracking-tight">
+                    Tujuan Pembelajaran (TP)
                   </h3>
                 </div>
                 <button
@@ -640,32 +566,49 @@ export default function InstrumenPage() {
                     setObjectives([
                       ...objectives,
                       {
-                        code: `${roman}-${objectives.length + 1}`,
+                        code: `${romanActive}-${objectives.length + 1}`,
                         text: "",
                       },
                     ])
                   }
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer btn-forest-emerald"
+                  className="h-9 px-4 text-xs font-semibold cursor-pointer btn-role-primary edufit-tactile"
                 >
                   + Tambah TP
                 </button>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {objectives.map((obj, i) => (
-                  <div key={i} className="flex gap-3 items-start">
-                    <input
-                      required
-                      type="text"
-                      value={obj.code}
-                      onChange={(e) => {
-                        const next = [...objectives];
-                        next[i].code = e.target.value;
-                        setObjectives(next);
-                      }}
-                      placeholder={`Kode (${roman}-1)`}
-                      className="w-28 px-3.5 py-3.5 rounded-2xl text-xs font-bold font-mono text-center outline-none edufit-surface-subtle"
-                    />
+                  <div
+                    key={i}
+                    className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center"
+                  >
+                    <div className="flex items-center gap-2 sm:w-24 shrink-0">
+                      <input
+                        required
+                        type="text"
+                        value={obj.code}
+                        onChange={(e) => {
+                          const next = [...objectives];
+                          next[i].code = e.target.value;
+                          setObjectives(next);
+                        }}
+                        placeholder={`${romanActive}-1`}
+                        className="flex-1 sm:w-full px-3 py-2.5 rounded-[14px] text-xs font-semibold font-mono text-center outline-none edufit-surface-subtle"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setObjectives(
+                            objectives.filter((_, idx) => idx !== i)
+                          )
+                        }
+                        className="sm:hidden w-9 h-9 rounded-full flex items-center justify-center cursor-pointer badge-tint-rose shrink-0"
+                        title="Hapus TP"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                     <input
                       required
                       type="text"
@@ -675,35 +618,33 @@ export default function InstrumenPage() {
                         next[i].text = e.target.value;
                         setObjectives(next);
                       }}
-                      placeholder="Rumusan Tujuan Pembelajaran..."
-                      className="flex-1 px-4 py-3.5 rounded-2xl text-xs font-medium outline-none edufit-surface-subtle"
+                      placeholder="Tuliskan rumusan Tujuan Pembelajaran..."
+                      className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[14px] text-xs sm:text-sm font-medium outline-none edufit-surface-subtle"
                     />
                     <button
                       type="button"
                       onClick={() =>
-                        setObjectives(
-                          objectives.filter((_, idx) => idx !== i)
-                        )
+                        setObjectives(objectives.filter((_, idx) => idx !== i))
                       }
-                      className="p-3.5 rounded-2xl cursor-pointer badge-tint-rose hover:opacity-80"
+                      className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center cursor-pointer badge-tint-rose hover:opacity-80 shrink-0 edufit-tactile"
+                      title="Hapus TP"
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Kolom Kanan: Pemetaan Indikator (Mappings) */}
-            <div className="rounded-[2rem] p-8 md:p-10 space-y-6 edufit-card-secondary">
-              <div className="flex items-center justify-between border-b border-hairline pb-4">
+            {/* PEMETAAN INDIKATOR */}
+            <div className="p-4 min-[375px]:p-5 sm:p-6 space-y-4 edufit-card-secondary">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3.5">
                 <div>
-                  <span className="text-[10px] font-bold font-mono uppercase tracking-widest opacity-55 block">
-                    MATRIKS EVALUASI
+                  <span className="text-[11px] font-semibold text-role-accent block">
+                    Acuan Penilaian
                   </span>
-                  <h3 className="text-2xl font-light tracking-tight">
-                    Pemetaan{" "}
-                    <span className="font-semibold">Kisi-Kisi Indikator</span>
+                  <h3 className="text-lg sm:text-xl font-medium tracking-tight">
+                    Pemetaan Indikator
                   </h3>
                 </div>
                 <button
@@ -717,27 +658,42 @@ export default function InstrumenPage() {
                       },
                     ])
                   }
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer telemetry-bar-forest"
+                  className="h-9 px-4 text-xs font-semibold cursor-pointer btn-forest-contrast edufit-tactile"
                 >
                   + Tambah Indikator
                 </button>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {mappings.map((mp, i) => (
-                  <div key={i} className="flex gap-3 items-start">
-                    <input
-                      required
-                      type="text"
-                      value={mp.code}
-                      onChange={(e) => {
-                        const next = [...mappings];
-                        next[i].code = e.target.value;
-                        setMappings(next);
-                      }}
-                      placeholder="Label/No"
-                      className="w-28 px-3.5 py-3.5 rounded-2xl text-xs font-bold font-mono text-center outline-none edufit-surface-subtle"
-                    />
+                  <div
+                    key={i}
+                    className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center"
+                  >
+                    <div className="flex items-center gap-2 sm:w-28 shrink-0">
+                      <input
+                        required
+                        type="text"
+                        value={mp.code}
+                        onChange={(e) => {
+                          const next = [...mappings];
+                          next[i].code = e.target.value;
+                          setMappings(next);
+                        }}
+                        placeholder="Kode"
+                        className="flex-1 sm:w-full px-3 py-2.5 rounded-[14px] text-xs font-semibold font-mono text-center outline-none edufit-card-primary !rounded-[14px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMappings(mappings.filter((_, idx) => idx !== i))
+                        }
+                        className="sm:hidden w-9 h-9 rounded-full flex items-center justify-center cursor-pointer badge-tint-rose shrink-0"
+                        title="Hapus Indikator"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                     <input
                       required
                       type="text"
@@ -747,22 +703,41 @@ export default function InstrumenPage() {
                         next[i].desc = e.target.value;
                         setMappings(next);
                       }}
-                      placeholder="Indikator pencapaian / pemetaan soal..."
-                      className="flex-1 px-4 py-3.5 rounded-2xl text-xs font-medium outline-none edufit-surface-subtle"
+                      placeholder="Uraian indikator pencapaian..."
+                      className="flex-1 min-w-0 px-3.5 py-2.5 rounded-[14px] text-xs sm:text-sm font-medium outline-none edufit-card-primary !rounded-[14px]"
                     />
                     <button
                       type="button"
                       onClick={() =>
                         setMappings(mappings.filter((_, idx) => idx !== i))
                       }
-                      className="p-3.5 rounded-2xl cursor-pointer badge-tint-rose hover:opacity-80"
+                      className="hidden sm:flex w-9 h-9 rounded-full items-center justify-center cursor-pointer badge-tint-rose hover:opacity-80 shrink-0 edufit-tactile"
+                      title="Hapus Indikator"
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={14} />
                     </button>
                   </div>
                 ))}
               </div>
             </div>
+          </div>
+
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("view")}
+              className="h-12 px-6 rounded-full text-xs font-semibold cursor-pointer edufit-surface-subtle edufit-tactile"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="h-12 px-7 font-semibold text-xs shadow-md cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2 btn-role-primary edufit-tactile"
+            >
+              <Save size={15} />
+              {isSubmitting ? "Menyimpan..." : "Simpan Perubahan Kisi-Kisi"}
+            </button>
           </div>
         </form>
       </div>
@@ -770,186 +745,258 @@ export default function InstrumenPage() {
   }
 
   // ==========================================================================
-  // MODE VIEW: TAMPILAN UTAMA RANCANGAN & INSTRUMEN
+  // MODE VIEW: TAMPILAN UTAMA CAPAIAN & KISI-KISI PEMBELAJARAN
   // ==========================================================================
-  const romanActive = getRomanGrade(activeGrade);
+  const tpListForChart =
+    parsedObjectives.length > 0
+      ? parsedObjectives
+      : [
+          { code: `${romanActive}-1`, text: "" },
+          { code: `${romanActive}-2`, text: "" },
+          { code: `${romanActive}-3`, text: "" },
+          { code: `${romanActive}-4`, text: "" },
+        ];
+
+  const maxQChart = Math.max(
+    1,
+    ...tpListForChart.map(
+      (o: any) =>
+        questionStatsByTpCode[String(o.code || "").trim().toUpperCase()]
+          ?.total || 0
+    )
+  );
+
+  const gaugeValue =
+    gaugeMode === "completeness"
+      ? `${documentCompletenessPct}%`
+      : gaugeMode === "tp"
+      ? `${parsedObjectives.length}`
+      : `${gradeQuestions.length}`;
+
+  const gaugePct =
+    gaugeMode === "completeness"
+      ? documentCompletenessPct
+      : gaugeMode === "tp"
+      ? Math.min(100, parsedObjectives.length * 25)
+      : Math.min(100, Math.round((gradeQuestions.length / 50) * 100));
+
+  const gaugeStrokeClass =
+    gaugeMode === "completeness"
+      ? "gauge-circle-role"
+      : gaugeMode === "tp"
+      ? "gauge-circle-sky"
+      : "gauge-circle-emerald";
+
+  const radius = 58;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset =
+    gaugePct <= 0
+      ? circumference
+      : circumference - (gaugePct / 100) * circumference;
+
+  const selectedTpInfo = selectedTpCode
+    ? questionStatsByTpCode[selectedTpCode] || { total: 0, pre: 0, post: 0 }
+    : null;
 
   return (
-    <div className="edufit-admin-theme w-full pt-2 pb-16 animate-in fade-in slide-in-from-bottom-8 duration-700 relative">
-      {renderDynamicIsland()}
+    <div className="edufit-admin-theme w-full pt-1 pb-6 sm:pb-8 relative">
+      <DynamicIsland
+        alert={islandAlert}
+        onDismiss={dismissDynamicIsland}
+        role="admin"
+      />
 
-      {/* ====================================================================
-          ZONA 1: ARCHITECTURAL HERO HEADER & 3 GIANT NAKED NUMBERS
-         ==================================================================== */}
-      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-10 pb-10 mb-10 border-b border-hairline relative z-10">
-        <div className="max-w-3xl">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-widest mb-4 opacity-60">
-            <span className="font-mono text-gold-accent">
-              ARSITEKTUR KURIKULUM
+      {/* ZONA 1: HEADER & 3 KPI UTAMA */}
+      <motion.div
+        {...staggerReveal(0)}
+        className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-5 sm:gap-7 pb-6 sm:pb-8 mb-5 sm:mb-7 border-b border-hairline relative z-10"
+      >
+        <div className="max-w-3xl min-w-0 w-full">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11px] sm:text-xs font-medium mb-2.5 sm:mb-3 opacity-75">
+            <span className="font-semibold text-role-accent">
+              Capaian &amp; Tujuan Belajar
             </span>
-            <span>—</span>
+            <span className="opacity-45">·</span>
             <span className="inline-flex items-center gap-1.5">
-              <Target size={15} />
-              Kurikulum Merdeka PJOK · Kelas {activeGrade} (Fase{" "}
-              {instrument?.fase || (activeGrade === 10 ? "E" : "F")})
+              <Target size={14} className="text-role-accent shrink-0" />
+              <span>
+                Kelas {activeGrade} (Fase{" "}
+                {instrument?.fase || (activeGrade === 10 ? "E" : "F")})
+              </span>
             </span>
+            <span className="opacity-45">·</span>
+            <button
+              type="button"
+              onClick={() => fetchInstrumentData(true)}
+              className="font-mono text-role-accent underline decoration-dotted underline-offset-4 hover:opacity-100 cursor-pointer inline-flex items-center gap-1"
+            >
+              <RefreshCw
+                size={12}
+                className={isLoading ? "animate-spin" : ""}
+              />
+              <span>Muat Ulang {lastSyncTime ? `(${lastSyncTime})` : ""}</span>
+            </button>
           </div>
-          <h1 className="text-5xl md:text-7xl font-light tracking-tighter leading-[1.05]">
-            Rancangan & <br />
-            <span className="font-semibold">Instrumen</span>
+          <h1 className="text-3xl min-[375px]:text-4xl sm:text-5xl md:text-6xl font-light tracking-tight leading-[1.08] break-words">
+            Kisi-Kisi &amp; <br />
+            <span className="font-semibold">Tujuan Belajar</span>
           </h1>
         </div>
 
-        {/* 3 Angka Raksasa Terbuka */}
-        <div className="flex flex-wrap gap-12 md:gap-16 items-baseline shrink-0">
-          <div>
-            <div className="text-7xl md:text-8xl font-light font-mono tracking-tighter leading-none">
+        <div className="grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap sm:gap-10 md:gap-12 xl:gap-14 items-start sm:items-baseline w-full xl:w-auto shrink-0 pt-1 xl:pt-0">
+          <div className="min-w-0">
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl md:text-6xl font-light font-mono tracking-tight leading-none">
               {isLoading ? "—" : parsedObjectives.length}
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest opacity-55 mt-4">
-              Tujuan Belajar (TP)
+            <div className="text-[11px] sm:text-xs font-medium opacity-60 mt-1.5 sm:mt-3">
+              Kode TP
             </div>
           </div>
 
-          <div>
-            <div className="text-7xl md:text-8xl font-light font-mono tracking-tighter leading-none text-emerald-accent">
+          <div className="min-w-0">
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl md:text-6xl font-light font-mono tracking-tight leading-none text-role-accent">
               {isLoading ? "—" : parsedMappings.length}
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest opacity-55 mt-4">
-              Pemetaan Indikator
+            <div className="text-[11px] sm:text-xs font-medium opacity-65 mt-1.5 sm:mt-3">
+              Indikator
             </div>
           </div>
 
-          <div>
-            <div className="text-7xl md:text-8xl font-light font-mono tracking-tighter leading-none">
+          <div className="min-w-0">
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl md:text-6xl font-light font-mono tracking-tight leading-none">
               {isLoading ? "—" : gradeQuestions.length}
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest opacity-55 mt-4">
-              Soal Kelas {activeGrade}
+            <div className="text-[11px] sm:text-xs font-medium opacity-60 mt-1.5 sm:mt-3">
+              Soal Kls {activeGrade}
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      {/* ====================================================================
-          ZONA 2: 4 BAR TELEMETRI INSTRUMEN
-         ==================================================================== */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end mb-10 relative z-10">
-        {/* Bar 1: Fase Kurikulum */}
-        <div className="lg:col-span-3 space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-60 px-1">
-            <span>Fase Kurikulum</span>
-            <span className="font-mono">KELAS {activeGrade}</span>
+      {/* ZONA 2: 4 BAR RINGKASAN */}
+      <motion.div
+        {...staggerReveal(1)}
+        className="grid grid-cols-1 min-[425px]:grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-3.5 items-end mb-5 sm:mb-7 relative z-10"
+      >
+        <div className="lg:col-span-3 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-[11px] font-medium opacity-65 px-1">
+            <span className="truncate">Fase Kurikulum</span>
+            <span className="font-mono font-semibold text-role-accent shrink-0">
+              Kelas {activeGrade}
+            </span>
           </div>
-          <div className="h-14 rounded-2xl px-6 flex items-center justify-between telemetry-bar-forest">
-            <span className="text-2xl font-light font-mono tracking-tight">
+          <div className="min-h-[52px] py-2.5 px-4 flex items-center justify-between gap-2 telemetry-bar-primary">
+            <span className="text-lg sm:text-xl font-light font-mono tracking-tight">
               Fase {instrument?.fase || (activeGrade === 10 ? "E" : "F")}
             </span>
-            <span className="text-[11px] font-bold uppercase tracking-wider opacity-70">
+            <span className="text-[11px] font-medium text-emerald-300">
               SMA / SMK
             </span>
           </div>
         </div>
 
-        {/* Bar 2: Keterhubungan TP ke Bank Soal */}
-        <div className="lg:col-span-3 space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-60 px-1">
-            <span>Sinkronisasi TP</span>
-            <span className="font-mono">BANK EVALUASI</span>
-          </div>
-          <div className="h-14 rounded-2xl px-6 flex items-center justify-between telemetry-bar-gold">
-            <span className="text-2xl font-semibold font-mono tracking-tight">
-              {Object.keys(questionCountByTpCode).length}/
-              {Math.max(1, parsedObjectives.length)} Kode TP
+        <div className="lg:col-span-3 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-[11px] font-medium opacity-65 px-1">
+            <span className="truncate">Keterhubungan Soal</span>
+            <span className="font-mono font-semibold text-role-accent shrink-0">
+              Bank Soal
             </span>
-            <span className="text-[11px] font-bold uppercase tracking-wider">
+          </div>
+          <div className="min-h-[52px] py-2.5 px-4 flex items-center justify-between gap-2 telemetry-bar-accent">
+            <span className="text-lg sm:text-xl font-semibold font-mono tracking-tight">
+              {Object.keys(questionStatsByTpCode).length}/
+              {Math.max(1, parsedObjectives.length)} TP
+            </span>
+            <span className="text-[11px] font-medium opacity-90">
               Terpetakan
             </span>
           </div>
         </div>
 
-        {/* Bar 3: Striped Track Murni */}
-        <div className="sm:col-span-2 lg:col-span-4 space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-60 px-1">
-            <span>Kelengkapan Dokumen Rancangan</span>
-            <span className="font-mono">KELAS {activeGrade}</span>
-          </div>
-          <div className="h-14 rounded-2xl px-6 relative overflow-hidden flex items-center justify-between telemetry-bar-striped">
-            <span className="text-2xl font-light font-mono tracking-tight relative z-10">
-              {isLoading ? "—" : `${documentCompletenessPct}% Lengkap`}
-            </span>
-            <span className="text-[11px] font-bold uppercase tracking-widest opacity-65 relative z-10">
-              {instrument ? "Dokumen Aktif" : "Belum Diisi"}
+        <div className="lg:col-span-4 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-[11px] font-medium opacity-65 px-1">
+            <span className="truncate">Kelengkapan Dokumen</span>
+            <span className="font-mono font-semibold text-sky-accent shrink-0">
+              Kelas {activeGrade}
             </span>
           </div>
-        </div>
-
-        {/* Bar 4: Total Jenjang Terisi */}
-        <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-60 px-1">
-            <span>Cakupan Jenjang</span>
-            <span className="font-mono">X–XII</span>
-          </div>
-          <div className="h-14 rounded-2xl px-5 flex items-center justify-center edufit-card-primary">
-            <span className="text-2xl font-light font-mono tracking-tight text-emerald-accent">
-              {isLoading ? "—" : `${allInstruments.length}/3 Kelas`}
+          <div className="min-h-[52px] py-2.5 px-4 relative overflow-hidden flex items-center justify-between gap-2 telemetry-bar-striped">
+            <span className="text-lg sm:text-xl font-light font-mono tracking-tight relative z-10">
+              {isLoading ? "—" : `${documentCompletenessPct}%`}
+            </span>
+            <span
+              className={`px-2.5 py-0.5 rounded-lg text-[10px] font-semibold relative z-10 whitespace-nowrap ${
+                instrument ? "badge-tint-role" : "badge-tint-amber"
+              }`}
+            >
+              {instrument ? "Dokumen Siap" : "Belum Diisi"}
             </span>
           </div>
         </div>
-      </div>
 
-      {/* ====================================================================
-          ZONA 3: TRIO KARTU BENTO LEBAR (POLKADOT + GRID MILIMETER + DIAGONAL)
-         ==================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 relative z-20 mb-10">
-        {/* BENTO 1 (PATTERN POLKADOT HALUS): PILIH JENJANG KELAS & EKSPOR/EDIT */}
-        <div className="lg:col-span-4 p-8 md:p-9 rounded-[2rem] relative overflow-visible flex flex-col justify-between min-h-[390px] edufit-card-primary">
-          <div className="absolute inset-0 pointer-events-none rounded-[2rem] overflow-hidden pattern-polkadot" />
+        <div className="lg:col-span-2 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-[11px] font-medium opacity-65 px-1">
+            <span className="truncate">Jenjang Terisi</span>
+            <span className="font-mono shrink-0">X–XII</span>
+          </div>
+          <div className="min-h-[52px] py-2.5 px-4 flex items-center justify-between gap-2 edufit-card-primary !rounded-[20px]">
+            <span className="text-lg sm:text-xl font-light font-mono tracking-tight text-role-accent">
+              {isLoading ? "—" : `${allInstruments.length}/3`}
+            </span>
+            <Target size={16} className="text-role-accent shrink-0" />
+          </div>
+        </div>
+      </motion.div>
 
-          <div className="relative z-20">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest opacity-55">
-                <SlidersHorizontal size={14} />
-                <span>Filter Jenjang</span>
-              </div>
+      {/* ZONA 3: TRIO BENTO UTAMA */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 sm:gap-5 relative z-20 mb-6 sm:mb-8">
+        {/* BENTO 1: PILIH JENJANG & AKSI */}
+        <motion.div
+          {...staggerReveal(2)}
+          className="xl:col-span-4 p-4 min-[375px]:p-5 sm:p-6 relative overflow-visible flex flex-col justify-between gap-4 xl:min-h-[385px] edufit-card-primary min-w-0"
+          ref={quickMenuRef}
+        >
+          <div className="absolute inset-0 pointer-events-none rounded-[inherit] overflow-hidden pattern-polkadot" />
+
+          <div className="relative z-20 min-w-0">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-medium opacity-75 mb-3">
+              <span className="flex items-center gap-1.5 min-w-0">
+                <SlidersHorizontal
+                  size={14}
+                  className="text-role-accent shrink-0"
+                />
+                <span className="truncate">Pilih Jenjang</span>
+              </span>
               <button
                 type="button"
                 onClick={handleExportDocument}
-                className="w-9 h-9 rounded-xl flex items-center justify-center transition-transform hover:scale-105 cursor-pointer edufit-surface-subtle"
-                title="Unduh Dokumen Instrumen (.TXT)"
+                className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer badge-tint-role shrink-0 edufit-tactile"
+                title="Unduh Dokumen Kisi-Kisi (.TXT)"
               >
-                <Download size={15} />
+                <Download size={12} /> Unduh
               </button>
             </div>
 
-            <h2 className="text-3xl font-light tracking-tight mb-2">
-              Kendali Rancangan
+            <h2 className="text-xl sm:text-2xl font-medium tracking-tight mb-1">
+              Kelola Kisi-Kisi
             </h2>
-            <p className="text-sm mb-6 leading-relaxed font-medium opacity-55">
-              Pilih angkatan kelas untuk meninjau atau menyunting CP, TP, dan
-              kisi-kisi instrumen.
+            <p className="text-xs sm:text-[13px] mb-4 leading-relaxed opacity-65">
+              Pilih kelas untuk melihat atau memperbarui Capaian Pembelajaran,
+              TP, dan indikator penilaian.
             </p>
 
-            {/* Segmented Filter Kelas */}
-            <div className="flex gap-1.5 p-1.5 rounded-2xl mb-6 edufit-surface-subtle">
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-full mb-4 edufit-surface-subtle">
               {[10, 11, 12].map((g) => {
                 const active = activeGrade === g;
                 return (
                   <button
                     key={g}
                     type="button"
-                    onClick={() => {
-                      setActiveGrade(g);
-                      triggerDynamicIsland(
-                        `Fokus Kurikulum Kelas ${g}`,
-                        `Menampilkan rancangan Fase ${
-                          g === 10 ? "E" : "F"
-                        } dan pemetaan soal ${getRomanGrade(g)}.`,
-                        "info"
-                      );
-                    }}
-                    className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      active ? "seg-btn-active" : "seg-btn-idle"
+                    onClick={() => setActiveGrade(g)}
+                    className={`py-2 px-2 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                      active
+                        ? "seg-btn-active font-semibold shadow-sm"
+                        : "seg-btn-idle"
                     }`}
                   >
                     Kelas {g}
@@ -958,21 +1005,20 @@ export default function InstrumenPage() {
               })}
             </div>
 
-            {/* Underline Custom Dropdown Fokus Tampilan */}
-            <div className="relative w-full mb-6" ref={quickMenuRef}>
+            <div className="relative w-full pt-0.5">
               <div
                 onClick={() => setIsQuickMenuOpen(!isQuickMenuOpen)}
-                className={`w-full bg-transparent py-3 text-2xl font-light tracking-tight cursor-pointer flex justify-between items-center select-none edufit-underline-select ${
+                className={`w-full bg-transparent py-2.5 text-base sm:text-lg font-normal tracking-tight cursor-pointer flex justify-between items-center gap-2 select-none edufit-underline-select ${
                   isQuickMenuOpen ? "edufit-underline-select-active" : ""
                 }`}
               >
-                <span className="truncate pr-3">
+                <span className="truncate">
                   {bottomGridTab === "objectives"
-                    ? `Tujuan Pembelajaran (${parsedObjectives.length} TP)`
-                    : `Pemetaan Indikator (${parsedMappings.length} Poin)`}
+                    ? `Tujuan Belajar (${parsedObjectives.length})`
+                    : `Indikator Penilaian (${parsedMappings.length})`}
                 </span>
                 <ChevronDown
-                  size={22}
+                  size={18}
                   className={`transition-transform duration-300 opacity-60 shrink-0 ${
                     isQuickMenuOpen ? "rotate-180" : ""
                   }`}
@@ -982,19 +1028,21 @@ export default function InstrumenPage() {
               <AnimatePresence>
                 {isQuickMenuOpen && (
                   <motion.div
-                    initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 10, scale: 0.98 }}
-                    transition={{ duration: 0.2 }}
-                    className="absolute top-full left-0 right-0 mt-3 rounded-2xl shadow-2xl z-50 overflow-hidden edufit-dropdown-menu"
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.2, ease: MOBILE_FLUID_EASE }}
+                    className="absolute top-full left-0 right-0 mt-2 rounded-[20px] shadow-2xl z-50 overflow-hidden edufit-dropdown-menu"
                   >
                     <div
                       onClick={() => {
                         setBottomGridTab("objectives");
                         setIsQuickMenuOpen(false);
                       }}
-                      className={`px-6 py-4 text-base font-medium cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5 ${
-                        bottomGridTab === "objectives" ? "text-gold-accent" : ""
+                      className={`px-4 py-3 text-sm font-medium cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5 ${
+                        bottomGridTab === "objectives"
+                          ? "text-role-accent font-semibold"
+                          : ""
                       }`}
                     >
                       Daftar Tujuan Pembelajaran ({parsedObjectives.length} TP)
@@ -1004,12 +1052,13 @@ export default function InstrumenPage() {
                         setBottomGridTab("mappings");
                         setIsQuickMenuOpen(false);
                       }}
-                      className={`px-6 py-4 text-base font-medium cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5 ${
-                        bottomGridTab === "mappings" ? "text-gold-accent" : ""
+                      className={`px-4 py-3 text-sm font-medium cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-white/5 ${
+                        bottomGridTab === "mappings"
+                          ? "text-role-accent font-semibold"
+                          : ""
                       }`}
                     >
-                      Pemetaan Indikator Kisi-Kisi ({parsedMappings.length}{" "}
-                      Poin)
+                      Pemetaan Indikator ({parsedMappings.length})
                     </div>
                   </motion.div>
                 )}
@@ -1017,157 +1066,168 @@ export default function InstrumenPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 relative z-10 pt-2">
+          <div className="grid grid-cols-1 min-[425px]:grid-cols-2 gap-2 relative z-10">
             <button
               type="button"
               onClick={handleExportDocument}
-              className="py-4 px-4 rounded-2xl font-bold text-xs tracking-widest uppercase flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] cursor-pointer shadow-sm telemetry-bar-forest"
+              className="h-11 px-3 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm btn-forest-contrast edufit-tactile"
             >
-              <Download size={15} /> Unduh Dokumen
+              <Download size={14} className="shrink-0" />
+              <span className="truncate">Unduh Dokumen</span>
             </button>
 
             <button
               type="button"
               onClick={openForm}
-              className="py-4 px-4 rounded-2xl font-bold text-xs tracking-widest uppercase flex items-center justify-center gap-2 transition-transform hover:scale-[1.02] cursor-pointer shadow-sm btn-forest-gold"
+              className="h-11 px-3 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm btn-role-primary edufit-tactile"
             >
-              <Edit3 size={15} />{" "}
-              {instrument ? "Edit Rancangan" : "Buat Rancangan"}
+              <Edit3 size={14} className="shrink-0" />
+              <span className="truncate">
+                {instrument ? "Ubah Kisi-Kisi" : "Buat Kisi-Kisi"}
+              </span>
             </button>
           </div>
-        </div>
+        </motion.div>
 
-        {/* BENTO 2 (PATTERN GRID MILIMETER): DISTRIBUSI BUTIR SOAL PER KODE TP */}
-        <div className="lg:col-span-4 p-8 md:p-9 rounded-[2rem] relative overflow-hidden flex flex-col justify-between min-h-[390px] edufit-card-secondary">
+        {/* BENTO 2: SEBARAN SOAL PER KODE TP (1-FOKUS TENANG) */}
+        <motion.div
+          {...staggerReveal(3)}
+          className="xl:col-span-4 p-4 min-[375px]:p-5 sm:p-6 relative overflow-hidden flex flex-col justify-between gap-4 xl:min-h-[385px] edufit-card-secondary min-w-0"
+        >
           <div className="absolute inset-0 pointer-events-none pattern-millimeter-grid" />
 
-          <div className="flex justify-between items-start relative z-10">
-            <div className="flex items-center gap-2 opacity-55 text-xs font-bold uppercase tracking-widest">
-              <Database size={15} />
-              <span>Sebaran Soal per Kode TP</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 relative z-10">
+            <div className="flex items-center gap-2 opacity-75 text-xs font-medium min-w-0">
+              <Database size={15} className="text-sky-accent shrink-0" />
+              <span className="truncate">Sebaran Soal per TP</span>
             </div>
             <Link
               href="/admin/evaluasi"
-              className="text-xs font-bold font-mono opacity-65 hover:opacity-100 flex items-center gap-1"
+              className="px-2.5 py-1 rounded-full text-[11px] font-semibold badge-tint-role inline-flex items-center gap-1 shrink-0 edufit-tactile"
             >
-              BANK SOAL <ArrowUpRight size={13} />
+              Bank Soal <ArrowUpRight size={12} />
             </Link>
           </div>
 
-          <div className="my-4 flex items-end gap-3 relative z-10">
-            <div className="text-6xl font-light font-mono tracking-tighter leading-none">
-              {isLoading ? "—" : gradeQuestions.length}
+          <div className="flex flex-wrap items-baseline justify-between gap-2 relative z-10">
+            <div className="flex items-baseline gap-2.5">
+              <div className="text-3xl min-[375px]:text-4xl sm:text-5xl font-light font-mono tracking-tight leading-none">
+                {isLoading
+                  ? "—"
+                  : selectedTpInfo
+                  ? selectedTpInfo.total
+                  : gradeQuestions.length}
+              </div>
+              <div className="text-xs sm:text-sm font-medium opacity-65 truncate">
+                {selectedTpCode && selectedTpInfo
+                  ? `TP ${selectedTpCode} (${selectedTpInfo.pre} Pre · ${selectedTpInfo.post} Post)`
+                  : `Total Soal Kelas ${activeGrade}`}
+              </div>
             </div>
-            <div className="text-sm font-semibold opacity-55 mb-1">
-              Total Butir Soal Kelas {activeGrade}
-            </div>
+            {selectedTpCode && (
+              <button
+                type="button"
+                onClick={() => setSelectedTpCode(null)}
+                className="text-[11px] font-semibold text-role-accent cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
           </div>
 
-          {(() => {
-            const tpListForChart =
-              parsedObjectives.length > 0
-                ? parsedObjectives.slice(0, 6)
-                : [
-                    { code: `${romanActive}-1`, text: "" },
-                    { code: `${romanActive}-2`, text: "" },
-                    { code: `${romanActive}-3`, text: "" },
-                    { code: `${romanActive}-4`, text: "" },
-                  ];
+          <div className="pt-1 relative z-10">
+            <div className="h-40 sm:h-44 px-3 py-3 rounded-[20px] edufit-card-primary !rounded-[20px] overflow-x-auto no-scrollbar">
+              <div
+                className="grid gap-3 items-end h-full"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.max(
+                    1,
+                    tpListForChart.length
+                  )}, minmax(44px, 1fr))`,
+                }}
+              >
+                {tpListForChart.map((obj: any, idx: number) => {
+                  const cleanCode = String(obj.code || "")
+                    .trim()
+                    .toUpperCase();
+                  const st = questionStatsByTpCode[cleanCode] || {
+                    total: 0,
+                    pre: 0,
+                    post: 0,
+                  };
+                  const qCnt = st.total;
+                  const heightPct =
+                    qCnt <= 0
+                      ? 8
+                      : Math.max(16, Math.round((qCnt / maxQChart) * 100));
+                  const isSel = selectedTpCode === cleanCode;
+                  const fillClass = isSel
+                    ? "chart-fill-role"
+                    : selectedTpCode
+                    ? "bg-black/15 dark:bg-white/15"
+                    : "bg-[var(--role-accent-solid)]/35";
 
-            const maxQ = Math.max(
-              1,
-              ...tpListForChart.map(
-                (o: any) =>
-                  questionCountByTpCode[
-                    String(o.code || "").trim().toUpperCase()
-                  ] || 0
-              )
-            );
-
-            return (
-              <div className="pt-4 pb-1 relative z-10">
-                <div
-                  className="grid gap-2.5 items-end h-44 px-3 py-3 rounded-2xl edufit-card-primary"
-                  style={{
-                    gridTemplateColumns: `repeat(${Math.max(
-                      1,
-                      tpListForChart.length
-                    )}, minmax(0, 1fr))`,
-                  }}
-                >
-                  {tpListForChart.length === 0 ? (
-                    <div className="col-span-full h-full flex items-center justify-center text-xs opacity-50">
-                      Belum ada tujuan pembelajaran
-                    </div>
-                  ) : (
-                    tpListForChart.map((obj: any, idx: number) => {
-                      const cleanCode = String(obj.code || "")
-                        .trim()
-                        .toUpperCase();
-                      const qCnt = questionCountByTpCode[cleanCode] || 0;
-                      const heightPct = Math.round((qCnt / maxQ) * 100);
-                      const isHighest = qCnt === maxQ && qCnt > 0;
-                      const fillClass = isHighest
-                        ? "chart-fill-gold"
-                        : "chart-fill-primary";
-
-                      return (
-                        <div
-                          key={cleanCode || idx}
-                          className="flex flex-col items-center justify-end h-full gap-1.5 group cursor-default"
-                          title={`${cleanCode}: ${qCnt} Butir Soal di Bank Evaluasi`}
-                        >
-                          <span
-                            className={`text-[10px] font-bold font-mono transition-opacity ${
-                              isHighest
-                                ? "opacity-100 text-gold-accent"
-                                : "opacity-65 group-hover:opacity-100"
-                            }`}
-                          >
-                            {qCnt}s
-                          </span>
-                          <div className="w-5 flex-1 rounded-xl flex items-end overflow-hidden p-0.5 chart-track-pill">
-                            <motion.div
-                              initial={{ height: 0 }}
-                              animate={{
-                                height: `${Math.max(
-                                  qCnt > 0 ? 14 : 4,
-                                  heightPct
-                                )}%`,
-                              }}
-                              transition={{ duration: 0.5, ease: "easeOut" }}
-                              className={`w-full rounded-lg ${fillClass}`}
-                            />
-                          </div>
-                          <span
-                            className={`text-[10px] font-bold font-mono tracking-tight truncate max-w-full ${
-                              isHighest ? "text-gold-accent" : "opacity-70"
-                            }`}
-                          >
-                            {cleanCode || `${romanActive}-${idx + 1}`}
-                          </span>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
+                  return (
+                    <button
+                      key={cleanCode || idx}
+                      type="button"
+                      onClick={() => {
+                        setSelectedTpCode(isSel ? null : cleanCode);
+                        setBottomGridTab("objectives");
+                      }}
+                      className="flex flex-col items-center justify-end h-full gap-1.5 min-w-0 cursor-pointer focus:outline-none"
+                      title={`TP ${cleanCode}: ${qCnt} soal (${st.pre} Pre-Test, ${st.post} Post-Test)`}
+                    >
+                      <span
+                        className={`text-[10px] font-semibold font-mono ${
+                          isSel ? "text-role-accent" : "opacity-75"
+                        }`}
+                      >
+                        {qCnt}
+                      </span>
+                      <div className="w-6 flex-1 rounded-xl flex items-end overflow-hidden p-0.5 chart-track-pill">
+                        <motion.div
+                          initial={{ height: 0 }}
+                          animate={{ height: `${heightPct}%` }}
+                          transition={{
+                            duration: 0.45,
+                            ease: MOBILE_FLUID_EASE,
+                          }}
+                          className={`w-full rounded-lg transition-colors ${fillClass}`}
+                        />
+                      </div>
+                      <span
+                        className={`text-[10px] font-mono font-medium truncate max-w-full ${
+                          isSel
+                            ? "text-role-accent font-semibold"
+                            : "opacity-70"
+                        }`}
+                      >
+                        {cleanCode || `${romanActive}-${idx + 1}`}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            );
-          })()}
-        </div>
+            </div>
+          </div>
+        </motion.div>
 
-        {/* BENTO 3: INDEKS INSTRUMEN (TEKS LABEL DI LUAR LINGKARAN CHART) */}
-        <div className="lg:col-span-4 p-8 md:p-9 rounded-[2rem] relative overflow-hidden flex flex-col justify-between min-h-[390px] edufit-card-primary">
+        {/* BENTO 3: RINGKASAN KESIAPAN KISI-KISI */}
+        <motion.div
+          {...staggerReveal(4)}
+          className="md:col-span-2 xl:col-span-4 p-4 min-[375px]:p-5 sm:p-6 relative overflow-hidden flex flex-col justify-between gap-4 xl:min-h-[385px] edufit-card-primary min-w-0"
+        >
           <div className="absolute inset-0 pointer-events-none pattern-diagonal-stripes" />
 
-          <div className="flex justify-between items-start relative z-10">
-            <div className="flex items-center gap-2 opacity-55 text-xs font-bold uppercase tracking-widest">
-              <Activity size={15} />
-              <span>Indeks Instrumen</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 relative z-10">
+            <div className="flex items-center gap-2 opacity-75 text-xs font-medium min-w-0">
+              <Activity size={15} className="text-role-accent shrink-0" />
+              <span className="truncate">Ringkasan Kisi-Kisi</span>
             </div>
-            <div className="flex items-center gap-1 p-1 rounded-xl edufit-surface-subtle">
+            <div className="grid grid-cols-3 sm:flex items-center gap-1 p-1 rounded-full w-full sm:w-auto edufit-surface-subtle shrink-0">
               {[
-                { key: "completeness", label: "Dokumen" },
+                { key: "completeness", label: "Isi" },
                 { key: "tp", label: "TP" },
                 { key: "bank", label: "Soal" },
               ].map((m) => {
@@ -1177,8 +1237,10 @@ export default function InstrumenPage() {
                     key={m.key}
                     type="button"
                     onClick={() => setGaugeMode(m.key as any)}
-                    className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                      active ? "seg-btn-active" : "seg-btn-idle"
+                    className={`px-2.5 py-1.5 sm:py-1 rounded-full text-[11px] font-medium text-center whitespace-nowrap transition-all cursor-pointer ${
+                      active
+                        ? "seg-btn-active font-semibold"
+                        : "seg-btn-idle"
                     }`}
                   >
                     {m.label}
@@ -1188,245 +1250,231 @@ export default function InstrumenPage() {
             </div>
           </div>
 
-          {(() => {
-            const gaugeValue =
-              gaugeMode === "completeness"
-                ? `${documentCompletenessPct}%`
-                : gaugeMode === "tp"
-                ? `${parsedObjectives.length}`
-                : `${gradeQuestions.length}`;
-
-            const gaugeLabel =
-              gaugeMode === "completeness"
-                ? "Kelengkapan Dokumen Rancangan"
-                : gaugeMode === "tp"
-                ? "Total Tujuan Pembelajaran Terdaftar"
-                : `Total Butir Soal Kelas ${activeGrade}`;
-
-            const gaugePct =
-              gaugeMode === "completeness"
-                ? documentCompletenessPct
-                : gaugeMode === "tp"
-                ? Math.min(100, parsedObjectives.length * 25)
-                : Math.min(100, Math.round((gradeQuestions.length / 60) * 100));
-
-            const radius = 58;
-            const circumference = 2 * Math.PI * radius;
-            const dashOffset =
-              circumference - (Math.max(10, gaugePct) / 100) * circumference;
-
-            return (
-              <div className="relative flex flex-col items-center justify-center my-2 z-10">
-                <div className="relative flex items-center justify-center">
-                  <svg className="w-40 h-40 -rotate-90" viewBox="0 0 140 140">
-                    <circle
-                      cx="70"
-                      cy="70"
-                      r={radius}
-                      fill="none"
-                      strokeWidth="6"
-                      strokeDasharray="2 5"
-                      className="gauge-circle-track"
-                    />
-                    <circle
-                      cx="70"
-                      cy="70"
-                      r={radius}
-                      fill="none"
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      strokeDasharray={circumference}
-                      strokeDashoffset={dashOffset}
-                      className={`transition-all duration-700 ${
-                        gaugeMode === "tp"
-                          ? "gauge-circle-emerald"
-                          : "gauge-circle-gold"
-                      }`}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-4xl font-light font-mono tracking-tighter leading-none">
-                      {isLoading ? "—" : gaugeValue}
-                    </span>
-                  </div>
-                </div>
-                <span className="text-xs font-semibold opacity-65 mt-3 text-center">
-                  {gaugeLabel}
+          <div className="flex flex-col items-center justify-center my-1 relative z-10">
+            <div className="relative flex items-center justify-center">
+              <svg
+                className="w-32 h-32 sm:w-36 sm:h-36 -rotate-90"
+                viewBox="0 0 140 140"
+              >
+                <circle
+                  cx="70"
+                  cy="70"
+                  r={radius}
+                  fill="none"
+                  strokeWidth="6"
+                  strokeDasharray="2 5"
+                  className="gauge-circle-track"
+                />
+                {gaugePct > 0 && (
+                  <circle
+                    cx="70"
+                    cy="70"
+                    r={radius}
+                    fill="none"
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={dashOffset}
+                    className={`transition-all duration-700 ${gaugeStrokeClass}`}
+                  />
+                )}
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-3xl sm:text-4xl font-light font-mono tracking-tight leading-none">
+                  {isLoading ? "—" : gaugeValue}
                 </span>
               </div>
-            );
-          })()}
+            </div>
+            <p className="text-xs font-medium opacity-70 mt-2.5 text-center max-w-xs">
+              {gaugeMode === "completeness"
+                ? `Kelengkapan dokumen kisi-kisi Kelas ${activeGrade}`
+                : gaugeMode === "tp"
+                ? `Total Tujuan Pembelajaran aktif Kelas ${activeGrade}`
+                : `Total butir soal terhubung ke Kelas ${activeGrade}`}
+            </p>
+          </div>
 
           <div className="relative z-10">
-            <div className="flex justify-between text-[11px] font-bold font-mono tracking-widest uppercase opacity-75 pt-3 border-t border-hairline">
-              <span>
+            <div className="grid grid-cols-3 gap-2 text-[11px] font-semibold font-mono pt-3 border-t border-hairline text-center">
+              <span className="truncate opacity-80">
                 Fase {instrument?.fase || (activeGrade === 10 ? "E" : "F")}
               </span>
-              <span>—</span>
-              <span>{parsedObjectives.length} TP</span>
-              <span>—</span>
-              <span>{parsedMappings.length} Indikator</span>
+              <span className="truncate text-role-accent">
+                {parsedObjectives.length} TP
+              </span>
+              <span className="truncate opacity-80">
+                {parsedMappings.length} Indikator
+              </span>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
 
-      {/* ====================================================================
-          ZONA 4: FOKUS UNIT & LANDASAN RASIONAL (KIRI) + KISI-KISI INSTRUMEN (KANAN)
-         ==================================================================== */}
+      {/* ZONA 4: FOKUS UNIT & LANDASAN RASIONAL + KISI-KISI PENILAIAN */}
       {isLoading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-10">
-          <div className="lg:col-span-7 h-72 rounded-[2rem] animate-pulse edufit-surface-subtle" />
-          <div className="lg:col-span-5 h-72 rounded-[2rem] animate-pulse edufit-surface-subtle" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-8">
+          <div className="lg:col-span-7 h-60 rounded-[24px] animate-pulse edufit-surface-subtle" />
+          <div className="lg:col-span-5 h-60 rounded-[24px] animate-pulse edufit-surface-subtle" />
         </div>
       ) : !instrument ? (
-        <div className="p-16 text-center rounded-[2rem] border border-dashed border-hairline mb-10 opacity-75">
-          <Target className="w-12 h-12 mx-auto mb-3 opacity-50" />
-          <h3 className="text-2xl font-light mb-2">
-            Belum Ada Rancangan untuk Kelas {activeGrade}
+        <div className="p-10 text-center rounded-[24px] border border-dashed border-hairline mb-8 opacity-75">
+          <Target className="w-10 h-10 mx-auto mb-3 opacity-50" />
+          <h3 className="text-lg sm:text-xl font-medium mb-2">
+            Belum Ada Kisi-Kisi untuk Kelas {activeGrade}
           </h3>
           <button
             type="button"
             onClick={openForm}
-            className="mt-4 px-6 py-3.5 rounded-2xl text-xs font-bold uppercase tracking-widest inline-flex items-center gap-2 cursor-pointer shadow-md btn-forest-emerald"
+            className="mt-3 h-11 px-6 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer shadow-sm btn-role-primary edufit-tactile"
           >
-            <Plus size={16} /> Buat Rancangan Kelas {activeGrade}
+            <Plus size={15} strokeWidth={2.5} /> Buat Kisi-Kisi Kelas{" "}
+            {activeGrade}
           </button>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch mb-12 relative z-10">
-            {/* KIRI: FOKUS PEMBELAJARAN & LANDASAN RASIONAL */}
-            <div className="lg:col-span-7 p-8 md:p-10 rounded-[2rem] flex flex-col justify-between gap-6 edufit-card-primary">
-              <div>
-                <div className="flex items-center justify-between gap-3 mb-4">
-                  <span className="text-xs font-bold font-mono uppercase tracking-widest opacity-55">
-                    FOKUS UTAMA PEMBELAJARAN · KELAS {activeGrade} (FASE{" "}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch mb-8 relative z-10">
+            <motion.div
+              {...staggerReveal(5)}
+              className="lg:col-span-7 p-4 min-[375px]:p-5 sm:p-7 flex flex-col justify-between gap-4 edufit-card-primary min-w-0"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <span className="text-xs font-semibold font-mono text-role-accent">
+                    Fokus Pembelajaran · Kelas {activeGrade} (Fase{" "}
                     {instrument.fase})
                   </span>
                   <button
                     type="button"
                     onClick={openForm}
-                    className="px-4 py-1.5 rounded-xl text-[11px] font-bold uppercase tracking-wider cursor-pointer edufit-surface-subtle"
+                    className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer edufit-surface-subtle edufit-tactile"
                   >
-                    Sunting Teks
+                    Ubah Teks
                   </button>
                 </div>
 
-                <h2 className="text-2xl md:text-3xl font-light tracking-tight leading-snug mb-6">
+                <h2 className="text-lg sm:text-2xl font-medium tracking-tight leading-snug mb-4 break-words">
                   {instrument.focus_unit}
                 </h2>
 
                 {instrument.base_rationale && (
-                  <div className="p-6 rounded-2xl edufit-surface-subtle">
-                    <span className="text-[10px] font-bold font-mono uppercase tracking-widest opacity-60 block mb-2">
-                      LANDASAN RASIONAL ILMIAH & PEDAGOGIS
+                  <div className="p-4 rounded-[18px] edufit-surface-subtle">
+                    <span className="text-[11px] font-semibold opacity-65 block mb-1.5">
+                      Landasan Rasional Pembelajaran
                     </span>
-                    <p className="text-sm leading-relaxed whitespace-pre-line opacity-85">
+                    <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-line opacity-85 break-words">
                       {instrument.base_rationale}
                     </p>
                   </div>
                 )}
               </div>
 
-              <div className="pt-4 border-t border-hairline flex flex-wrap items-center justify-between gap-3 text-xs font-bold font-mono uppercase tracking-widest opacity-60">
-                <span>TERSINKRON OTOMATIS KE APLIKASI SISWA</span>
+              <div className="pt-3.5 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono opacity-65">
+                <span>Tampil di menu Kisi-Kisi aplikasi siswa</span>
                 <span>
-                  DIPERBARUI:{" "}
+                  Diperbarui:{" "}
                   {instrument.updated_at
                     ? new Date(instrument.updated_at).toLocaleDateString(
                         "id-ID"
                       )
-                    : "AKTIF"}
+                    : "Aktif"}
                 </span>
               </div>
-            </div>
+            </motion.div>
 
-            {/* KANAN: PANEL KISI-KISI & ACUAN INSTRUMEN */}
-            <div className="lg:col-span-5 p-8 md:p-10 rounded-[2rem] flex flex-col justify-between gap-6 edufit-card-secondary">
+            <motion.div
+              {...staggerReveal(6)}
+              className="lg:col-span-5 p-4 min-[375px]:p-5 sm:p-7 flex flex-col justify-between gap-4 edufit-card-secondary min-w-0"
+            >
               <div>
-                <div className="text-xs font-bold font-mono uppercase tracking-widest opacity-50 mb-1">
-                  SPESIFIKASI PENILAIAN
+                <div className="text-xs font-semibold text-role-accent mb-1">
+                  Acuan Penilaian
                 </div>
-                <div className="flex items-baseline justify-between mb-3">
-                  <h3 className="text-3xl font-light tracking-tight">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+                  <h3 className="text-xl sm:text-2xl font-medium tracking-tight">
                     Kisi-Kisi Instrumen
                   </h3>
-                  <span className="text-4xl font-light font-mono tracking-tighter text-gold-accent">
+                  <span className="text-xl sm:text-2xl font-semibold font-mono text-role-accent">
                     Fase {instrument.fase}
                   </span>
                 </div>
-                <p className="text-xs font-medium opacity-55">
-                  Acuan penyusunan soal evaluasi kognitif, refleksi materi, dan
+                <p className="text-xs opacity-65">
+                  Pedoman penyusunan soal pemahaman, refleksi bacaan, dan
                   pengukuran fisik.
                 </p>
               </div>
 
-              <div className="flex-1 rounded-[1.75rem] p-6 md:p-7 flex flex-col justify-between edufit-panel-forest">
+              <div className="flex-1 p-4 sm:p-5 flex flex-col justify-between edufit-panel-forest">
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-bold font-mono uppercase tracking-widest text-gold-accent">
-                      STRUKTUR EVALUASI KELAS {activeGrade}
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <span className="text-xs font-semibold text-emerald-300">
+                      Struktur Penilaian Kelas {activeGrade}
                     </span>
-                    <FileText size={16} className="text-gold-accent" />
+                    <FileText size={16} className="text-emerald-300 shrink-0" />
                   </div>
-                  <p className="text-sm text-white/85 leading-relaxed whitespace-pre-line">
+                  <p className="text-xs sm:text-sm text-white/85 leading-relaxed whitespace-pre-line break-words">
                     {instrument.instrument_description ||
-                      "Belum ada deskripsi kisi-kisi instrumen."}
+                      "Belum ada uraian kisi-kisi penilaian."}
                   </p>
                 </div>
 
-                <div className="pt-5 mt-6 border-t border-white/10 flex items-center justify-between text-xs font-mono">
-                  <span className="text-white/60">
-                    TOTAL INDIKATOR TERPETAKAN
-                  </span>
-                  <span className="font-bold text-gold-accent">
-                    {parsedMappings.length} INDIKATOR
+                <div className="pt-3.5 mt-4 border-t border-white/10 flex items-center justify-between gap-2 text-xs font-mono">
+                  <span className="text-white/60">Indikator Terpetakan</span>
+                  <span className="font-semibold text-emerald-300">
+                    {parsedMappings.length} Indikator
                   </span>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
 
-          {/* ==================================================================
-              ZONA 5: GRID KARTU BESAR (TUJUAN BELAJAR & INDIKATOR)
-             ================================================================== */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4 relative z-10">
-            <div className="flex flex-wrap items-center gap-6">
-              <button
-                type="button"
-                onClick={() => setBottomGridTab("objectives")}
-                className={`text-2xl font-light tracking-tight transition-opacity cursor-pointer ${
-                  bottomGridTab === "objectives"
-                    ? "opacity-100 font-semibold underline decoration-gold-accent decoration-2 underline-offset-8"
-                    : "opacity-45 hover:opacity-80"
-                }`}
-              >
-                Daftar Tujuan Pembelajaran ({parsedObjectives.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setBottomGridTab("mappings")}
-                className={`text-2xl font-light tracking-tight transition-opacity cursor-pointer ${
-                  bottomGridTab === "mappings"
-                    ? "opacity-100 font-semibold underline decoration-gold-accent decoration-2 underline-offset-8"
-                    : "opacity-45 hover:opacity-80"
-                }`}
-              >
-                Pemetaan Indikator Kisi-Kisi ({parsedMappings.length})
-              </button>
+          {/* ZONA 5: DAFTAR TUJUAN PEMBELAJARAN & PEMETAAN INDIKATOR */}
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-4 sm:mb-5 gap-3 relative z-10">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-role-accent mb-0.5">
+                Rincian Kompetensi Kelas {activeGrade}
+              </div>
+              <h3 className="text-xl sm:text-2xl font-medium tracking-tight">
+                {bottomGridTab === "objectives"
+                  ? `Tujuan Pembelajaran (${parsedObjectives.length})`
+                  : `Pemetaan Indikator (${parsedMappings.length})`}
+              </h3>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setBottomGridTab("objectives")}
+                  className={`text-xs font-semibold transition-opacity cursor-pointer ${
+                    bottomGridTab === "objectives"
+                      ? "opacity-100 underline decoration-[var(--role-accent)] decoration-2 underline-offset-8"
+                      : "opacity-50 hover:opacity-85"
+                  }`}
+                >
+                  Tujuan Pembelajaran ({parsedObjectives.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBottomGridTab("mappings")}
+                  className={`text-xs font-semibold transition-opacity cursor-pointer ${
+                    bottomGridTab === "mappings"
+                      ? "opacity-100 underline decoration-[var(--role-accent)] decoration-2 underline-offset-8"
+                      : "opacity-50 hover:opacity-85"
+                  }`}
+                >
+                  Pemetaan Indikator ({parsedMappings.length})
+                </button>
+              </div>
             </div>
 
             <button
               type="button"
               onClick={openForm}
-              className="px-6 py-3.5 rounded-2xl text-xs font-bold uppercase tracking-widest transition-opacity flex items-center gap-2 hover:opacity-90 shadow-md cursor-pointer btn-forest-emerald"
+              className="w-full sm:w-auto h-11 px-5 text-xs font-semibold flex items-center justify-center gap-2 shadow-sm cursor-pointer btn-role-primary shrink-0 edufit-tactile"
             >
-              <Edit3 size={14} /> Kelola TP & Indikator
+              <Edit3 size={14} /> Ubah TP &amp; Indikator
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 relative z-10">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-5 relative z-10">
             {bottomGridTab === "objectives"
               ? parsedObjectives.map((obj: any, index: number) => {
                   const showcaseClass =
@@ -1436,57 +1484,69 @@ export default function InstrumenPage() {
                   const cleanCode = String(obj.code || "")
                     .trim()
                     .toUpperCase();
-                  const linkedQCount = questionCountByTpCode[cleanCode] || 0;
+                  const linkedStat = questionStatsByTpCode[cleanCode] || {
+                    total: 0,
+                    pre: 0,
+                    post: 0,
+                  };
+                  const isHighlighted = selectedTpCode === cleanCode;
 
                   return (
-                    <div
+                    <motion.div
                       key={index}
-                      className={`p-8 rounded-[2rem] flex flex-col justify-between min-h-[290px] shadow-sm transition-transform hover:-translate-y-1 relative overflow-hidden group ${showcaseClass}`}
+                      {...staggerReveal(index % 6)}
+                      onClick={() =>
+                        setSelectedTpCode(isHighlighted ? null : cleanCode)
+                      }
+                      className={`p-4 min-[375px]:p-5 sm:p-6 rounded-[24px] sm:rounded-[26px] flex flex-col justify-between min-h-[215px] sm:min-h-[245px] shadow-sm transition-transform duration-300 hover:-translate-y-0.5 relative overflow-hidden group cursor-pointer edufit-tactile ${showcaseClass} ${
+                        isHighlighted ? "bento-showcase-selected" : ""
+                      }`}
                     >
                       <div className="absolute inset-0 pointer-events-none pattern-polkadot" />
 
-                      <div className="flex justify-between items-start relative z-10">
-                        <span className="text-xs font-bold font-mono tracking-widest uppercase opacity-70">
-                          TUJUAN PEMBELAJARAN · {obj.code}
+                      <div className="flex justify-between items-start gap-2 relative z-10">
+                        <span className="px-2.5 py-1 rounded-[10px] text-[10.5px] font-semibold font-mono badge-tint-role">
+                          TP · {obj.code}
                         </span>
                         <Link
                           href="/admin/evaluasi"
-                          className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
-                          title="Lihat Soal Terkait di Bank Evaluasi"
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-8 h-8 rounded-full flex items-center justify-center bg-black/5 dark:bg-white/10 hover:scale-105 transition-transform shrink-0"
+                          title="Buka Bank Soal Terkait"
                         >
-                          <ArrowUpRight size={18} strokeWidth={1.75} />
+                          <ArrowUpRight size={15} strokeWidth={2} />
                         </Link>
                       </div>
 
-                      <div className="my-6 relative z-10">
-                        <div className="text-2xl md:text-3xl font-light tracking-tight leading-snug">
+                      <div className="my-3.5 sm:my-4 relative z-10">
+                        <p className="text-base sm:text-lg font-normal tracking-tight leading-snug break-words">
                           {obj.text}
-                        </div>
+                        </p>
                       </div>
 
-                      <div className="flex items-end justify-between border-t border-black/10 dark:border-white/10 pt-5 relative z-10">
+                      <div className="flex items-end justify-between gap-2 border-t border-black/10 dark:border-white/10 pt-3.5 relative z-10">
                         <div>
-                          <div className="text-[10px] font-bold uppercase tracking-widest opacity-55 mb-1">
-                            Kode Kompetensi
+                          <div className="text-[11px] opacity-60 mb-0.5">
+                            Rincian Ujian
                           </div>
-                          <div className="text-3xl font-light font-mono leading-none">
-                            {obj.code}
+                          <div className="text-xs font-mono opacity-80">
+                            {linkedStat.pre} Pre · {linkedStat.post} Post
                           </div>
                         </div>
 
                         <div className="text-right">
-                          <div className="text-[10px] font-bold uppercase tracking-widest opacity-55 mb-1">
+                          <div className="text-[11px] opacity-60 mb-0.5">
                             Soal Terhubung
                           </div>
-                          <div className="text-3xl font-light font-mono leading-none">
-                            {linkedQCount}{" "}
-                            <span className="text-xs font-sans font-medium opacity-60">
+                          <div className="text-lg sm:text-xl font-semibold font-mono leading-none text-role-accent">
+                            {linkedStat.total}{" "}
+                            <span className="text-xs font-sans font-medium opacity-65">
                               Soal
                             </span>
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })
               : parsedMappings.map((mp: any, index: number) => {
@@ -1494,52 +1554,55 @@ export default function InstrumenPage() {
                     BENTO_SHOWCASE_CLASSES[
                       index % BENTO_SHOWCASE_CLASSES.length
                     ];
+
                   return (
-                    <div
+                    <motion.div
                       key={index}
-                      className={`p-8 rounded-[2rem] flex flex-col justify-between min-h-[290px] shadow-sm transition-transform hover:-translate-y-1 relative overflow-hidden group ${showcaseClass}`}
+                      {...staggerReveal(index % 6)}
+                      className={`p-4 min-[375px]:p-5 sm:p-6 rounded-[24px] sm:rounded-[26px] flex flex-col justify-between min-h-[215px] sm:min-h-[245px] shadow-sm transition-transform duration-300 hover:-translate-y-0.5 relative overflow-hidden group ${showcaseClass}`}
                     >
                       <div className="absolute inset-0 pointer-events-none pattern-polkadot" />
 
-                      <div className="flex justify-between items-start relative z-10">
-                        <span className="text-xs font-bold font-mono tracking-widest uppercase opacity-70">
-                          INDIKATOR KISI-KISI 0{index + 1}
+                      <div className="flex justify-between items-start gap-2 relative z-10">
+                        <span className="px-2.5 py-1 rounded-[10px] text-[10.5px] font-semibold font-mono badge-tint-sky">
+                          Indikator · {mp.code}
                         </span>
                         <button
                           type="button"
                           onClick={openForm}
-                          className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
+                          className="w-8 h-8 rounded-full flex items-center justify-center bg-black/5 dark:bg-white/10 hover:scale-105 transition-transform cursor-pointer shrink-0 edufit-tactile"
+                          title="Ubah Indikator"
                         >
-                          <Edit3 size={15} />
+                          <Edit3 size={13} />
                         </button>
                       </div>
 
-                      <div className="my-6 relative z-10">
-                        <div className="text-2xl md:text-3xl font-light tracking-tight leading-snug">
+                      <div className="my-3.5 sm:my-4 relative z-10">
+                        <p className="text-base sm:text-lg font-normal tracking-tight leading-snug break-words">
                           {mp.desc}
-                        </div>
+                        </p>
                       </div>
 
-                      <div className="flex items-end justify-between border-t border-black/10 dark:border-white/10 pt-5 relative z-10">
+                      <div className="flex items-end justify-between gap-2 border-t border-black/10 dark:border-white/10 pt-3.5 relative z-10">
                         <div>
-                          <div className="text-[10px] font-bold uppercase tracking-widest opacity-55 mb-1">
-                            Label Pemetaan
+                          <div className="text-[11px] opacity-60 mb-0.5">
+                            Kode Indikator
                           </div>
-                          <div className="text-2xl font-light font-mono leading-none text-gold-accent">
+                          <div className="text-base sm:text-lg font-semibold font-mono leading-none text-role-accent">
                             {mp.code}
                           </div>
                         </div>
 
                         <div className="text-right">
-                          <div className="text-[10px] font-bold uppercase tracking-widest opacity-55 mb-1">
-                            Tingkat Kelas
+                          <div className="text-[11px] opacity-60 mb-0.5">
+                            Jenjang
                           </div>
-                          <div className="text-3xl font-light font-mono leading-none">
+                          <div className="text-base sm:text-lg font-normal font-mono leading-none">
                             Kelas {activeGrade}
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </motion.div>
                   );
                 })}
           </div>

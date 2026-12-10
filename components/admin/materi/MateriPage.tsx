@@ -1,111 +1,147 @@
 // @ts-nocheck
 "use client";
 
+import DynamicIsland, {
+  useDynamicIsland,
+} from "@/components/shared/DynamicIsland";
 import { supabase } from "@/lib/supabase";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
-  AlertCircle,
+  AlertTriangle,
+  AlignJustify,
   AlignLeft,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   ArrowUpRight,
-  Bell,
+  BatteryCharging,
   BookMarked,
   BookOpen,
   Calculator,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
+  ChevronsDown,
+  ChevronsUp,
   ChevronUp,
   ClipboardCheck,
   ClipboardPaste,
-  Columns,
   Compass,
   Copy,
   Download,
+  Dumbbell,
   Edit3,
   ExternalLink,
   Eye,
   FileText,
-  Flame,
   FolderOpen,
   GitCompare,
-  Heart,
   HelpCircle,
+  Home,
   Image as ImageIcon,
+  Indent,
   Layers,
-  LayoutList,
   ListOrdered,
   Maximize2,
   MessageSquareText,
   MessageSquareWarning,
-  Minimize2,
+  Moon,
   Play,
   Plus,
+  RefreshCw,
   Search,
+  Send,
+  Signal,
   Sliders,
-  SlidersHorizontal,
   Sparkles,
+  Sun,
   Table as TableIcon,
   Target,
   Trash2,
   UploadCloud,
+  User,
   Video,
-  X,
+  Wifi,
+  X
 } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { BENTO_SHOWCASE_CLASSES, downloadCsvFile } from "../adminShared";
+import DocumentImportModal, {
+  DocumentImportAppliedPayload,
+} from "./DocumentImportModal";
 
+// ============================================================================
+// 1. TIPE DATA UNIVERSAL BLOCK TREE (1 BLOK = KONSISTEN WEB & MOBILE FLUTTER)
+// ============================================================================
 export type BlockType =
   | "cp_tp"
   | "section_container"
   | "topic_section"
-  | "heading"
   | "paragraph"
   | "list"
-  | "collapsible"
+  | "callout"
   | "figure"
-  | "procedure"
   | "table"
   | "formula"
+  | "procedure"
   | "case_study"
-  | "learning_activity"
   | "fitt_simulator"
   | "tempo_simulator"
-  | "video"
-  | "callout"
+  | "learning_activity"
   | "reflection"
   | "quiz"
-  | "glossary";
+  | "glossary"
+  | "collapsible"
+  | "video"
+  | "heading";
 
-export type SubPointStyle = "alpha" | "number" | "paren" | "bullet" | "none";
+export type SubPointStyle =
+  | "alpha_lower"
+  | "alpha_upper"
+  | "number"
+  | "paren_number"
+  | "bullet"
+  | "none";
 
 export type HighlightBoxType = "pemantik" | "tips" | "kesimpulan" | "peringatan";
 
-export type TopicSegmentType =
-  | "paragraph"
-  | "subpoints"
+export type GranularPreviewFilter =
+  | "all"
+  | "text"
+  | "table"
   | "image"
-  | "highlight"
-  | "embedded_block";
+  | "formula"
+  | "procedure"
+  | "case_fitt"
+  | "evaluation"
+  | "glossary";
+
+export interface NestedPointItem {
+  id: string;
+  code?: string;
+  title?: string;
+  text: string;
+}
 
 export interface SubPointItem {
   id: string;
   code?: string;
   title: string;
   text: string;
-  steps?: string[];
+  extraParagraph?: string;
+  nestedPointStyle?: SubPointStyle;
+  nestedPoints?: NestedPointItem[];
   imageUrl?: string;
-  note?: string;
+  imageSource?: string;
   attachedBlocks?: ContentBlock[];
 }
 
 export interface TableVariant {
   id: string;
   label: string;
-  unitSubtitle?: string;
   headers: string[];
   rows: string[][];
   summaryText?: string;
@@ -139,35 +175,17 @@ export interface CaseStudyRow {
   subjectB: string;
 }
 
-export interface TopicSegment {
-  id: string;
-  type: TopicSegmentType;
-  text?: string;
-  subPointStyle?: SubPointStyle;
-  subPoints?: SubPointItem[];
-  imageUrl?: string;
-  caption?: string;
-  highlightType?: HighlightBoxType;
-  highlightCustomLabel?: string;
-  conclusionText?: string;
-  blockData?: ContentBlock;
-}
-
 export interface ContentBlock {
   id: string;
   type: BlockType;
+  headingCode?: string;
   title?: string;
   subtitle?: string;
   value: string;
-  headingLevel?: "section" | "sub" | "point";
-  headingCode?: string;
-  isAttachment?: boolean;
-  children?: ContentBlock[];
   sectionSummary?: string;
-  subPointStyle?: SubPointStyle;
-  subPoints?: SubPointItem[];
-  highlightType?: HighlightBoxType;
-  highlightCustomLabel?: string;
+  children?: ContentBlock[];
+
+  // Blok Identitas & Tujuan Pembelajaran (CP/TP)
   cpMainLabel?: string;
   cpMain?: string;
   cpSupportLabel?: string;
@@ -175,314 +193,424 @@ export interface ContentBlock {
   learningFocusLabel?: string;
   learningFocus?: string;
   objectivesHeader?: string;
+  objectivesStyle?: SubPointStyle;
   objectivesList?: string[];
   operationalNote?: string;
-  listStyle?: "bullet" | "number" | "alpha";
+
+  // Blok Daftar Poin & Rangkuman Terpadu (list)
+  introText?: string;
+  listStyle?: SubPointStyle;
+  subPointStyle?: SubPointStyle;
+  subPoints?: SubPointItem[];
   items?: string[];
-  collapsibleMode?: "text" | "steps";
-  collapsibleItems?: { label: string; text: string }[];
+  listFooterNote?: string;
+
+  // Blok Kotak Pemantik, Tips, Catatan Penting, & Kesimpulan Terpadu (callout)
+  highlightType?: HighlightBoxType;
+  highlightCustomLabel?: string;
+  highlightPointStyle?: SubPointStyle;
+  highlightPoints?: string[];
+  highlightFooterText?: string;
+  calloutTone?: "amber" | "emerald" | "sky" | "rose";
+
+  // Blok Gambar & Infografis (figure)
   overline?: string;
   imageUrl?: string;
   caption?: string;
+  imageSource?: string;
   conclusionText?: string;
-  figureTheme?: "green" | "blue" | "neutral";
-  procMode?: "tkji_test" | "exercise_tech";
+
+  // Blok Panduan Gerakan & Prosedur Tes TKJI (procedure)
   procCode?: string;
   procPurposeLabel?: string;
   procPurpose?: string;
   procToolsLabel?: string;
   procTools?: string;
-  procMusclesLabel?: string;
-  procMuscles?: string;
   procStepsHeader?: string;
   procSteps?: { label: string; text: string }[];
   procMistakesLabel?: string;
   procMistakes?: string;
   procVariationsLabel?: string;
   procBeginnerVariations?: string;
-  procHighlightNote?: string;
+
+  // Blok Tabel Data & Norma (table)
   tableTitle?: string;
-  tableDescription?: string;
-  tableFootnote?: string;
+  tableSource?: string;
   hasCategoryFilter?: boolean;
   tableVariants?: TableVariant[];
-  formulaMode?: "fraction" | "linear";
+
+  // Blok Rumus & Kalkulator Otomatis IMT / TKJI (formula)
+  formulaMode?: "fraction" | "linear" | "imt_calc" | "tkji_calc";
   formulaLeft?: string;
   formulaNumerator?: string;
   formulaDenominator?: string;
   formulaLinearExpr?: string;
-  formulaNote?: string;
   formulaCaseTitle?: string;
   formulaSteps?: FormulaStep[];
+  formulaResultLabel?: string;
   formulaResult?: string;
   formulaCategoryBadge?: string;
+
+  // Blok Studi Kasus & Simulasi FITT / Progresi
   caseSubjectALabel?: string;
   caseSubjectBLabel?: string;
   caseRows?: CaseStudyRow[];
   caseAnalysisTitle?: string;
   caseAnalysisPoints?: string[];
-  caseConclusionTitle?: string;
-  caseConclusions?: string[];
+  caseKeyTakeawayLabel?: string;
   caseKeyTakeaway?: string;
+  fittFrequencies?: number[];
+  fittIntensities?: string[];
+  fittDurations?: number[];
+  fittTypes?: string[];
+  simulatorTitle?: string;
+  simulatorFootnote?: string;
+  tempoMethods?: TempoMethod[];
+
+  // Blok Aktivitas A/B, Refleksi, & Asesmen Formatif Pilihan Ganda (A-E)
   activityOptionATitle?: string;
   activityOptionAText?: string;
   activityOptionBTitle?: string;
   activityOptionBText?: string;
   activityNote?: string;
-  fittFrequencies?: number[];
-  fittIntensities?: string[];
-  fittDurations?: number[];
-  fittTypes?: string[];
-  fittDisclaimer?: string;
   reflectionPrompt?: string;
+  reflectionGuideLabel?: string;
   reflectionGuide?: string;
   reflectionSampleAnswer?: string;
-  reflectionNote?: string;
-  simulatorTitle?: string;
-  simulatorFootnote?: string;
-  tempoMethods?: TempoMethod[];
-  videoUrl?: string;
-  videoButtonLabel?: string;
-  videoSource?: string;
-  observationPoints?: string[];
-  calloutTone?: "amber" | "emerald" | "sky" | "rose";
   question?: string;
   options?: { key: string; text: string }[];
   correctOption?: string;
   explanation?: string;
+
+  // Blok Glosarium, Kotak Lipat, & Video
   glossaryItems?: GlossaryItem[];
-  topicSegments?: TopicSegment[];
+  collapsibleItems?: { label: string; text: string }[];
+  videoUrl?: string;
+
+  // Kompatibilitas data lama
+  topicSegments?: any[];
 }
 
-export const TOPIC_EMBEDDABLE_BLOCKS: {
-  type: BlockType;
+type PreviewViewportSize = 440 | 393 | 320 | 768;
+
+export const POINT_STYLE_OPTIONS: {
+  key: SubPointStyle;
   label: string;
+  sample: string;
+}[] = [
+  { key: "alpha_lower", label: "Huruf a, b, c", sample: "a." },
+  { key: "alpha_upper", label: "Huruf A, B, C", sample: "A." },
+  { key: "number", label: "Angka 1, 2, 3", sample: "1." },
+  { key: "paren_number", label: "Angka 1), 2)", sample: "1)" },
+  { key: "bullet", label: "Simbol (•)", sample: "•" },
+  { key: "none", label: "Tanpa Nomor", sample: "—" },
+];
+
+export function formatPointBadge(
+  style: SubPointStyle | string | undefined,
+  idx: number
+): string {
+  const mode = style || "alpha_lower";
+  if (mode === "none") return "";
+  if (mode === "alpha_lower" || mode === "alpha")
+    return `${String.fromCharCode(97 + (idx % 26))}.`;
+  if (mode === "alpha_upper")
+    return `${String.fromCharCode(65 + (idx % 26))}.`;
+  if (mode === "number") return `${idx + 1}.`;
+  if (mode === "paren_number" || mode === "paren") return `${idx + 1})`;
+  return "•";
+}
+
+// ============================================================================
+// 2. KATALOG KOMPONEN TERPADU (TEMA COOL ARCHITECTURAL EMERALD ADMIN)
+// ============================================================================
+export const UNIVERSAL_INSERT_CATALOG: {
+  key: string;
+  label: string;
+  shortLabel: string;
   icon: any;
   badgeClass: string;
-}[] = [
-  { type: "table", label: "+ Tabel Data", icon: TableIcon, badgeClass: "badge-tint-sky" },
-  { type: "formula", label: "+ Rumus Hitung", icon: Calculator, badgeClass: "badge-tint-emerald" },
-  { type: "procedure", label: "+ Prosedur / Teknik", icon: ClipboardCheck, badgeClass: "badge-tint-amber" },
-  { type: "list", label: "+ Daftar Urutan", icon: ListOrdered, badgeClass: "edufit-surface-subtle" },
-  { type: "collapsible", label: "+ Kotak Lipat", icon: FolderOpen, badgeClass: "edufit-surface-subtle" },
-  { type: "callout", label: "+ Kotak Catatan", icon: MessageSquareWarning, badgeClass: "badge-tint-rose" },
-  { type: "fitt_simulator", label: "+ Simulator FITT", icon: Sliders, badgeClass: "badge-tint-emerald" },
-  { type: "tempo_simulator", label: "+ Grafik Progresi", icon: Activity, badgeClass: "badge-tint-sky" },
-  { type: "case_study", label: "+ Studi Kasus", icon: GitCompare, badgeClass: "badge-tint-amber" },
-  { type: "learning_activity", label: "+ Aktivitas A/B", icon: Compass, badgeClass: "edufit-surface-subtle" },
-  { type: "video", label: "+ Video YouTube", icon: Video, badgeClass: "badge-tint-rose" },
-  { type: "quiz", label: "+ Kuis Formatif", icon: HelpCircle, badgeClass: "badge-tint-emerald" },
-  { type: "glossary", label: "+ Glosarium", icon: BookMarked, badgeClass: "edufit-surface-subtle" },
-];
-
-interface IslandNotification {
-  id: number;
-  message: string;
-  subtitle?: string;
-  type: "success" | "error" | "info";
-}
-
-type PreviewViewportSize = 320 | 375 | 425 | 768;
-
-const BENTO_SHOWCASE_CLASSES = [
-  "bento-showcase-0",
-  "bento-showcase-1",
-  "bento-showcase-2",
-  "bento-showcase-3",
-];
-
-const SECTION_CHILD_COMPONENTS: {
-  type: BlockType;
-  label: string;
-  shortDesc: string;
-  icon: any;
-  roleBadge: string;
+  blockType: BlockType;
 }[] = [
   {
-    type: "topic_section",
-    label: "Sub-Topik Materi (Narasi + Sub-Poin + Infografis)",
-    shortDesc: "Kartu sub-bab fleksibel dengan sub-poin, tabel, rumus, rincian langkah, & gambar",
-    icon: LayoutList,
-    roleBadge: "SUB-BAB",
+    key: "topic_section",
+    label: "Sub-Bab Pembahasan (1, 2, 3...)",
+    shortLabel: "+ Sub-Bab",
+    icon: BookOpen,
+    badgeClass: "badge-tint-role",
+    blockType: "topic_section",
   },
   {
-    type: "procedure",
-    label: "Prosedur Tes TKJI / Teknik Gerakan Latihan",
-    shortDesc: "Kartu tata cara gerakan olahraga (Unit 3) atau prosedur pengukuran TKJI & Antropometri (Unit 4)",
-    icon: ClipboardCheck,
-    roleBadge: "PROSEDUR",
-  },
-  {
-    type: "table",
-    label: "Tabel Data / Norma Penilaian (Mendukung Paste Word)",
-    shortDesc: "Tabel perbandingan aspek atau Tabel Norma Putra & Putri (mendukung tambah/hapus baris & kolom)",
-    icon: TableIcon,
-    roleBadge: "TABEL",
-  },
-  {
-    type: "formula",
-    label: "Rumus & Simulasi Perhitungan Matematika",
-    shortDesc: "Rumus Pecahan atau Satu Baris (seluruh kata, label, dan langkah simulasi bebas diatur/dikosongkan)",
-    icon: Calculator,
-    roleBadge: "RUMUS",
-  },
-  {
-    type: "fitt_simulator",
-    label: "Simulator Interaktif Strategi FITT",
-    shortDesc: "Kalkulator interaktif frekuensi, intensitas, durasi & jenis latihan",
-    icon: Sliders,
-    roleBadge: "SIMULATOR",
-  },
-  {
-    type: "tempo_simulator",
-    label: "Grafik Progresi Mingguan (Minggu 1–4)",
-    shortDesc: "Visualisasi grafik batang peningkatan durasi/intensitas bertahap",
-    icon: Activity,
-    roleBadge: "GRAFIK",
-  },
-  {
-    type: "callout",
-    label: "Kotak Pertanyaan Pemantik / Peringatan Keselamatan",
-    shortDesc: "Kotak sorotan khusus untuk pertanyaan pemantik, tips, atau perhatian medis",
-    icon: MessageSquareWarning,
-    roleBadge: "SOROTAN",
-  },
-  {
-    type: "list",
-    label: "Daftar Poin / Urutan di Dalam Bab",
-    shortDesc: "Daftar butir bernomor, abjad, atau poin (mendukung tempel sekaligus dari Word)",
-    icon: ListOrdered,
-    roleBadge: "DAFTAR",
-  },
-  {
-    type: "paragraph",
-    label: "Paragraf Teks Bebas",
-    shortDesc: "Paragraf narasi tambahan di sela-sela sub-bab",
+    key: "paragraph",
+    label: "Paragraf Bacaan",
+    shortLabel: "+ Paragraf",
     icon: AlignLeft,
-    roleBadge: "TEKS",
+    badgeClass: "edufit-surface-subtle",
+    blockType: "paragraph",
   },
   {
-    type: "figure",
-    label: "Poster / Gambar Ilustrasi Mandiri",
-    shortDesc: "Kartu khusus gambar/infografis dengan judul dan keterangan sumber",
+    key: "list",
+    label: "Daftar Poin / Rangkuman (a, b, c / 1, 2, 3 / •)",
+    shortLabel: "+ Daftar Poin",
+    icon: ListOrdered,
+    badgeClass: "badge-tint-sky",
+    blockType: "list",
+  },
+  {
+    key: "figure",
+    label: "Gambar / Poster Infografis",
+    shortLabel: "+ Gambar",
     icon: ImageIcon,
-    roleBadge: "GAMBAR",
+    badgeClass: "edufit-surface-subtle",
+    blockType: "figure",
   },
   {
-    type: "collapsible",
-    label: "Kotak Lipat (Accordion) Rincian Materi",
-    shortDesc: "Kotak lipat interaktif berisi tahapan atau penjelasan tambahan",
+    key: "table",
+    label: "Tabel Data / Norma TKJI / Skala RPE",
+    shortLabel: "+ Tabel Data",
+    icon: TableIcon,
+    badgeClass: "edufit-surface-subtle",
+    blockType: "table",
+  },
+  {
+    key: "callout",
+    label: "Kotak Pemantik / Tips / Catatan / Kesimpulan",
+    shortLabel: "+ Kotak Catatan",
+    icon: MessageSquareWarning,
+    badgeClass: "badge-tint-role",
+    blockType: "callout",
+  },
+  {
+    key: "procedure",
+    label: "Panduan Gerakan / Prosedur Tes TKJI",
+    shortLabel: "+ Panduan Gerak",
+    icon: ClipboardCheck,
+    badgeClass: "edufit-surface-subtle",
+    blockType: "procedure",
+  },
+  {
+    key: "formula",
+    label: "Rumus & Kalkulator Otomatis (IMT / Skor TKJI)",
+    shortLabel: "+ Rumus / Kalkulator",
+    icon: Calculator,
+    badgeClass: "badge-tint-emerald",
+    blockType: "formula",
+  },
+  {
+    key: "case_study",
+    label: "Studi Kasus Perbandingan Siswa",
+    shortLabel: "+ Studi Kasus",
+    icon: GitCompare,
+    badgeClass: "edufit-surface-subtle",
+    blockType: "case_study",
+  },
+  {
+    key: "fitt_simulator",
+    label: "Simulasi Latihan FITT Interaktif",
+    shortLabel: "+ Simulasi FITT",
+    icon: Sliders,
+    badgeClass: "badge-tint-emerald",
+    blockType: "fitt_simulator",
+  },
+  {
+    key: "tempo_simulator",
+    label: "Grafik Peningkatan Mingguan",
+    shortLabel: "+ Grafik Latihan",
+    icon: Activity,
+    badgeClass: "edufit-surface-subtle",
+    blockType: "tempo_simulator",
+  },
+  {
+    key: "learning_activity",
+    label: "Tugas Aktivitas (Pilihan A & B)",
+    shortLabel: "+ Aktivitas A/B",
+    icon: Compass,
+    badgeClass: "edufit-surface-subtle",
+    blockType: "learning_activity",
+  },
+  {
+    key: "collapsible",
+    label: "Kotak Lipat (Buka-Tutup)",
+    shortLabel: "+ Kotak Lipat",
     icon: FolderOpen,
-    roleBadge: "ACCORDION",
+    badgeClass: "edufit-surface-subtle",
+    blockType: "collapsible",
   },
   {
-    type: "video",
-    label: "Video Demonstrasi YouTube",
-    shortDesc: "Sematkan pemutar video gerakan di dalam bab ini",
+    key: "video",
+    label: "Video Pembelajaran (YouTube)",
+    shortLabel: "+ Video",
     icon: Video,
-    roleBadge: "VIDEO",
+    badgeClass: "badge-tint-rose",
+    blockType: "video",
+  },
+  {
+    key: "quiz",
+    label: "Asesmen Formatif Pilihan Ganda (A–E)",
+    shortLabel: "+ Soal Formatif",
+    icon: HelpCircle,
+    badgeClass: "badge-tint-emerald",
+    blockType: "quiz",
+  },
+  {
+    key: "glossary",
+    label: "Glosarium (Daftar Istilah)",
+    shortLabel: "+ Glosarium",
+    icon: BookMarked,
+    badgeClass: "edufit-surface-subtle",
+    blockType: "glossary",
   },
 ];
 
 const BLOCK_CATALOG_GROUPS: {
   groupId: string;
   groupLabel: string;
-  description: string;
   items: { type: BlockType; label: string; shortDesc: string; icon: any }[];
 }[] = [
   {
     groupId: "identitas_dan_bab",
-    groupLabel: "1. Blok A (Identitas CP/TP) & Wadah Bab",
-    description:
-      "Diawali Blok A sebagai Identitas & Tujuan Pembelajaran (CP/TP), diikuti Wadah Bab Utama yang fleksibel.",
+    groupLabel: "Struktur Bab & Poin",
     items: [
       {
         type: "cp_tp",
-        label: "Blok A: Identitas & Tujuan Pembelajaran (CP/TP)",
-        shortDesc: "Blok utama pembuka unit: Elemen CP Utama, Pendukung, Fokus & Tujuan Pembelajaran (a, b, c...)",
+        label: "Identitas & Tujuan Pembelajaran (A)",
+        shortDesc:
+          "Capaian pembelajaran, fokus materi, dan daftar tujuan belajar",
         icon: Target,
       },
       {
         type: "section_container",
-        label: "Wadah Bab Pembahasan (Container Fleksibel)",
-        shortDesc: "Wadah bab (B, C, D...) yang di dalamnya bebas ditambah/digeser sub-bab, tabel, rumus, atau gambar",
+        label: "Bab Materi Utama (B, C, D...)",
+        shortDesc:
+          "Wadah bab besar yang berisi sub-bab, paragraf, poin, tabel, atau gambar",
         icon: Layers,
       },
       {
         type: "topic_section",
-        label: "Sub-Topik Materi Mandiri (Tanpa Wadah Bab)",
-        shortDesc: "Kartu pembahasan langsung berisi teks, sub-poin, gambar, dan kotak sorotan",
-        icon: LayoutList,
+        label: "Sub-Bab Pembahasan (1, 2, 3...)",
+        shortDesc:
+          "Sub-bagian pembahasan yang merapat rapi tanpa kotak berlapis-lapis",
+        icon: BookOpen,
       },
       {
-        type: "procedure",
-        label: "Prosedur Tes / Teknik Gerakan Mandiri",
-        shortDesc: "Kartu prosedur langkah demi langkah di level utama",
-        icon: ClipboardCheck,
+        type: "paragraph",
+        label: "Paragraf Bacaan",
+        shortDesc:
+          "Uraian teks penjelasan (bisa diberi subjudul atau langsung paragraf)",
+        icon: AlignLeft,
+      },
+      {
+        type: "list",
+        label: "Daftar Poin & Rangkuman (a, b, c / 1, 2, 3 / •)",
+        shortDesc:
+          "Mendukung kalimat pengantar, sub-poin bersarang, gambar, & tempel dari Word",
+        icon: ListOrdered,
+      },
+      {
+        type: "callout",
+        label: "Kotak Pemantik / Tips / Catatan / Kesimpulan",
+        shortDesc:
+          "Kotak sorotan yang mendukung paragraf maupun daftar poin di dalamnya",
+        icon: MessageSquareWarning,
       },
     ],
   },
   {
     groupId: "kasus_aktivitas",
-    groupLabel: "2. Studi Kasus, Rumus, Tabel & Aktivitas",
-    description:
-      "Zona analisis perbandingan siswa, tabel data, simulasi rumus matematika, dan Aktivitas Pilihan A & B.",
+    groupLabel: "Visual, Tabel & Kalkulator",
     items: [
       {
-        type: "case_study",
-        label: "Zona Studi Kasus Komparasi Siswa",
-        shortDesc: "Tabel perbandingan 2 siswa, poin analisis, kesimpulan & pelajaran utama",
-        icon: GitCompare,
-      },
-      {
-        type: "learning_activity",
-        label: "Zona Aktivitas Pembelajaran (Pilihan A & B)",
-        shortDesc: "Pilihan A (Praktik Opsional) & Pilihan B (Analisis Kasus / Data Simulasi)",
-        icon: Compass,
-      },
-      {
-        type: "formula",
-        label: "Blok Rumus & Simulasi Perhitungan (100% Custom)",
-        shortDesc: "Rumus pecahan atau satu baris yang seluruh kata dan langkahnya bebas diatur/dikosongkan",
-        icon: Calculator,
+        type: "figure",
+        label: "Gambar / Poster Infografis",
+        shortDesc:
+          "Unggah gambar ke storage publik HTTPS agar tampil tajam di HP siswa",
+        icon: ImageIcon,
       },
       {
         type: "table",
-        label: "Blok Tabel Data & Norma Penilaian",
-        shortDesc: "Tabel data interaktif (mendukung tab Putra/Putri dan tempel dari Word)",
+        label: "Tabel Data / Norma TKJI / Skala RPE",
+        shortDesc:
+          "Tabel mendukung tab Putra/Putri, catatan bawah, & tempel dari Word/PDF",
         icon: TableIcon,
+      },
+      {
+        type: "formula",
+        label: "Rumus & Kalkulator Otomatis (IMT / Skor TKJI)",
+        shortDesc:
+          "Rumus pecahan/1 baris ATAU Kalkulator IMT & Skor Total TKJI interaktif",
+        icon: Calculator,
+      },
+      {
+        type: "procedure",
+        label: "Panduan Gerakan / Prosedur Tes TKJI",
+        shortDesc:
+          "Tujuan, alat, langkah gerakan, kesalahan umum, dan variasi pemula",
+        icon: ClipboardCheck,
+      },
+      {
+        type: "case_study",
+        label: "Studi Kasus Perbandingan Siswa",
+        shortDesc:
+          "Tabel perbandingan dua siswa beserta kesimpulan analisis kasus",
+        icon: GitCompare,
+      },
+      {
+        type: "fitt_simulator",
+        label: "Simulasi Latihan FITT Interaktif",
+        shortDesc:
+          "Alat simulasi menyusun frekuensi, intensitas, durasi, dan jenis latihan",
+        icon: Sliders,
+      },
+      {
+        type: "tempo_simulator",
+        label: "Grafik Peningkatan Mingguan",
+        shortDesc: "Grafik batang progresi durasi atau beban latihan Minggu 1–4",
+        icon: Activity,
+      },
+      {
+        type: "video",
+        label: "Video Pembelajaran YouTube",
+        shortDesc: "Pemutar video demonstrasi langsung di dalam layar HP siswa",
+        icon: Video,
       },
     ],
   },
   {
     groupId: "evaluasi_penutup",
-    groupLabel: "3. Refleksi, Formatif, Rangkuman & Glosarium",
-    description:
-      "Zona penutup unit pembelajaran yang terhubung ke penilaian Guru dan kamus istilah siswa.",
+    groupLabel: "Aktivitas, Evaluasi & Glosarium",
     items: [
       {
+        type: "learning_activity",
+        label: "Tugas Aktivitas (Pilihan A Praktik & Pilihan B Analisis)",
+        shortDesc: "Dua jalur kegiatan siswa beserta catatan keselamatan",
+        icon: Compass,
+      },
+      {
         type: "reflection",
-        label: "Zona Refleksi Pemahaman Siswa (Wajib · Dinilai Guru)",
-        shortDesc: "Pertanyaan refleksi wajib beserta panduan dan acuan jawaban guru",
+        label: "Refleksi Pemahaman Siswa",
+        shortDesc:
+          "Pertanyaan refleksi wajib yang terhubung ke halaman koreksi Guru",
         icon: MessageSquareText,
       },
       {
         type: "quiz",
-        label: "Zona Soal Formatif Pilihan Ganda",
-        shortDesc: "Checkpoint pemahaman 1 soal pilihan ganda + kunci pembahasan",
+        label: "Asesmen Formatif Pilihan Ganda (A–E)",
+        shortDesc:
+          "Soal latihan pilihan ganda 4 atau 5 opsi beserta kunci & pembahasan",
         icon: HelpCircle,
       },
       {
-        type: "list",
-        label: "Zona Rangkuman Unit Pembelajaran",
-        shortDesc: "Mendukung Tempel Sekaligus (Bulk Paste) seluruh poin rangkuman dari Word",
-        icon: ListOrdered,
+        type: "glossary",
+        label: "Glosarium (Daftar Istilah)",
+        shortDesc:
+          "Tabel istilah & pengertian mendukung tempel otomatis dari Word/PDF",
+        icon: BookMarked,
       },
       {
-        type: "glossary",
-        label: "Zona Glosarium / Kamus Istilah Unit",
-        shortDesc: "Mendukung Tempel Sekaligus (Bulk Paste) tabel Istilah | Pengertian dari Word",
-        icon: BookMarked,
+        type: "collapsible",
+        label: "Kotak Lipat (Buka-Tutup)",
+        shortDesc: "Rincian tahapan yang bisa dibuka-tutup oleh siswa",
+        icon: FolderOpen,
       },
     ],
   },
@@ -505,13 +633,7 @@ function safeUtf8ToBase64(str: string): string {
     }
     return window.btoa(binary);
   } catch {
-    try {
-      return typeof window !== "undefined"
-        ? window.btoa(unescape(encodeURIComponent(str)))
-        : "";
-    } catch {
-      return "";
-    }
+    return "";
   }
 }
 
@@ -523,7 +645,7 @@ function safeBase64ToUtf8(base64: string): string {
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   } catch {
-    return decodeURIComponent(escape(window.atob(base64)));
+    return "";
   }
 }
 
@@ -557,14 +679,6 @@ function decodeBlocksFromMarker(htmlString: string): ContentBlock[] | null {
   return null;
 }
 
-function stripMarkerFromHtml(htmlString: string): string {
-  if (!htmlString) return "";
-  const startIdx = htmlString.indexOf(EDUFIT_BLOCKS_MARKER_START);
-  return startIdx !== -1
-    ? htmlString.substring(0, startIdx).trim()
-    : htmlString;
-}
-
 function generateId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -586,9 +700,32 @@ function extractYouTubeId(url?: string): string | null {
   return match && match[1] ? match[1] : null;
 }
 
+function getFriendlyImageName(url?: string): string {
+  if (!url || !url.trim()) return "";
+  if (url.startsWith("data:image")) return "Gambar Terkompresi Lokal (WebP)";
+  if (url.startsWith("/")) return `Path Lokal Web (${url})`;
+  try {
+    const clean = url.split("?")[0];
+    const parts = clean.split("/");
+    const last = parts[parts.length - 1] || "gambar-materi.jpg";
+    return decodeURIComponent(last).slice(0, 36);
+  } catch {
+    return "Gambar Materi Terpasang";
+  }
+}
+
+function isValidMobileImageUrl(url?: string): boolean {
+  const clean = String(url || "").trim();
+  return (
+    clean.startsWith("https://") ||
+    clean.startsWith("http://") ||
+    clean.startsWith("data:image")
+  );
+}
+
 function compressImageToDataUrl(
   file: File,
-  maxWidth = 1200,
+  maxWidth = 1080,
   quality = 0.82
 ): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -618,126 +755,57 @@ function compressImageToDataUrl(
   });
 }
 
-export function formatSubPointLabel(
-  style: SubPointStyle | undefined,
-  idx: number
-): string {
-  const mode = style || "alpha";
-  if (mode === "none") return "";
-  if (mode === "alpha") return `${String.fromCharCode(97 + (idx % 26))}.`;
-  if (mode === "number") return `${idx + 1}.`;
-  if (mode === "paren") return `${idx + 1})`;
-  return "•";
-}
-
-export function getHighlightTypeMeta(
-  type?: HighlightBoxType,
-  customLabel?: string
-): {
-  badgeLabel: string;
-  bgClass: string;
-  borderClass: string;
-  textClass: string;
-} {
-  switch (type) {
-    case "pemantik":
-      return {
-        badgeLabel:
-          customLabel !== undefined ? customLabel : "PERTANYAAN PEMANTIK",
-        bgClass: "bg-[#fff7ed]",
-        borderClass: "border-[#fed7aa]",
-        textClass: "text-[#c2410c]",
-      };
-    case "kesimpulan":
-      return {
-        badgeLabel:
-          customLabel !== undefined ? customLabel : "KESIMPULAN MATERI",
-        bgClass: "bg-[#eff6ff]",
-        borderClass: "border-[#bfdbfe]",
-        textClass: "text-[#1d4ed8]",
-      };
-    case "peringatan":
-      return {
-        badgeLabel:
-          customLabel !== undefined ? customLabel : "PERHATIAN & KESELAMATAN",
-        bgClass: "bg-[#fff1f2]",
-        borderClass: "border-[#fecdd3]",
-        textClass: "text-[#be123c]",
-      };
-    case "tips":
-    default:
-      return {
-        badgeLabel: customLabel !== undefined ? customLabel : "TIPS EDUFIT",
-        bgClass: "bg-[#ecfdf5]",
-        borderClass: "border-[#a7f3d0]",
-        textClass: "text-[#065f46]",
-      };
-  }
-}
-
-function parseBulkListFromText(rawText: string): string[] {
+export function parseTextToStringPoints(rawText: string): string[] {
   return rawText
     .split(/\r?\n/)
     .map((line) =>
-      line.replace(/^(\d+[\.\)]\s*|[a-zA-Z][\.\)]\s*|[-•*]\s*)/, "").trim()
+      line
+        .replace(/^(\d+[\.\)]\s*|[a-zA-Z][\.\)]\s*|[•\-*]\s*)/, "")
+        .trim()
     )
     .filter(Boolean);
 }
 
-function parseBulkSubPointsFromText(
+export function parseTextToSubPointItems(
   rawText: string,
-  style: SubPointStyle = "alpha"
+  style: SubPointStyle = "alpha_lower"
 ): SubPointItem[] {
   const lines = rawText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
-  const items: SubPointItem[] = [];
 
-  lines.forEach((line, idx) => {
-    const prefixMatch = line.match(/^(\d+[\.\)]|[a-zA-Z][\.\)]|[-•*])\s+(.*)$/);
-    const detectedCode = prefixMatch
-      ? prefixMatch[1]
-      : formatSubPointLabel(style, idx);
-    const cleaned = prefixMatch ? prefixMatch[2].trim() : line;
-    if (!cleaned) return;
-
+  return lines.map((line, idx) => {
+    const cleaned = line
+      .replace(/^(\d+[\.\)]\s*|[a-zA-Z][\.\)]\s*|[•\-*]\s*)/, "")
+      .trim();
     const colonIdx = cleaned.indexOf(":");
-    const dashIdx = cleaned.indexOf(" — ");
-    if (colonIdx > 0 && colonIdx < 55) {
-      items.push({
-        id: generateId(),
-        code: detectedCode,
-        title: cleaned.slice(0, colonIdx).trim(),
-        text: cleaned.slice(colonIdx + 1).trim(),
-        steps: [],
-        attachedBlocks: [],
-      });
-    } else if (dashIdx > 0 && dashIdx < 55) {
-      items.push({
-        id: generateId(),
-        code: detectedCode,
-        title: cleaned.slice(0, dashIdx).trim(),
-        text: cleaned.slice(dashIdx + 3).trim(),
-        steps: [],
-        attachedBlocks: [],
-      });
-    } else {
-      items.push({
-        id: generateId(),
-        code: detectedCode,
-        title: "",
-        text: cleaned,
-        steps: [],
-        attachedBlocks: [],
-      });
-    }
-  });
+    const dashIdx = cleaned.indexOf(" - ");
+    let title = "";
+    let text = cleaned;
 
-  return items;
+    if (colonIdx > 0 && colonIdx < 55) {
+      title = cleaned.slice(0, colonIdx).trim();
+      text = cleaned.slice(colonIdx + 1).trim();
+    } else if (dashIdx > 0 && dashIdx < 55) {
+      title = cleaned.slice(0, dashIdx).trim();
+      text = cleaned.slice(dashIdx + 3).trim();
+    }
+
+    return {
+      id: generateId(),
+      code: formatPointBadge(style, idx),
+      title,
+      text,
+      extraParagraph: "",
+      nestedPointStyle: "paren_number",
+      nestedPoints: [],
+      attachedBlocks: [],
+    };
+  });
 }
 
-function parseBulkGlossaryFromText(rawText: string): GlossaryItem[] {
+export function parseBulkGlossaryFromText(rawText: string): GlossaryItem[] {
   const lines = rawText
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -749,8 +817,7 @@ function parseBulkGlossaryFromText(rawText: string): GlossaryItem[] {
     if (
       low === "istilah | pengertian" ||
       low === "istilah\tpengertian" ||
-      low === "istilah" ||
-      low === "pengertian"
+      low === "istilah"
     )
       continue;
     const cleanNumbered = line.replace(/^\d+[\.\)]\s*/, "");
@@ -764,33 +831,18 @@ function parseBulkGlossaryFromText(rawText: string): GlossaryItem[] {
       const term = parts[0].trim();
       const def = parts.slice(1).join(" ").trim();
       if (term && def) items.push({ term, definition: def });
-    } else if (
-      cleanNumbered.includes(" : ") ||
-      cleanNumbered.includes(" — ") ||
-      cleanNumbered.includes(" - ")
-    ) {
-      const sep = cleanNumbered.includes(" : ")
-        ? " : "
-        : cleanNumbered.includes(" — ")
-        ? " — "
-        : " - ";
+    } else if (cleanNumbered.includes(" : ") || cleanNumbered.includes(" - ")) {
+      const sep = cleanNumbered.includes(" : ") ? " : " : " - ";
       const parts = cleanNumbered.split(sep);
       const term = parts[0].trim();
       const def = parts.slice(1).join(sep).trim();
       if (term && def) items.push({ term, definition: def });
-    } else if (i + 1 < lines.length && lines[i + 1].trim().startsWith("|")) {
-      const term = cleanNumbered;
-      const def = lines[i + 1].replace(/^\|\s*/, "").trim();
-      if (term && def) {
-        items.push({ term, definition: def });
-        i++;
-      }
     }
   }
   return items;
 }
 
-function parseBulkTableFromText(
+export function parseBulkTableFromText(
   rawText: string
 ): { headers: string[]; rows: string[][] } | null {
   const rawLines = rawText
@@ -822,6 +874,68 @@ function parseBulkTableFromText(
   return { headers: normalized[0], rows: normalized.slice(1) };
 }
 
+/**
+ * Palet Highlight 1:1 dengan `materi_screen.dart` (_getHighlightTypeMeta)
+ * Borderless Obsidian × Sandow Orange × Azure (Dark default & Clean Sandow Light).
+ */
+export function getHighlightTypeMeta(
+  type?: HighlightBoxType,
+  customLabel?: string,
+  _isDarkPhone = true
+): {
+  badgeLabel: string;
+  bgClass: string;
+  borderClass: string;
+  textClass: string;
+  pillClass: string;
+  bulletColorClass: string;
+} {
+  switch (type) {
+    case "pemantik":
+      return {
+        badgeLabel:
+          customLabel !== undefined ? customLabel : "Pertanyaan Pemantik",
+        bgClass: "mp-callout-pemantik",
+        borderClass: "",
+        textClass: "mp-text-main",
+        pillClass: "mp-tag-orange",
+        bulletColorClass: "mp-text-orange",
+      };
+    case "kesimpulan":
+      return {
+        badgeLabel:
+          customLabel !== undefined ? customLabel : "Kesimpulan Materi",
+        bgClass: "mp-callout-kesimpulan",
+        borderClass: "",
+        textClass: "mp-text-main",
+        pillClass: "mp-pill-azure",
+        bulletColorClass: "mp-text-azure",
+      };
+    case "peringatan":
+      return {
+        badgeLabel:
+          customLabel !== undefined
+            ? customLabel
+            : "Catatan Penting & Keselamatan",
+        bgClass: "mp-callout-peringatan",
+        borderClass: "",
+        textClass: "mp-text-main",
+        pillClass: "bg-[#F43F5E] text-white",
+        bulletColorClass: "text-[#F43F5E]",
+      };
+    case "tips":
+    default:
+      return {
+        badgeLabel: customLabel !== undefined ? customLabel : "Tips EduFit",
+        bgClass: "mp-callout-tips",
+        borderClass: "",
+        textClass: "mp-text-main",
+        pillClass: "mp-pill-orange",
+        bulletColorClass: "mp-text-orange",
+      };
+  }
+}
+
 function getBlockTypeMeta(type: BlockType): {
   label: string;
   badge: string;
@@ -830,184 +944,178 @@ function getBlockTypeMeta(type: BlockType): {
   switch (type) {
     case "cp_tp":
       return {
-        label: "Blok A: Identitas & Tujuan Pembelajaran (CP/TP)",
-        badge: "BLOK A · IDENTITAS CP/TP",
+        label: "Identitas & Tujuan Pembelajaran",
+        badge: "Identitas & Tujuan",
         zoneLabel: "Identitas",
       };
     case "section_container":
       return {
-        label: "Wadah Bab Pembahasan (Container Fleksibel)",
-        badge: "WADAH BAB",
+        label: "Bab Materi Utama",
+        badge: "Bab Materi",
         zoneLabel: "Bab Materi",
       };
     case "topic_section":
       return {
-        label: "Sub-Topik Materi, Sub-Poin & Infografis",
-        badge: "SUB-BAB MATERI",
-        zoneLabel: "Isi Bab",
+        label: "Sub-Bab Pembahasan",
+        badge: "Sub-Bab",
+        zoneLabel: "Sub-Bab",
       };
-    case "heading":
-      return { label: "Judul Sub-Bagian", badge: "SUB-JUDUL", zoneLabel: "Isi Bab" };
     case "paragraph":
-      return { label: "Paragraf Penjelasan", badge: "PARAGRAF", zoneLabel: "Isi Bab" };
+      return {
+        label: "Paragraf Bacaan",
+        badge: "Paragraf",
+        zoneLabel: "Paragraf",
+      };
     case "list":
       return {
-        label: "Daftar Poin / Rangkuman Unit",
-        badge: "RANGKUMAN / DAFTAR",
-        zoneLabel: "Penutup / Isi",
+        label: "Daftar Poin / Rangkuman",
+        badge: "Daftar Poin",
+        zoneLabel: "Daftar Poin",
       };
-    case "collapsible":
-      return { label: "Kotak Lipat Rincian", badge: "ACCORDION", zoneLabel: "Isi Bab" };
-    case "figure":
-      return { label: "Gambar / Poster Ilustrasi", badge: "POSTER", zoneLabel: "Isi Bab" };
-    case "procedure":
+    case "callout":
       return {
-        label: "Prosedur Tes TKJI / Teknik Gerakan",
-        badge: "PROSEDUR & TEKNIK",
-        zoneLabel: "Isi Bab",
+        label: "Kotak Pemantik / Tips / Catatan",
+        badge: "Kotak Catatan",
+        zoneLabel: "Kotak Catatan",
+      };
+    case "figure":
+      return {
+        label: "Gambar / Poster Infografis",
+        badge: "Gambar",
+        zoneLabel: "Gambar",
       };
     case "table":
-      return { label: "Tabel Data & Norma Penilaian", badge: "TABEL DATA", zoneLabel: "Isi Bab" };
+      return {
+        label: "Tabel Data & Norma",
+        badge: "Tabel",
+        zoneLabel: "Tabel",
+      };
     case "formula":
       return {
-        label: "Rumus & Simulasi Perhitungan",
-        badge: "RUMUS HITUNG",
-        zoneLabel: "Isi Bab",
+        label: "Rumus & Kalkulator (IMT / TKJI)",
+        badge: "Rumus & Kalkulator",
+        zoneLabel: "Rumus",
+      };
+    case "procedure":
+      return {
+        label: "Panduan Gerakan / Prosedur Tes",
+        badge: "Panduan Gerak",
+        zoneLabel: "Prosedur",
       };
     case "case_study":
       return {
-        label: "Studi Kasus Komparasi Siswa",
-        badge: "STUDI KASUS",
+        label: "Studi Kasus Perbandingan",
+        badge: "Studi Kasus",
         zoneLabel: "Studi Kasus",
       };
     case "learning_activity":
       return {
-        label: "Aktivitas Pembelajaran (Pilihan A & B)",
-        badge: "AKTIVITAS",
+        label: "Tugas Aktivitas (Pilihan A & B)",
+        badge: "Aktivitas Siswa",
         zoneLabel: "Aktivitas",
       };
     case "fitt_simulator":
       return {
-        label: "Simulator Interaktif Strategi FITT",
-        badge: "SIMULATOR FITT",
-        zoneLabel: "Interaktif",
+        label: "Simulasi Latihan FITT",
+        badge: "Simulasi FITT",
+        zoneLabel: "Simulasi FITT",
       };
     case "tempo_simulator":
       return {
-        label: "Grafik Progresi & Intensitas",
-        badge: "GRAFIK PROGRESI",
-        zoneLabel: "Interaktif",
+        label: "Grafik Peningkatan Mingguan",
+        badge: "Grafik Latihan",
+        zoneLabel: "Grafik",
+      };
+    case "collapsible":
+      return {
+        label: "Kotak Lipat (Buka-Tutup)",
+        badge: "Kotak Lipat",
+        zoneLabel: "Kotak Lipat",
       };
     case "video":
-      return { label: "Video Demonstrasi YouTube", badge: "VIDEO", zoneLabel: "Media" };
-    case "callout":
       return {
-        label: "Kotak Pertanyaan Pemantik / Catatan",
-        badge: "PEMANTIK / CATATAN",
-        zoneLabel: "Sorotan",
+        label: "Video Pembelajaran",
+        badge: "Video",
+        zoneLabel: "Video",
       };
     case "reflection":
       return {
-        label: "Refleksi Pemahaman Siswa (Wajib · Dinilai Guru)",
-        badge: "REFLEKSI WAJIB",
+        label: "Refleksi Pemahaman Siswa",
+        badge: "Refleksi Siswa",
         zoneLabel: "Refleksi",
       };
     case "quiz":
       return {
-        label: "Soal Formatif Pilihan Ganda",
-        badge: "FORMATIF",
-        zoneLabel: "Formatif",
+        label: "Asesmen Formatif Pilihan Ganda",
+        badge: "Soal Formatif",
+        zoneLabel: "Soal",
       };
     case "glossary":
       return {
-        label: "Glosarium / Kamus Istilah",
-        badge: "GLOSARIUM",
+        label: "Glosarium (Daftar Istilah)",
+        badge: "Glosarium",
         zoneLabel: "Glosarium",
+      };
+    default:
+      return {
+        label: "Bagian Materi",
+        badge: "Materi",
+        zoneLabel: "Materi",
       };
   }
 }
 
 function getBlockSummaryPreview(b: ContentBlock): string {
+  const rawCode =
+    b.headingCode && b.headingCode.trim() !== ""
+      ? b.headingCode.trim()
+      : b.procCode && b.procCode.trim() !== ""
+      ? b.procCode.trim()
+      : "";
+  const codePrefix = rawCode ? `${rawCode}. ` : "";
+
   switch (b.type) {
     case "cp_tp":
-      return `${b.headingCode ? `${b.headingCode}. ` : ""}${
-        b.title || "Identitas & Tujuan Pembelajaran"
-      } (${(b.objectivesList || []).filter(Boolean).length} Tujuan)`;
-    case "section_container": {
-      const children = b.children || [];
-      return `${b.headingCode ? `Bab ${b.headingCode}: ` : ""}${
-        b.title || "Judul Bab Utama"
-      } — Berisi ${children.length} Bagian`;
-    }
-    case "topic_section": {
-      const segLen = Array.isArray(b.topicSegments) ? b.topicSegments.length : 0;
-      const spCount = (b.subPoints || []).length;
-      return `${b.headingCode ? `${b.headingCode}. ` : ""}${
-        b.title || "Sub-Materi"
-      }${segLen > 0 ? ` · (${segLen} Elemen)` : spCount > 0 ? ` · (${spCount} Sub-Poin)` : ""}`;
-    }
-    case "heading":
-      return `${b.headingCode ? `[${b.headingCode}] ` : ""}${
-        b.title || b.value || "Judul Bagian"
-      }`;
+      return `${codePrefix}${b.title || "Identitas & Tujuan Pembelajaran"}`;
+    case "section_container":
+      return `${codePrefix}${b.title || "Bab Materi"}`;
+    case "topic_section":
+      return `${codePrefix}${b.title || "Sub-Bab Pembahasan"}`;
     case "paragraph":
-      return b.value
-        ? b.value.slice(0, 85) + (b.value.length > 85 ? "..." : "")
-        : "Paragraf kosong...";
-    case "list":
-      return `${b.title || "Daftar Poin / Rangkuman"} (${
-        (b.items || []).filter(Boolean).length
-      } butir)`;
-    case "procedure":
-      return `${b.procCode ? `${b.procCode}. ` : ""}${
-        b.title || "Prosedur / Teknik"
-      }`;
-    case "table":
-      return `${b.tableTitle || "Tabel Data"} (${
-        b.hasCategoryFilter
-          ? "Tab Kategori"
-          : `${b.tableVariants?.[0]?.rows?.length || 0} baris`
-      })`;
-    case "formula":
-      return `${b.title || "Rumus Perhitungan"} ${
-        b.formulaMode === "linear"
-          ? b.formulaLinearExpr
-            ? `— ${b.formulaLinearExpr}`
-            : ""
-          : b.formulaLeft || b.formulaNumerator
-          ? `— ${b.formulaLeft || ""} = ${b.formulaNumerator || ""} / ${
-              b.formulaDenominator || ""
-            }`
-          : ""
-      }`;
-    case "case_study":
-      return `${b.headingCode ? `${b.headingCode}. ` : ""}${
-        b.title || "Studi Kasus Komparasi"
-      }`;
-    case "learning_activity":
-      return `${b.headingCode ? `${b.headingCode}. ` : ""}${
-        b.title || "Aktivitas Pembelajaran"
-      }`;
-    case "fitt_simulator":
-      return `${b.title || "Simulasi Interaktif Menyusun Strategi FITT"}`;
-    case "reflection":
-      return `${b.headingCode ? `${b.headingCode}. ` : ""}${
-        b.reflectionPrompt || b.value || "Pertanyaan refleksi..."
-      }`;
-    case "figure":
-      return `${b.title || "Gambar Ilustrasi"} ${
-        b.imageUrl ? "— Terpasang" : "— Belum Ada Gambar"
-      }`;
+      return b.title?.trim()
+        ? `${codePrefix}${b.title}`
+        : b.value
+        ? b.value.slice(0, 60) + (b.value.length > 60 ? "..." : "")
+        : "Paragraf Bacaan";
+    case "list": {
+      const ptCount =
+        Array.isArray(b.subPoints) && b.subPoints.length > 0
+          ? b.subPoints.length
+          : (b.items || []).filter(Boolean).length;
+      return `${codePrefix}${
+        b.title || b.introText || "Daftar Poin / Rangkuman"
+      } (${ptCount} poin)`;
+    }
     case "callout":
-      return `${b.title || "Catatan"}: ${(b.value || "").slice(0, 65)}`;
-    case "quiz":
-      return `${b.title || "Formatif"}: ${b.question || "Pertanyaan formatif"}`;
-    case "glossary":
-      return `${b.title || "Glosarium"} (${
-        (b.glossaryItems || []).length
-      } istilah)`;
+      return (
+        b.highlightCustomLabel ||
+        b.title ||
+        (b.value ? b.value.slice(0, 50) : "Kotak Pemantik / Catatan")
+      );
+    case "table":
+      return `${codePrefix}${b.tableTitle || b.title || "Tabel Data"}`;
+    case "formula":
+      return `${codePrefix}${b.title || "Rumus & Kalkulator"}`;
+    case "procedure":
+      return `${codePrefix}${b.title || "Panduan Gerakan"}`;
+    case "reflection":
+      return `${codePrefix}${
+        b.title || b.reflectionPrompt || "Refleksi Pemahaman"
+      }`;
     default:
-      return b.title || b.value || "Bagian Materi";
+      return `${codePrefix}${
+        b.title || b.value || getBlockTypeMeta(b.type).label
+      }`;
   }
 }
 
@@ -1015,65 +1123,457 @@ function countTotalBlocksRecursive(blocks: ContentBlock[]): number {
   let count = 0;
   blocks.forEach((b) => {
     count += 1;
-    if (b.type === "section_container" && Array.isArray(b.children)) {
-      count += b.children.length;
+    if (Array.isArray(b.children) && b.children.length > 0) {
+      count += countTotalBlocksRecursive(b.children);
     }
   });
   return count;
 }
 
+// ============================================================================
+// 3. NORMALISASI UNIVERSAL BLOCK TREE (`children` MURNI)
+// ============================================================================
+function ensureUnifiedListBlock(b: ContentBlock): ContentBlock {
+  if (b.type !== "list") return b;
+  const style = b.subPointStyle || b.listStyle || "alpha_lower";
+  let unifiedSubPoints: SubPointItem[] = [];
+
+  if (Array.isArray(b.subPoints) && b.subPoints.length > 0) {
+    unifiedSubPoints = b.subPoints.map((sp, idx) => ({
+      ...sp,
+      id: sp.id || generateId(),
+      code: sp.code !== undefined ? sp.code : formatPointBadge(style, idx),
+      nestedPointStyle: sp.nestedPointStyle || "paren_number",
+      nestedPoints: Array.isArray(sp.nestedPoints)
+        ? sp.nestedPoints.map((np) => ({ ...np, id: np.id || generateId() }))
+        : [],
+      attachedBlocks: Array.isArray(sp.attachedBlocks)
+        ? sp.attachedBlocks.map(ensureNormalizedBlockTree)
+        : [],
+    }));
+  } else if (Array.isArray(b.items) && b.items.length > 0) {
+    unifiedSubPoints = b.items.map((txt, idx) => ({
+      id: generateId(),
+      code: formatPointBadge(style, idx),
+      title: "",
+      text: txt || "",
+      extraParagraph: "",
+      nestedPointStyle: "paren_number",
+      nestedPoints: [],
+      attachedBlocks: [],
+    }));
+  } else {
+    unifiedSubPoints = [
+      {
+        id: generateId(),
+        code: formatPointBadge(style, 0),
+        title: "",
+        text: "",
+        extraParagraph: "",
+        nestedPointStyle: "paren_number",
+        nestedPoints: [],
+        attachedBlocks: [],
+      },
+    ];
+  }
+
+  return {
+    ...b,
+    listStyle: style,
+    subPointStyle: style,
+    subPoints: unifiedSubPoints,
+    items: unifiedSubPoints.map((sp) =>
+      sp.title ? `${sp.title}: ${sp.text}` : sp.text
+    ),
+  };
+}
+
+function ensureUnifiedCalloutBlock(b: ContentBlock): ContentBlock {
+  if (b.type !== "callout") return b;
+  const hlType: HighlightBoxType =
+    b.highlightType ||
+    (b.calloutTone === "sky"
+      ? "kesimpulan"
+      : b.calloutTone === "rose"
+      ? "peringatan"
+      : b.calloutTone === "emerald"
+      ? "pemantik"
+      : "tips");
+
+  return {
+    ...b,
+    highlightType: hlType,
+    highlightCustomLabel:
+      b.highlightCustomLabel !== undefined
+        ? b.highlightCustomLabel
+        : b.title !== undefined
+        ? b.title
+        : "Pertanyaan Pemantik",
+    value: b.value || b.conclusionText || "",
+    highlightPointStyle: b.highlightPointStyle || "bullet",
+    highlightPoints: Array.isArray(b.highlightPoints) ? b.highlightPoints : [],
+    highlightFooterText: b.highlightFooterText || "",
+  };
+}
+
+function ensureNormalizedBlockTree(block: ContentBlock): ContentBlock {
+  if (!block) return block;
+
+  if (block.type === "list") return ensureUnifiedListBlock(block);
+  if (block.type === "callout") return ensureUnifiedCalloutBlock(block);
+
+  if (block.type === "section_container" && Array.isArray(block.children)) {
+    return {
+      ...block,
+      children: block.children.map(ensureNormalizedBlockTree),
+    };
+  }
+
+  if (block.type === "topic_section") {
+    if (Array.isArray(block.children) && block.children.length > 0) {
+      return {
+        ...block,
+        children: block.children.map(ensureNormalizedBlockTree),
+      };
+    }
+
+    const migratedChildren: ContentBlock[] = [];
+
+    if (Array.isArray(block.topicSegments) && block.topicSegments.length > 0) {
+      block.topicSegments.forEach((seg: any) => {
+        if (seg.type === "embedded_block" && seg.blockData) {
+          migratedChildren.push(ensureNormalizedBlockTree(seg.blockData));
+        } else if (seg.type === "paragraph") {
+          migratedChildren.push({
+            id: seg.id || generateId(),
+            type: "paragraph",
+            title: seg.title || "",
+            value: seg.text ?? "",
+          });
+        } else if (seg.type === "subpoints") {
+          const style = seg.subPointStyle || "alpha_lower";
+          migratedChildren.push(
+            ensureUnifiedListBlock({
+              id: seg.id || generateId(),
+              type: "list",
+              headingCode: "",
+              title: seg.title || "",
+              introText: seg.introText || "",
+              listFooterNote: seg.closingText || "",
+              listStyle: style,
+              subPointStyle: style,
+              subPoints: seg.subPoints || [],
+              value: "",
+            })
+          );
+        } else if (seg.type === "image") {
+          migratedChildren.push({
+            id: seg.id || generateId(),
+            type: "figure",
+            title: seg.title || "",
+            imageUrl: seg.imageUrl || "",
+            caption: seg.caption || "",
+            imageSource: seg.imageSource || "",
+            conclusionText: seg.afterImageText || "",
+            value: "",
+          });
+        } else if (seg.type === "highlight") {
+          migratedChildren.push(
+            ensureUnifiedCalloutBlock({
+              id: seg.id || generateId(),
+              type: "callout",
+              highlightType: seg.highlightType || "tips",
+              highlightCustomLabel:
+                seg.highlightCustomLabel !== undefined
+                  ? seg.highlightCustomLabel
+                  : "Tips EduFit",
+              value: seg.conclusionText || "",
+              highlightPointStyle: seg.highlightPointStyle || "bullet",
+              highlightPoints: seg.highlightPoints || [],
+              highlightFooterText: seg.highlightFooterText || "",
+            })
+          );
+        }
+      });
+    } else {
+      if (block.value && block.value.trim() !== "") {
+        migratedChildren.push({
+          id: generateId(),
+          type: "paragraph",
+          title: "",
+          value: block.value,
+        });
+      }
+      if (Array.isArray(block.subPoints) && block.subPoints.length > 0) {
+        const style = block.subPointStyle || "alpha_lower";
+        migratedChildren.push(
+          ensureUnifiedListBlock({
+            id: generateId(),
+            type: "list",
+            headingCode: "",
+            title: "",
+            introText: block.introText || "",
+            listStyle: style,
+            subPointStyle: style,
+            subPoints: block.subPoints,
+            value: "",
+          })
+        );
+      }
+      if (block.imageUrl && block.imageUrl.trim() !== "") {
+        migratedChildren.push({
+          id: generateId(),
+          type: "figure",
+          title: "",
+          imageUrl: block.imageUrl,
+          caption: block.caption || "",
+          imageSource: block.imageSource || "",
+          value: "",
+        });
+      }
+      if (block.conclusionText && block.conclusionText.trim() !== "") {
+        migratedChildren.push(
+          ensureUnifiedCalloutBlock({
+            id: generateId(),
+            type: "callout",
+            highlightType: block.highlightType || "tips",
+            highlightCustomLabel: block.highlightCustomLabel ?? "Tips EduFit",
+            value: block.conclusionText,
+          })
+        );
+      }
+    }
+
+    if (migratedChildren.length === 0) {
+      migratedChildren.push({
+        id: generateId(),
+        type: "paragraph",
+        title: "",
+        value: "",
+      });
+    }
+
+    return {
+      ...block,
+      children: migratedChildren,
+      topicSegments: [],
+    };
+  }
+
+  return block;
+}
+
+function collectAncestorIdsForNode(
+  blocks: ContentBlock[],
+  targetId: string,
+  trail: string[] = []
+): string[] | null {
+  for (const b of blocks) {
+    if (b.id === targetId || targetId.startsWith(`${b.id}-`)) {
+      return [...trail, b.id];
+    }
+    if (Array.isArray(b.subPoints)) {
+      for (const sp of b.subPoints) {
+        if (sp.id === targetId || targetId.startsWith(`${sp.id}-`)) {
+          return [...trail, b.id, sp.id];
+        }
+        if (Array.isArray(sp.nestedPoints)) {
+          for (const np of sp.nestedPoints) {
+            if (np.id === targetId || targetId.startsWith(`${np.id}-`)) {
+              return [...trail, b.id, sp.id, np.id];
+            }
+          }
+        }
+        if (Array.isArray(sp.attachedBlocks)) {
+          const foundAtt = collectAncestorIdsForNode(
+            sp.attachedBlocks,
+            targetId,
+            [...trail, b.id, sp.id]
+          );
+          if (foundAtt) return foundAtt;
+        }
+      }
+    }
+    if (Array.isArray(b.children) && b.children.length > 0) {
+      const foundChild = collectAncestorIdsForNode(b.children, targetId, [
+        ...trail,
+        b.id,
+      ]);
+      if (foundChild) return foundChild;
+    }
+  }
+  return null;
+}
+
+function extractGranularPreviewNodes(
+  blocks: ContentBlock[],
+  filter: GranularPreviewFilter
+): ContentBlock[] {
+  if (filter === "all") return blocks;
+
+  const collected: ContentBlock[] = [];
+
+  const traverse = (blk: ContentBlock) => {
+    if (!blk) return;
+    if (filter === "text") {
+      if (
+        ["cp_tp", "paragraph", "callout", "list", "collapsible"].includes(
+          blk.type
+        )
+      ) {
+        collected.push(blk);
+      }
+    } else if (filter === "table") {
+      if (blk.type === "table") collected.push(blk);
+    } else if (filter === "image") {
+      if (blk.type === "figure" && blk.imageUrl?.trim()) {
+        collected.push(blk);
+      } else if (blk.type === "procedure" && blk.imageUrl?.trim()) {
+        collected.push({
+          id: `${blk.id}-img-extract`,
+          type: "figure",
+          title: blk.title || "",
+          imageUrl: blk.imageUrl,
+          imageSource: blk.imageSource,
+          caption: blk.caption,
+          value: "",
+        });
+      }
+    } else if (filter === "formula") {
+      if (blk.type === "formula") collected.push(blk);
+    } else if (filter === "procedure") {
+      if (blk.type === "procedure") collected.push(blk);
+    } else if (filter === "case_fitt") {
+      if (
+        [
+          "case_study",
+          "fitt_simulator",
+          "tempo_simulator",
+          "learning_activity",
+        ].includes(blk.type)
+      ) {
+        collected.push(blk);
+      }
+    } else if (filter === "evaluation") {
+      if (["reflection", "quiz"].includes(blk.type)) {
+        collected.push(blk);
+      }
+    } else if (filter === "glossary") {
+      if (["glossary", "list"].includes(blk.type)) {
+        collected.push(blk);
+      }
+    }
+
+    if (Array.isArray(blk.children)) {
+      blk.children.forEach(traverse);
+    }
+
+    if (blk.type === "list" && Array.isArray(blk.subPoints)) {
+      blk.subPoints.forEach((sp) => {
+        if (filter === "image" && sp.imageUrl && sp.imageUrl.trim() !== "") {
+          collected.push({
+            id: `${sp.id}-img`,
+            type: "figure",
+            title: sp.title || blk.title || "",
+            imageUrl: sp.imageUrl,
+            imageSource: sp.imageSource,
+            value: "",
+          });
+        }
+        if (Array.isArray(sp.attachedBlocks)) {
+          sp.attachedBlocks.forEach(traverse);
+        }
+      });
+    }
+  };
+
+  blocks.forEach(traverse);
+  return collected;
+}
+
+// ============================================================================
+// 4. KOMPONEN UTAMA MATERI PAGE (ADMIN COOL EMERALD + PHONE PREVIEW 1:1 MOBILE)
+// ============================================================================
 export default function MateriPage() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const { islandAlert, triggerDynamicIsland, dismissDynamicIsland } =
+    useDynamicIsland();
+
   const [allMaterials, setAllMaterials] = useState<any[]>([]);
   const [allReflections, setAllReflections] = useState<any[]>([]);
+  const [allProgress, setAllProgress] = useState<any[]>([]);
+  const [practiceVideos, setPracticeVideos] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [lastSyncTime, setLastSyncTime] = useState<string>("");
 
   const [activeGrade, setActiveGrade] = useState<number>(10);
   const [viewMode, setViewMode] = useState<"list" | "form">("list");
-  const [gaugeMode, setGaugeMode] = useState<"graded" | "blocks" | "units">(
-    "graded"
-  );
+  const [studioSearchQuery, setStudioSearchQuery] = useState<string>("");
+  const [selectedListMaterialId, setSelectedListMaterialId] = useState<
+    string | null
+  >(null);
 
-  const [islandAlert, setIslandAlert] = useState<IslandNotification | null>(
-    null
-  );
-  const islandTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  const triggerDynamicIsland = useCallback(
-    (
-      message: string,
-      subtitle?: string,
-      type: "success" | "error" | "info" = "info"
-    ) => {
-      if (islandTimerRef.current) clearTimeout(islandTimerRef.current);
-      setIslandAlert({ id: Date.now(), message, subtitle, type });
-      islandTimerRef.current = setTimeout(() => setIslandAlert(null), 3400);
-    },
-    []
-  );
-
-  const [isQuickJumpOpen, setIsQuickJumpOpen] = useState(false);
-  const quickJumpRef = useRef<HTMLDivElement>(null);
+  // Modal Konfirmasi Hapus Materi (Bebas Sonner)
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const [workspaceLayout, setWorkspaceLayout] = useState<
     "split" | "editor" | "preview"
   >("split");
   const [previewViewport, setPreviewViewport] =
-    useState<PreviewViewportSize>(375);
+    useState<PreviewViewportSize>(440);
+  // Default Clean Light Mode (1:1 dengan tampilan EduFit Mobile terbaru; bisa toggle ke Dark)
+  const [previewPhoneDark, setPreviewPhoneDark] = useState<boolean>(false);
   const [previewStage, setPreviewStage] = useState<"detail" | "overview">(
-    "detail"
+    "overview"
   );
-  const [previewSectionFilter, setPreviewSectionFilter] = useState<
-    "all" | "materi" | "media" | "interaktif"
-  >("all");
+  const [previewSectionFilter, setPreviewSectionFilter] =
+    useState<GranularPreviewFilter>("all");
   const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null);
-  const [glossarySearch, setGlossarySearch] = useState<Record<string, string>>(
-    {}
+
+  const [previewTextAlign, setPreviewTextAlign] = useState<"left" | "justify">(
+    "left"
   );
+  const [previewParagraphIndent, setPreviewParagraphIndent] =
+    useState<boolean>(false);
+
+  // State Overview 1:1 dengan `materi_screen.dart` (Tab Modul vs Video)
+  const [phoneCatalogTab, setPhoneCatalogTab] = useState<"units" | "videos">(
+    "units"
+  );
+  const [phoneVideoCategory, setPhoneVideoCategory] = useState<string>("Semua");
+  const [phoneBrowseCategory, setPhoneBrowseCategory] =
+    useState<string>("Semua");
+  const [phoneBrowseSearch, setPhoneBrowseSearch] = useState<string>("");
+  const [bookmarkedUnitIds, setBookmarkedUnitIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [simulatedReflectionInput, setSimulatedReflectionInput] =
+    useState<string>("");
+  const [simulatedReflectionSent, setSimulatedReflectionSent] =
+    useState<boolean>(false);
+
+  // State Kalkulator Interaktif IMT & Skor Total TKJI di Layar HP
+  const [simImtWeight, setSimImtWeight] = useState<string>("60");
+  const [simImtHeight, setSimImtHeight] = useState<string>("165");
+  const [simTkjiScores, setSimTkjiScores] = useState<number[]>([3, 3, 3, 3, 3]);
+
+  const [previewCollapsedNodes, setPreviewCollapsedNodes] = useState<
+    Record<string, boolean>
+  >({});
+
+  const [phoneIslandExpanded, setPhoneIslandExpanded] =
+    useState<boolean>(false);
+  const [phoneScrollPct, setPhoneScrollPct] = useState<number>(0);
+  const [phoneActiveLabel, setPhoneActiveLabel] =
+    useState<string>("A. Identitas");
 
   const [activeFocusedBlockId, setActiveFocusedBlockId] = useState<
     string | null
@@ -1081,6 +1581,17 @@ export default function MateriPage() {
   const [autoSyncPreviewScroll, setAutoSyncPreviewScroll] =
     useState<boolean>(true);
   const previewScrollContainerRef = useRef<HTMLDivElement>(null);
+  const autoScrollTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const leftColumnTriggerRef = useRef<HTMLDivElement>(null);
+  const previewColumnSlotRef = useRef<HTMLDivElement>(null);
+  const [floatingPreview, setFloatingPreview] = useState<{
+    isFloating: boolean;
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  }>({ isFloating: false, top: 8, left: 0, width: 0, height: 920 });
 
   const [isWordImporterOpen, setIsWordImporterOpen] = useState(false);
   const [rawWordDocumentText, setRawWordDocumentText] = useState("");
@@ -1088,27 +1599,19 @@ export default function MateriPage() {
   const [collapsedBlocks, setCollapsedBlocks] = useState<
     Record<string, boolean>
   >({});
-  const [singleFocusMode, setSingleFocusMode] = useState<boolean>(false);
-  const [insertMenuAtIndex, setInsertMenuAtIndex] = useState<number | null>(
-    null
-  );
-  const [insertChildMenuTarget, setInsertChildMenuTarget] = useState<{
-    containerId: string;
-    atIndex: number;
-  } | null>(null);
-
-  const [openSegmentPickerKey, setOpenSegmentPickerKey] = useState<
+  const [openUniversalPickerId, setOpenUniversalPickerId] = useState<
     string | null
   >(null);
-  const [collapsedSegments, setCollapsedSegments] = useState<
-    Record<string, boolean>
+
+  const [openBulkHelperKey, setOpenBulkHelperKey] = useState<string | null>(
+    null
+  );
+  const [bulkPasteBuffer, setBulkPasteBuffer] = useState<
+    Record<string, string>
   >({});
 
   const [activePickerGroup, setActivePickerGroup] =
     useState<string>("identitas_dan_bab");
-  const [bulkPasteBuffer, setBulkPasteBuffer] = useState<
-    Record<string, string>
-  >({});
 
   const [previewFittSelection, setPreviewFittSelection] = useState<
     Record<
@@ -1117,33 +1620,18 @@ export default function MateriPage() {
     >
   >({});
 
-  const identitasCardRef = useRef<HTMLDivElement>(null);
-  const previewColumnSlotRef = useRef<HTMLDivElement>(null);
-  const [floatingPreview, setFloatingPreview] = useState<{
-    isFloating: boolean;
-    top: number;
-    left: number;
-    width: number;
-    height: number;
-  }>({ isFloating: false, top: 14, left: 0, width: 0, height: 700 });
-
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [originalUnitName, setOriginalUnitName] = useState<string>("");
   const [unitName, setUnitName] = useState("");
   const [triggerQuestion, setTriggerQuestion] = useState("");
   const [mediaUrl, setMediaUrl] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [isUploadingHero, setIsUploadingHero] = useState(false);
   const [uploadingBlockId, setUploadingBlockId] = useState<string | null>(null);
-  const heroFileInputRef = useRef<HTMLInputElement>(null);
 
   const [contentBlocks, setContentBlocks] = useState<ContentBlock[]>([]);
 
   const [previewSelectedVariant, setPreviewSelectedVariant] = useState<
-    Record<string, number>
-  >({});
-  const [previewTempoTab, setPreviewTempoTab] = useState<
     Record<string, number>
   >({});
   const [previewTempoStep, setPreviewTempoStep] = useState<
@@ -1155,20 +1643,118 @@ export default function MateriPage() {
   const [previewQuizSelected, setPreviewQuizSelected] = useState<
     Record<string, string>
   >({});
+  const [previewQuizChecked, setPreviewQuizChecked] = useState<
+    Record<string, boolean>
+  >({});
 
-  // Scroll sinkronisasi presisi ke dalam layar HP tanpa memotong Hero Card di bagian atas
+  // FLOATING PREVIEW DESKTOP TANPA JITTER
+  useEffect(() => {
+    if (viewMode === "form" && workspaceLayout !== "split") {
+      setFloatingPreview((prev) =>
+        prev.isFloating ? { ...prev, isFloating: false } : prev
+      );
+      return;
+    }
+
+    const updateFloatingPosition = () => {
+      if (typeof window === "undefined" || window.innerWidth < 1024) {
+        setFloatingPreview((prev) =>
+          prev.isFloating ? { ...prev, isFloating: false } : prev
+        );
+        return;
+      }
+      const triggerEl = leftColumnTriggerRef.current;
+      const slotEl = previewColumnSlotRef.current;
+      if (!triggerEl || !slotEl) return;
+
+      const safeTop = 12;
+      const availableHeight = Math.max(720, window.innerHeight - 24);
+      const triggerRect = triggerEl.getBoundingClientRect();
+      const slotRect = slotEl.getBoundingClientRect();
+      const shouldFloat = triggerRect.top <= safeTop;
+
+      setFloatingPreview((prev) => {
+        if (
+          prev.isFloating === shouldFloat &&
+          Math.abs(prev.left - slotRect.left) < 1 &&
+          Math.abs(prev.width - slotRect.width) < 1 &&
+          Math.abs(prev.height - availableHeight) < 1
+        ) {
+          return prev;
+        }
+        return {
+          isFloating: shouldFloat,
+          top: safeTop,
+          left: slotRect.left,
+          width: slotRect.width,
+          height: availableHeight,
+        };
+      });
+    };
+
+    updateFloatingPosition();
+    window.addEventListener("scroll", updateFloatingPosition, {
+      passive: true,
+    });
+    window.addEventListener("resize", updateFloatingPosition, {
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener("scroll", updateFloatingPosition);
+      window.removeEventListener("resize", updateFloatingPosition);
+    };
+  }, [viewMode, workspaceLayout, contentBlocks.length, allMaterials.length]);
+
+  const handleManualPhoneScroll = useCallback(
+    (action: "top" | "up" | "down" | "bottom") => {
+      const container = previewScrollContainerRef.current;
+      if (!container) return;
+      if (action === "top") {
+        container.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (action === "bottom") {
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: "smooth",
+        });
+      } else if (action === "up") {
+        container.scrollBy({ top: -260, behavior: "smooth" });
+      } else if (action === "down") {
+        container.scrollBy({ top: 260, behavior: "smooth" });
+      }
+    },
+    []
+  );
+
   const scrollPreviewToBlock = useCallback(
     (
       targetNodeId: string,
       fallbackBlockId?: string,
-      scrollToTopEdge = false
+      scrollToTopEdge = false,
+      customIslandLabel?: string
     ) => {
-      setActiveFocusedBlockId(targetNodeId);
+      const baseBlockId = fallbackBlockId || targetNodeId.split("-subnode-")[0];
+      setActiveFocusedBlockId(baseBlockId);
+      if (customIslandLabel) setPhoneActiveLabel(customIslandLabel);
       if (!autoSyncPreviewScroll) return;
       if (previewStage !== "detail") setPreviewStage("detail");
-      if (previewSectionFilter !== "all") setPreviewSectionFilter("all");
 
-      setTimeout(() => {
+      setPreviewCollapsedNodes((prev) => {
+        const next = { ...prev };
+        delete next[targetNodeId];
+        delete next[baseBlockId];
+        if (fallbackBlockId) delete next[fallbackBlockId];
+        const ancestors = collectAncestorIdsForNode(contentBlocks, baseBlockId);
+        if (ancestors) {
+          ancestors.forEach((ancId) => {
+            delete next[ancId];
+          });
+        }
+        return next;
+      });
+
+      if (autoScrollTimerRef.current) clearTimeout(autoScrollTimerRef.current);
+
+      autoScrollTimerRef.current = setTimeout(() => {
         requestAnimationFrame(() => {
           const container = previewScrollContainerRef.current;
           if (!container) return;
@@ -1180,6 +1766,7 @@ export default function MateriPage() {
 
           const targetEl =
             document.getElementById(`preview-node-${targetNodeId}`) ||
+            document.getElementById(`preview-node-${baseBlockId}`) ||
             (fallbackBlockId
               ? document.getElementById(`preview-node-${fallbackBlockId}`)
               : null);
@@ -1191,137 +1778,31 @@ export default function MateriPage() {
             const offsetInsideContainer = targetRect.top - containerRect.top;
             const desiredScrollTop = Math.max(
               0,
-              currentScrollTop + offsetInsideContainer - 16
+              currentScrollTop + offsetInsideContainer - 28
             );
-            container.scrollTo({
-              top: desiredScrollTop,
-              behavior: "smooth",
-            });
+            container.scrollTo({ top: desiredScrollTop, behavior: "smooth" });
           }
         });
-      }, 35);
+      }, 65);
     },
-    [autoSyncPreviewScroll, previewStage, previewSectionFilter]
+    [autoSyncPreviewScroll, previewStage, contentBlocks]
   );
 
-  useEffect(() => {
-    if (viewMode !== "form" || workspaceLayout !== "split") {
-      setFloatingPreview((prev) =>
-        prev.isFloating ? { ...prev, isFloating: false } : prev
-      );
-      return;
-    }
-    const updateFloatingPosition = () => {
-      if (typeof window === "undefined" || window.innerWidth < 1024) {
-        setFloatingPreview((prev) =>
-          prev.isFloating ? { ...prev, isFloating: false } : prev
-        );
-        return;
-      }
-      const triggerEl = identitasCardRef.current;
-      const slotEl = previewColumnSlotRef.current;
-      if (!triggerEl || !slotEl) return;
-
-      const navEl = document.getElementById("edufit-top-navbar");
-      const navBottom = navEl
-        ? Math.max(0, navEl.getBoundingClientRect().bottom)
-        : 0;
-      const safeTop = Math.max(12, Math.min(84, navBottom + 10));
-      const availableHeight = Math.max(540, window.innerHeight - safeTop - 14);
-
-      const triggerRect = triggerEl.getBoundingClientRect();
-      const slotRect = slotEl.getBoundingClientRect();
-      const shouldFloat = triggerRect.top <= safeTop + 12;
-
-      setFloatingPreview({
-        isFloating: shouldFloat,
-        top: safeTop,
-        left: slotRect.left,
-        width: slotRect.width,
-        height: availableHeight,
-      });
-    };
-
-    updateFloatingPosition();
-    window.addEventListener("scroll", updateFloatingPosition, {
-      capture: true,
-      passive: true,
-    });
-    window.addEventListener("resize", updateFloatingPosition, {
-      passive: true,
-    });
-    return () => {
-      window.removeEventListener("scroll", updateFloatingPosition, {
-        capture: true,
-      });
-      window.removeEventListener("resize", updateFloatingPosition);
-    };
-  }, [viewMode, workspaceLayout, contentBlocks.length]);
-
-  useEffect(() => {
-    const handleOutside = (e: MouseEvent) => {
-      if (
-        quickJumpRef.current &&
-        !quickJumpRef.current.contains(e.target as Node)
-      ) {
-        setIsQuickJumpOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
+  const togglePreviewCollapse = useCallback((nodeId: string) => {
+    setPreviewCollapsedNodes((prev) => ({
+      ...prev,
+      [nodeId]: !prev[nodeId],
+    }));
   }, []);
 
-  const fetchMaterials = async () => {
-    setIsLoading(true);
-    try {
-      const [matRes, refRes] = await Promise.all([
-        supabase
-          .from("master_materials")
-          .select("*")
-          .order("grade_level", { ascending: true })
-          .order("order_index", { ascending: true })
-          .order("created_at", { ascending: true }),
-        supabase
-          .from("student_reflections")
-          .select("id, unit_name, score, grade, material_id"),
-      ]);
-      if (matRes.error) throw matRes.error;
-      setAllMaterials(matRes.data || []);
-      setAllReflections(refRes.data || []);
-    } catch (error: any) {
-      toast.error("Gagal menarik data materi: " + (error?.message || ""));
-      triggerDynamicIsland(
-        "Gagal Memuat Modul Materi",
-        error?.message,
-        "error"
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const toggleEditorCollapse = useCallback((nodeId: string) => {
+    setCollapsedBlocks((prev) => ({
+      ...prev,
+      [nodeId]: !prev[nodeId],
+    }));
+  }, []);
 
-  useEffect(() => {
-    if (viewMode === "list") fetchMaterials();
-  }, [viewMode]);
-
-  const materials = useMemo(() => {
-    const arr = allMaterials.filter(
-      (m) => Number(m.grade_level) === Number(activeGrade)
-    );
-    return arr.sort((a, b) => {
-      const orderA = a.order_index || 0;
-      const orderB = b.order_index || 0;
-      if (orderA !== orderB && orderA > 0 && orderB > 0) return orderA - orderB;
-      const nA = a.unit_name?.toLowerCase() || "";
-      const nB = b.unit_name?.toLowerCase() || "";
-      const numA = parseInt(nA.match(/\d+/)?.[0] || "0", 10);
-      const numB = parseInt(nB.match(/\d+/)?.[0] || "0", 10);
-      if (numA !== numB) return numA - numB;
-      return nA.localeCompare(nB);
-    });
-  }, [allMaterials, activeGrade]);
-
-  const createDefaultBlock = (type: BlockType): ContentBlock => {
+  const createDefaultBlock = useCallback((type: BlockType): ContentBlock => {
     const id = generateId();
     switch (type) {
       case "cp_tp":
@@ -1337,7 +1818,8 @@ export default function MateriPage() {
           learningFocusLabel: "3. Fokus Pembelajaran",
           learningFocus: "",
           objectivesHeader:
-            "4. Tujuan Pembelajaran — Peserta didik diharapkan mampu:",
+            "4. Tujuan Pembelajaran — Setelah mempelajari unit ini, peserta didik diharapkan mampu:",
+          objectivesStyle: "alpha_lower",
           objectivesList: ["", ""],
           operationalNote: "",
           value: "",
@@ -1348,9 +1830,8 @@ export default function MateriPage() {
           type: "section_container",
           headingCode: "B",
           title: "",
-          subtitle: "",
-          value: "",
           sectionSummary: "",
+          value: "",
           children: [
             {
               id: generateId(),
@@ -1358,14 +1839,9 @@ export default function MateriPage() {
               headingCode: "1",
               title: "",
               value: "",
-              subPointStyle: "alpha",
-              subPoints: [],
-              highlightType: "tips",
-              highlightCustomLabel: "TIPS EDUFIT",
-              imageUrl: "",
-              caption: "",
-              conclusionText: "",
-              figureTheme: "green",
+              children: [
+                { id: generateId(), type: "paragraph", title: "", value: "" },
+              ],
             },
           ],
         };
@@ -1373,48 +1849,61 @@ export default function MateriPage() {
         return {
           id,
           type: "topic_section",
-          headingCode: "",
+          headingCode: "1",
           title: "",
           value: "",
-          subPointStyle: "alpha",
-          subPoints: [],
-          highlightType: "tips",
-          highlightCustomLabel: "TIPS EDUFIT",
-          imageUrl: "",
-          caption: "",
-          conclusionText: "",
-          figureTheme: "green",
-        };
-      case "heading":
-        return {
-          id,
-          type: "heading",
-          headingLevel: "sub",
-          headingCode: "",
-          title: "",
-          value: "",
+          children: [
+            { id: generateId(), type: "paragraph", title: "", value: "" },
+          ],
         };
       case "paragraph":
-        return { id, type: "paragraph", value: "" };
+        return { id, type: "paragraph", title: "", value: "" };
       case "list":
-        return {
+        return ensureUnifiedListBlock({
           id,
           type: "list",
-          headingCode: "K",
-          title: "Rangkuman Unit Pembelajaran",
-          listStyle: "number",
-          value: "",
-          items: ["", ""],
-        };
-      case "collapsible":
-        return {
-          id,
-          type: "collapsible",
+          headingCode: "",
           title: "",
-          collapsibleMode: "steps",
+          introText: "",
+          listStyle: "alpha_lower",
+          subPointStyle: "alpha_lower",
+          subPoints: [
+            {
+              id: generateId(),
+              code: "a.",
+              title: "",
+              text: "",
+              extraParagraph: "",
+              nestedPointStyle: "paren_number",
+              nestedPoints: [],
+              attachedBlocks: [],
+            },
+            {
+              id: generateId(),
+              code: "b.",
+              title: "",
+              text: "",
+              extraParagraph: "",
+              nestedPointStyle: "paren_number",
+              nestedPoints: [],
+              attachedBlocks: [],
+            },
+          ],
+          listFooterNote: "",
           value: "",
-          collapsibleItems: [{ label: "Tahap 1", text: "" }],
-        };
+        });
+      case "callout":
+        return ensureUnifiedCalloutBlock({
+          id,
+          type: "callout",
+          highlightType: "pemantik",
+          highlightCustomLabel: "Pertanyaan Pemantik",
+          title: "Pertanyaan Pemantik",
+          value: "",
+          highlightPointStyle: "bullet",
+          highlightPoints: [],
+          highlightFooterText: "",
+        });
       case "figure":
         return {
           id,
@@ -1423,49 +1912,23 @@ export default function MateriPage() {
           title: "",
           imageUrl: "",
           caption: "",
-          figureTheme: "green",
-          value: "",
-        };
-      case "procedure":
-        return {
-          id,
-          type: "procedure",
-          procMode: "tkji_test",
-          procCode: "1",
-          title: "",
-          imageUrl: "",
-          caption: "",
-          procPurposeLabel: "a. Tujuan Pengukuran",
-          procPurpose: "",
-          procToolsLabel: "b. Alat & Petugas",
-          procTools: "",
-          procMusclesLabel: "Kelompok Otot Utama yang Bekerja",
-          procMuscles: "",
-          procStepsHeader: "Tahapan Pelaksanaan:",
-          procSteps: [
-            { label: "1. Persiapan", text: "" },
-            { label: "2. Pelaksanaan", text: "" },
-          ],
-          procMistakesLabel: "c. Kesalahan yang Perlu Dihindari:",
-          procMistakes: "",
-          procVariationsLabel: "Variasi untuk Pemula:",
-          procBeginnerVariations: "",
-          procHighlightNote: "",
+          imageSource: "",
+          conclusionText: "",
           value: "",
         };
       case "table":
         return {
           id,
           type: "table",
+          headingCode: "",
           tableTitle: "",
-          tableDescription: "",
-          tableFootnote: "",
+          tableSource: "",
           hasCategoryFilter: false,
           value: "",
           tableVariants: [
             {
               id: generateId(),
-              label: "Umum",
+              label: "Tabel 1",
               headers: ["Kolom 1", "Kolom 2", "Kolom 3"],
               rows: [["", "", ""]],
               summaryText: "",
@@ -1477,37 +1940,61 @@ export default function MateriPage() {
         return {
           id,
           type: "formula",
-          overline: "RUMUS & SIMULASI PERHITUNGAN",
+          headingCode: "",
+          overline: "Rumus & Simulasi Perhitungan",
           title: "",
           formulaMode: "fraction",
-          formulaLeft: "",
-          formulaNumerator: "",
-          formulaDenominator: "",
-          formulaLinearExpr: "",
-          formulaNote: "",
-          formulaCaseTitle: "",
-          formulaSteps: [],
+          formulaLeft: "IMT",
+          formulaNumerator: "Berat Badan (kg)",
+          formulaDenominator: "Tinggi Badan (m) × Tinggi Badan (m)",
+          formulaLinearExpr: "Skor Total TKJI = N1 + N2 + N3 + N4 + N5",
+          formulaCaseTitle: "Langkah Perhitungan:",
+          formulaSteps: [
+            { label: "Langkah 1", expression: "" },
+            { label: "Langkah 2", expression: "" },
+          ],
+          formulaResultLabel: "Hasil Akhir:",
           formulaResult: "",
           formulaCategoryBadge: "",
+          value: "",
+        };
+      case "procedure":
+        return {
+          id,
+          type: "procedure",
+          headingCode: "1",
+          procCode: "1",
+          title: "",
+          imageUrl: "",
+          imageSource: "",
+          procPurposeLabel: "a. Tujuan",
+          procPurpose: "",
+          procToolsLabel: "b. Alat & Fasilitas",
+          procTools: "",
+          procStepsHeader: "Langkah Pelaksanaan:",
+          procSteps: [
+            { label: "1. Persiapan", text: "" },
+            { label: "2. Pelaksanaan", text: "" },
+          ],
+          procMistakesLabel: "Kesalahan yang Perlu Dihindari:",
+          procMistakes: "",
+          procVariationsLabel: "Variasi untuk Pemula:",
+          procBeginnerVariations: "",
           value: "",
         };
       case "case_study":
         return {
           id,
           type: "case_study",
-          headingCode: "G",
-          title: "",
-          subtitle: "",
+          headingCode: "",
+          title: "Studi Kasus Perbandingan",
           caseSubjectALabel: "Siswa A",
           caseSubjectBLabel: "Siswa B",
           caseRows: [
             { aspect: "", subjectA: "", subjectB: "" },
             { aspect: "", subjectA: "", subjectB: "" },
           ],
-          caseAnalysisTitle: "1. Analisis Data",
-          caseAnalysisPoints: [],
-          caseConclusionTitle: "2. Kesimpulan",
-          caseConclusions: [],
+          caseKeyTakeawayLabel: "Kesimpulan Studi Kasus:",
           caseKeyTakeaway: "",
           value: "",
         };
@@ -1517,9 +2004,9 @@ export default function MateriPage() {
           type: "learning_activity",
           headingCode: "H",
           title: "Aktivitas Pembelajaran",
-          activityOptionATitle: "Pilihan A — Praktik Opsional",
+          activityOptionATitle: "Pilihan A — Praktik Sederhana (Opsional)",
           activityOptionAText: "",
-          activityOptionBTitle: "Pilihan B — Analisis Kasus / Data Simulasi",
+          activityOptionBTitle: "Pilihan B — Analisis Kasus Tanpa Praktik",
           activityOptionBText: "",
           activityNote: "",
           value: "",
@@ -1529,32 +2016,19 @@ export default function MateriPage() {
           id,
           type: "fitt_simulator",
           headingCode: "",
-          overline: "SIMULASI INTERAKTIF PRINSIP FITT",
+          overline: "Simulasi Prinsip FITT",
           title: "Simulasi Menyusun Strategi FITT",
-          subtitle: "",
           fittFrequencies: [2, 3, 4],
           fittIntensities: ["Ringan", "Sedang", "Berat"],
           fittDurations: [10, 15, 20],
           fittTypes: ["Jalan cepat", "Jogging ringan", "Bersepeda"],
-          fittDisclaimer: "",
-          value: "",
-        };
-      case "reflection":
-        return {
-          id,
-          type: "reflection",
-          headingCode: "I",
-          title: "Refleksi Pemahaman Siswa (Dinilai Guru)",
-          reflectionPrompt: triggerQuestion || "",
-          reflectionGuide: "",
-          reflectionSampleAnswer: "",
-          reflectionNote: "",
           value: "",
         };
       case "tempo_simulator":
         return {
           id,
           type: "tempo_simulator",
+          headingCode: "",
           simulatorTitle: "Grafik Progresi Durasi Aktivitas",
           simulatorFootnote: "",
           value: "",
@@ -1571,22 +2045,16 @@ export default function MateriPage() {
             },
           ],
         };
-      case "video":
+      case "reflection":
         return {
           id,
-          type: "video",
-          title: "",
-          value: "",
-          videoButtonLabel: "Putar Video",
-          videoUrl: "",
-          observationPoints: [],
-        };
-      case "callout":
-        return {
-          id,
-          type: "callout",
-          title: "",
-          calloutTone: "amber",
+          type: "reflection",
+          headingCode: "I",
+          title: "Refleksi Pemahaman",
+          reflectionPrompt: "",
+          reflectionGuideLabel: "Panduan Refleksi:",
+          reflectionGuide: "",
+          reflectionSampleAnswer: "",
           value: "",
         };
       case "quiz":
@@ -1594,7 +2062,7 @@ export default function MateriPage() {
           id,
           type: "quiz",
           headingCode: "J",
-          title: "Soal Formatif Cek Pemahaman",
+          title: "Asesmen Formatif",
           question: "",
           options: [
             { key: "A", text: "" },
@@ -1611,101 +2079,1003 @@ export default function MateriPage() {
           id,
           type: "glossary",
           headingCode: "L",
-          title: "Glosarium Unit Pembelajaran",
+          title: "Glosarium",
           value: "",
           glossaryItems: [{ term: "", definition: "" }],
         };
+      case "collapsible":
+        return {
+          id,
+          type: "collapsible",
+          headingCode: "",
+          title: "Rincian Tahapan",
+          value: "",
+          collapsibleItems: [{ label: "Tahap 1", text: "" }],
+        };
+      case "video":
+        return {
+          id,
+          type: "video",
+          headingCode: "",
+          title: "",
+          videoUrl: "",
+          value: "",
+        };
+      default:
+        return { id, type: "paragraph", title: "", value: "" };
+    }
+  }, []);
+
+  // ==========================================================================
+  // 5. DATA FETCHING, CACHE & CRUD SUPABASE
+  // ==========================================================================
+  const fetchMaterials = useCallback(
+    async (notifySuccess = false) => {
+      setIsLoading(true);
+      try {
+        const [matRes, refRes, progRes, videoRes] = await Promise.all([
+          supabase
+            .from("master_materials")
+            .select("*")
+            .order("grade_level", { ascending: true })
+            .order("order_index", { ascending: true })
+            .order("created_at", { ascending: true }),
+          supabase
+            .from("student_reflections")
+            .select("id, unit_name, score, grade, material_id"),
+          supabase
+            .from("student_material_progress")
+            .select("id, material_id, status"),
+          supabase
+            .from("master_practice_videos")
+            .select(
+              "id, category, title, video_url, duration_label, technique_steps, common_mistakes"
+            )
+            .order("category", { ascending: true })
+            .order("created_at", { ascending: true }),
+        ]);
+        if (matRes.error) throw matRes.error;
+        setAllMaterials(matRes.data || []);
+        setAllReflections(refRes.data || []);
+        setAllProgress(progRes.data || []);
+        setPracticeVideos(videoRes.data || []);
+
+        const nowStr = new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        setLastSyncTime(nowStr);
+
+        if (notifySuccess) {
+          triggerDynamicIsland(
+            "Pustaka Materi Disinkronkan",
+            `Pembaruan selesai pukul ${nowStr} WIB.`,
+            "success"
+          );
+        }
+      } catch (error: any) {
+        triggerDynamicIsland(
+          "Gagal Menarik Data Materi",
+          error?.message || "Periksa koneksi database.",
+          "error"
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [triggerDynamicIsland]
+  );
+
+  useEffect(() => {
+    if (viewMode === "list") fetchMaterials(false);
+  }, [viewMode, fetchMaterials]);
+
+  const materials = useMemo(() => {
+    const arr = allMaterials.filter((m) => {
+      if (Number(m.grade_level) !== Number(activeGrade)) return false;
+      if (!studioSearchQuery.trim()) return true;
+      const q = studioSearchQuery.toLowerCase();
+      return (
+        String(m.unit_name || "").toLowerCase().includes(q) ||
+        String(m.trigger_question || "").toLowerCase().includes(q)
+      );
+    });
+    return arr.sort((a, b) => {
+      const orderA = a.order_index || 0;
+      const orderB = b.order_index || 0;
+      if (orderA !== orderB && orderA > 0 && orderB > 0) return orderA - orderB;
+      const nA = a.unit_name?.toLowerCase() || "";
+      const nB = b.unit_name?.toLowerCase() || "";
+      const numA = parseInt(nA.match(/\d+/)?.[0] || "0", 10);
+      const numB = parseInt(nB.match(/\d+/)?.[0] || "0", 10);
+      if (numA !== numB) return numA - numB;
+      return nA.localeCompare(nB);
+    });
+  }, [allMaterials, activeGrade, studioSearchQuery]);
+
+  const parsedMaterialsCache = useMemo(() => {
+    const cache: Record<
+      string,
+      { blocks: ContentBlock[]; totalParts: number; chapters: number }
+    > = {};
+    allMaterials.forEach((mat) => {
+      let rawParsed: ContentBlock[] | null = null;
+      if (mat?.content_blocks) {
+        if (
+          Array.isArray(mat.content_blocks) &&
+          mat.content_blocks.length > 0
+        ) {
+          rawParsed = mat.content_blocks;
+        } else if (typeof mat.content_blocks === "string") {
+          try {
+            const parsedJson = JSON.parse(mat.content_blocks);
+            if (Array.isArray(parsedJson) && parsedJson.length > 0)
+              rawParsed = parsedJson;
+          } catch {}
+        }
+      }
+      if (!rawParsed) {
+        const fromMarker = decodeBlocksFromMarker(mat?.content_text || "");
+        rawParsed =
+          fromMarker && fromMarker.length > 0
+            ? fromMarker
+            : [createDefaultBlock("cp_tp"), createDefaultBlock("reflection")];
+      }
+      const normalized = rawParsed.map(ensureNormalizedBlockTree);
+      cache[mat.id] = {
+        blocks: normalized,
+        totalParts: countTotalBlocksRecursive(normalized),
+        chapters: normalized.filter((b) => b.type === "section_container")
+          .length,
+      };
+    });
+    return cache;
+  }, [allMaterials, createDefaultBlock]);
+
+  const parseMaterialToBlocks = useCallback(
+    (mat: any): ContentBlock[] => {
+      if (!mat) return [];
+      if (mat.id && parsedMaterialsCache[mat.id]) {
+        return parsedMaterialsCache[mat.id].blocks;
+      }
+      return [createDefaultBlock("cp_tp"), createDefaultBlock("reflection")];
+    },
+    [parsedMaterialsCache, createDefaultBlock]
+  );
+
+  const activePreviewMaterialInList = useMemo(() => {
+    if (materials.length === 0) return null;
+    if (selectedListMaterialId) {
+      const found = materials.find((m) => m.id === selectedListMaterialId);
+      if (found) return found;
+    }
+    return materials[0];
+  }, [materials, selectedListMaterialId]);
+
+  const handleSelectMaterialForLivePreview = useCallback(
+    (mat: any, openDetailInsidePhone = true) => {
+      setSelectedListMaterialId(mat.id);
+      if (viewMode === "list") {
+        setUnitName(mat.unit_name || "");
+        setImageUrl(mat.image_url || "");
+        setMediaUrl(mat.media_url || "");
+        setTriggerQuestion(mat.trigger_question || "");
+        setContentBlocks(parseMaterialToBlocks(mat));
+        setPreviewStage(openDetailInsidePhone ? "detail" : "overview");
+        setPreviewSectionFilter("all");
+        setPhoneActiveLabel(
+          openDetailInsidePhone
+            ? mat.unit_name?.split(":")[0] || "Isi Materi"
+            : `Kelas ${mat.grade_level}`
+        );
+      }
+    },
+    [viewMode, parseMaterialToBlocks]
+  );
+
+  useEffect(() => {
+    if (viewMode === "list" && activePreviewMaterialInList) {
+      setUnitName(activePreviewMaterialInList.unit_name || "");
+      setImageUrl(activePreviewMaterialInList.image_url || "");
+      setMediaUrl(activePreviewMaterialInList.media_url || "");
+      setTriggerQuestion(activePreviewMaterialInList.trigger_question || "");
+      setContentBlocks(parseMaterialToBlocks(activePreviewMaterialInList));
+    }
+  }, [viewMode, activePreviewMaterialInList, parseMaterialToBlocks]);
+
+  // ==========================================================================
+  // 6. MANIPULASI REKURSIF UNIVERSAL BLOCK TREE + UNGGAH GAMBAR
+  // ==========================================================================
+  const updateSingleBlockTree = useCallback(
+    (
+      b: ContentBlock,
+      targetId: string,
+      patch: Partial<ContentBlock>
+    ): ContentBlock => {
+      if (b.id === targetId) {
+        const merged = { ...b, ...patch };
+        if (merged.type === "list") return ensureUnifiedListBlock(merged);
+        if (merged.type === "callout") return ensureUnifiedCalloutBlock(merged);
+        return merged;
+      }
+
+      let changed = false;
+      let nextChildren = b.children;
+      if (Array.isArray(b.children) && b.children.length > 0) {
+        nextChildren = b.children.map((child) => {
+          const updatedChild = updateSingleBlockTree(child, targetId, patch);
+          if (updatedChild !== child) changed = true;
+          return updatedChild;
+        });
+      }
+
+      let nextSubPoints = b.subPoints;
+      if (Array.isArray(b.subPoints) && b.subPoints.length > 0) {
+        nextSubPoints = b.subPoints.map((sp) => {
+          if (
+            !Array.isArray(sp.attachedBlocks) ||
+            sp.attachedBlocks.length === 0
+          )
+            return sp;
+          let spChanged = false;
+          const nextAttached = sp.attachedBlocks.map((ab) => {
+            const updatedAB = updateSingleBlockTree(ab, targetId, patch);
+            if (updatedAB !== ab) spChanged = true;
+            return updatedAB;
+          });
+          if (spChanged) {
+            changed = true;
+            return { ...sp, attachedBlocks: nextAttached };
+          }
+          return sp;
+        });
+      }
+
+      if (changed) {
+        return { ...b, children: nextChildren, subPoints: nextSubPoints };
+      }
+      return b;
+    },
+    []
+  );
+
+  const updateBlock = useCallback(
+    (
+      id: string,
+      patch: Partial<ContentBlock>,
+      customLabel?: string,
+      targetSubNodeId?: string
+    ) => {
+      setContentBlocks((prev) =>
+        prev.map((b) => updateSingleBlockTree(b, id, patch))
+      );
+      scrollPreviewToBlock(targetSubNodeId || id, id, false, customLabel);
+    },
+    [updateSingleBlockTree, scrollPreviewToBlock]
+  );
+
+  const modifyContainerChildrenRecursive = useCallback(
+    (
+      blocks: ContentBlock[],
+      containerId: string,
+      updater: (children: ContentBlock[]) => ContentBlock[]
+    ): ContentBlock[] => {
+      return blocks.map((b) => {
+        if (b.id === containerId) {
+          return { ...b, children: updater(b.children || []) };
+        }
+        if (Array.isArray(b.children) && b.children.length > 0) {
+          return {
+            ...b,
+            children: modifyContainerChildrenRecursive(
+              b.children,
+              containerId,
+              updater
+            ),
+          };
+        }
+        return b;
+      });
+    },
+    []
+  );
+
+  const handleUniversalInsertToContainer = (
+    containerId: string,
+    catalogItem: (typeof UNIVERSAL_INSERT_CATALOG)[number]
+  ) => {
+    const newChild = createDefaultBlock(catalogItem.blockType);
+    setContentBlocks((prev) =>
+      modifyContainerChildrenRecursive(prev, containerId, (children) => {
+        if (newChild.type === "topic_section") {
+          const existingSubCount = children.filter(
+            (c) => c.type === "topic_section"
+          ).length;
+          newChild.headingCode = String(existingSubCount + 1);
+        }
+        return [...children, newChild];
+      })
+    );
+    setCollapsedBlocks((prev) => ({
+      ...prev,
+      [containerId]: false,
+      [newChild.id]: false,
+    }));
+    setOpenUniversalPickerId(null);
+    scrollPreviewToBlock(
+      newChild.id,
+      containerId,
+      false,
+      catalogItem.shortLabel.replace("+ ", "")
+    );
+  };
+
+  const handleUniversalInsertToPointItem = (
+    listBlock: ContentBlock,
+    subPointId: string,
+    catalogItem: (typeof UNIVERSAL_INSERT_CATALOG)[number]
+  ) => {
+    const attachedBlk = createDefaultBlock(catalogItem.blockType);
+    const normList = ensureUnifiedListBlock(listBlock);
+    const nextSps = (normList.subPoints || []).map((sp) => {
+      if (sp.id !== subPointId) return sp;
+      return {
+        ...sp,
+        attachedBlocks: [...(sp.attachedBlocks || []), attachedBlk],
+      };
+    });
+
+    setCollapsedBlocks((prev) => ({
+      ...prev,
+      [subPointId]: false,
+      [attachedBlk.id]: false,
+    }));
+    updateBlock(
+      listBlock.id,
+      { subPoints: nextSps },
+      catalogItem.shortLabel.replace("+ ", ""),
+      attachedBlk.id
+    );
+    setOpenUniversalPickerId(null);
+  };
+
+  const moveChildInContainer = (
+    containerId: string,
+    childIdx: number,
+    direction: "up" | "down"
+  ) => {
+    setContentBlocks((prev) =>
+      modifyContainerChildrenRecursive(prev, containerId, (children) => {
+        const targetIdx = direction === "up" ? childIdx - 1 : childIdx + 1;
+        if (targetIdx < 0 || targetIdx >= children.length) return children;
+        const copy = [...children];
+        const temp = copy[childIdx];
+        copy[childIdx] = copy[targetIdx];
+        copy[targetIdx] = temp;
+        return copy;
+      })
+    );
+  };
+
+  const duplicateChildInContainer = (containerId: string, childIdx: number) => {
+    let duplicatedId = "";
+    setContentBlocks((prev) =>
+      modifyContainerChildrenRecursive(prev, containerId, (children) => {
+        const cloned: ContentBlock = JSON.parse(
+          JSON.stringify(children[childIdx])
+        );
+        cloned.id = generateId();
+        duplicatedId = cloned.id;
+        const copy = [...children];
+        copy.splice(childIdx + 1, 0, cloned);
+        return copy;
+      })
+    );
+    if (duplicatedId) scrollPreviewToBlock(duplicatedId, containerId);
+  };
+
+  const removeChildFromContainer = (containerId: string, childId: string) => {
+    setContentBlocks((prev) =>
+      modifyContainerChildrenRecursive(prev, containerId, (children) =>
+        children.filter((c) => c.id !== childId)
+      )
+    );
+  };
+
+  const uploadFileToSupabase = async (file: File): Promise<string | null> => {
+    triggerDynamicIsland(
+      "Mengunggah Gambar...",
+      "Mengirim berkas ke storage publik edufit_media.",
+      "info"
+    );
+    try {
+      const cleanExt = (file.name.split(".").pop() || "jpg")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+      const filePath = `materi/${Date.now()}-${Math.random()
+        .toString(36)
+        .substring(2, 8)}.${cleanExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from("edufit_media")
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: true,
+          contentType: file.type || "image/jpeg",
+        });
+      if (uploadError) {
+        const compressedDataUrl = await compressImageToDataUrl(file);
+        triggerDynamicIsland(
+          "Gambar Terpasang (WebP)",
+          "Storage publik tidak merespons, gambar disimpan terkompresi.",
+          "success"
+        );
+        return compressedDataUrl;
+      }
+      const { data } = supabase.storage
+        .from("edufit_media")
+        .getPublicUrl(filePath);
+      triggerDynamicIsland(
+        "Gambar Terunggah ke HTTPS",
+        "Gambar siap tampil tajam di Web & aplikasi HP siswa.",
+        "success"
+      );
+      return data.publicUrl;
+    } catch {
+      const compressedDataUrl = await compressImageToDataUrl(file);
+      triggerDynamicIsland(
+        "Gambar Terpasang",
+        "Gambar berhasil dikompresi ke format WebP.",
+        "success"
+      );
+      return compressedDataUrl;
     }
   };
 
-  const autoMigrateFlatToHierarchy = (
-    rawBlocks: ContentBlock[]
-  ): ContentBlock[] => {
-    if (!Array.isArray(rawBlocks) || rawBlocks.length === 0) return [];
-    const alreadyHasContainer = rawBlocks.some(
-      (b) => b.type === "section_container"
-    );
-    if (alreadyHasContainer) return rawBlocks;
-
-    const topLevelStandaloneTypes: BlockType[] = [
-      "cp_tp",
-      "case_study",
-      "learning_activity",
-      "reflection",
-      "quiz",
-      "glossary",
-    ];
-
-    const result: ContentBlock[] = [];
-    let currentContainer: ContentBlock | null = null;
-    let sectionCounter = 0;
-    const sectionLetters = ["B", "C", "D", "E", "F", "G", "H", "I"];
-
-    rawBlocks.forEach((b) => {
-      const isRangkumanList =
-        b.type === "list" &&
-        String(b.title || "").toLowerCase().includes("rangkuman");
-
-      if (topLevelStandaloneTypes.includes(b.type) || isRangkumanList) {
-        if (currentContainer) {
-          result.push(currentContainer);
-          currentContainer = null;
-        }
-        result.push(b);
-        return;
-      }
-
-      if (
-        b.type === "heading" &&
-        (b.headingLevel === "section" || !b.headingLevel)
-      ) {
-        if (currentContainer) result.push(currentContainer);
-        const code =
-          b.headingCode ||
-          sectionLetters[sectionCounter] ||
-          `${sectionCounter + 1}`;
-        sectionCounter++;
-        currentContainer = {
-          id: generateId(),
-          type: "section_container",
-          headingCode: code,
-          title: b.title || b.value || "Bab Pembahasan",
-          value: "",
-          children: [],
-        };
-        return;
-      }
-
-      if (!currentContainer) {
-        const code = sectionLetters[sectionCounter] || "B";
-        sectionCounter++;
-        currentContainer = {
-          id: generateId(),
-          type: "section_container",
-          headingCode: code,
-          title: b.title || "Pembahasan Materi Inti",
-          value: "",
-          children: [b],
-        };
-      } else {
-        currentContainer.children = [...(currentContainer.children || []), b];
-      }
-    });
-
-    if (currentContainer) result.push(currentContainer);
-    return result;
+  const handleHeroImageFile = async (file?: File) => {
+    if (!file) return;
+    setIsUploadingHero(true);
+    const url = await uploadFileToSupabase(file);
+    if (url) {
+      setImageUrl(url);
+      scrollPreviewToBlock("hero-cover", undefined, true, "Sampul Materi");
+    }
+    setIsUploadingHero(false);
   };
 
-  // === AKHIR BAGIAN 1 (Lanjut Bagian 2 tepat di bawah baris ini) ===
+  const handleBlockFigureUpload = async (blockId: string, file?: File) => {
+    if (!file) return;
+    setUploadingBlockId(blockId);
+    const url = await uploadFileToSupabase(file);
+    if (url) updateBlock(blockId, { imageUrl: url }, "Gambar Materi");
+    setUploadingBlockId(null);
+  };
 
-  // === AWAL BAGIAN 2A (Tempel tepat di bawah AKHIR BAGIAN 1) ===
-
-  const handleSmartWordDocumentImport = () => {
-    const raw = rawWordDocumentText.trim();
-    if (!raw)
-      return toast.error(
-        "Tempelkan teks naskah dari Microsoft Word terlebih dahulu."
+  const handleSubPointImageUpload = async (
+    listBlock: ContentBlock,
+    spId: string,
+    file?: File
+  ) => {
+    if (!file) return;
+    setUploadingBlockId(`${listBlock.id}_${spId}`);
+    const url = await uploadFileToSupabase(file);
+    if (url) {
+      const normList = ensureUnifiedListBlock(listBlock);
+      const nextSps = (normList.subPoints || []).map((sp) =>
+        sp.id === spId ? { ...sp, imageUrl: url } : sp
       );
+      updateBlock(
+        listBlock.id,
+        { subPoints: nextSps },
+        "Gambar Poin",
+        `${spId}-subnode-img`
+      );
+    }
+    setUploadingBlockId(null);
+  };
+
+  const renderCleanImageUploader = (
+    uniqueKey: string,
+    currentUrl: string | undefined,
+    onUrlChange: (newUrl: string) => void,
+    onFileSelected: (file?: File) => void,
+    isUploadingNow: boolean,
+    placeholderLabel = "Unggah Gambar / Infografis"
+  ) => {
+    const hasImage = Boolean(currentUrl && currentUrl.trim() !== "");
+    const isRelativeWebOnly = Boolean(
+      currentUrl && currentUrl.trim().startsWith("/")
+    );
+
+    return (
+      <div key={uniqueKey} className="space-y-2">
+        {hasImage ? (
+          <div className="p-2.5 rounded-2xl border border-hairline edufit-surface-subtle flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                onClick={() => setZoomedImageUrl(currentUrl || null)}
+                className="w-14 h-14 rounded-xl overflow-hidden bg-[var(--role-panel-bg)] border border-hairline cursor-zoom-in shrink-0 flex items-center justify-center relative"
+              >
+                <img
+                  src={currentUrl}
+                  alt="Pratinjau"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
+                  className="w-full h-full object-cover"
+                />
+                <ImageIcon
+                  size={16}
+                  className="text-[var(--role-panel-accent)] absolute -z-1"
+                />
+              </div>
+              <div className="min-w-0">
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[9.5px] font-bold ${
+                    isRelativeWebOnly ? "badge-tint-rose" : "badge-tint-role"
+                  }`}
+                >
+                  <Check size={10} />{" "}
+                  {isRelativeWebOnly
+                    ? "Path Lokal Web (Ganti ke Unggah)"
+                    : "Terpasang HTTPS"}
+                </span>
+                <p className="text-xs font-bold truncate mt-0.5">
+                  {getFriendlyImageName(currentUrl)}
+                </p>
+                <span className="text-[10px] opacity-60 block">
+                  {isRelativeWebOnly
+                    ? "Unggah file gambar agar tampil di aplikasi HP siswa"
+                    : "Tersinkron ke HP siswa · Klik gambar untuk perbesar"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <label className="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer btn-role-primary flex items-center gap-1.5">
+                <UploadCloud size={13} />
+                <span>{isUploadingNow ? "Mengunggah..." : "Ganti"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => onFileSelected(e.target.files?.[0])}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => onUrlChange("")}
+                className="p-2 rounded-xl badge-tint-rose cursor-pointer"
+                title="Hapus Gambar"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="p-3 rounded-2xl border border-dashed border-hairline edufit-surface-subtle flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[var(--role-panel-bg)] text-[var(--role-panel-accent)] flex items-center justify-center shrink-0">
+                <ImageIcon size={16} />
+              </div>
+              <div>
+                <span className="text-xs font-bold block">
+                  {placeholderLabel}
+                </span>
+                <span className="text-[10.5px] opacity-60 block">
+                  Unggah gambar (JPG/PNG/WebP) ke HTTPS agar tampil di HP siswa
+                </span>
+              </div>
+            </div>
+
+            <label className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer btn-role-primary flex items-center gap-1.5">
+              <UploadCloud size={13} />
+              <span>{isUploadingNow ? "Mengunggah..." : "Pilih Gambar"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => onFileSelected(e.target.files?.[0])}
+              />
+            </label>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ==========================================================================
+  // 7. PRESET CONTOH KELAS 10, 11, & 12 (BEBAS PATH LOKAL) + IMPOR WORD
+  // ==========================================================================
+  const applySingleClassPreset = (targetGrade: 10 | 11 | 12) => {
+    setActiveGrade(targetGrade);
+    // Kosongkan imageUrl agar admin mengunggah sampul HTTPS publik yang valid di mobile
+    setImageUrl("");
+
+    if (targetGrade === 10) {
+      const title =
+        "Unit 1: Konsep Dasar Kebugaran Jasmani dan Keselamatan Aktivitas Fisik";
+      const refl =
+        "Mengapa dua siswa dengan jumlah nilai TKJI yang sama belum tentu membutuhkan prioritas latihan yang sama?";
+      setUnitName(title);
+      setTriggerQuestion(refl);
+
+      const cp: ContentBlock = {
+        ...createDefaultBlock("cp_tp"),
+        headingCode: "A",
+        title: "Identitas dan Tujuan Pembelajaran",
+        learningFocus:
+          "Memahami konsep dasar kebugaran jasmani, mengenali komponen kebugaran terkait kesehatan dan keterampilan, mengidentifikasi faktor yang memengaruhi kebugaran, serta mengevaluasi prinsip keselamatan aktivitas fisik.",
+        objectivesStyle: "alpha_lower",
+        objectivesList: [
+          "Menjelaskan pengertian kebugaran jasmani dan manfaatnya bagi kesehatan serta kehidupan sehari-hari.",
+          "Membedakan komponen kebugaran terkait kesehatan dan keterampilan.",
+          "Mengidentifikasi karakteristik dan contoh aktivitas yang berkaitan dengan setiap komponen kebugaran.",
+          "Menganalisis hubungan kebugaran jasmani dengan kemampuan melakukan aktivitas sehari-hari.",
+          "Mengidentifikasi faktor-faktor yang memengaruhi kebugaran jasmani.",
+          "Menjelaskan prinsip keselamatan sebelum, selama, dan setelah aktivitas fisik.",
+        ],
+        operationalNote:
+          "Tujuan tersebut merupakan rumusan operasional EduFit selaras Capaian Pembelajaran Fase E.",
+      };
+
+      const babB: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "B",
+        title: "Pengantar: Mengapa Setiap Orang Memiliki Kebugaran Berbeda?",
+        sectionSummary: "",
+        value: "",
+        children: [
+          {
+            id: generateId(),
+            type: "paragraph",
+            title: "",
+            value:
+              "Bayangkan tiga siswa kelas X mengikuti kegiatan olahraga di sekolah. Andi mampu berlari cepat, tetapi mudah lelah ketika melakukan jogging cukup lama. Budi mampu berjalan cepat atau jogging lebih lama, tetapi kesulitan melakukan latihan kekuatan tubuh bagian atas.\n\nApakah salah satu dari ketiganya pasti memiliki kebugaran paling baik? Belum tentu. Ketiganya memiliki kemampuan yang berbeda pada komponen kebugaran tertentu.",
+          },
+          ensureUnifiedCalloutBlock({
+            id: generateId(),
+            type: "callout",
+            highlightType: "pemantik",
+            highlightCustomLabel: "Pertanyaan Pemantik",
+            value:
+              "Mengapa seorang siswa yang mampu melakukan banyak push-up belum tentu mampu berlari dalam waktu lama?",
+            highlightFooterText:
+              "Untuk menjawab pertanyaan tersebut, kita perlu memahami konsep dan komponen kebugaran jasmani.",
+          }),
+        ],
+      };
+
+      const babC: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "C",
+        title: "Pengertian dan Manfaat Kebugaran Jasmani",
+        sectionSummary: "",
+        value: "",
+        children: [
+          {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: "1",
+            title: "Apa itu kebugaran jasmani?",
+            value: "",
+            children: [
+              {
+                id: generateId(),
+                type: "paragraph",
+                title: "",
+                value:
+                  "Kebugaran jasmani (physical fitness) merupakan kemampuan tubuh memenuhi tuntutan aktivitas fisik secara efektif, dengan kapasitas yang memadai untuk melakukan kegiatan sehari-hari.",
+              },
+            ],
+          },
+          {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: "2",
+            title:
+              "Perbedaan aktivitas fisik, latihan fisik, dan kebugaran jasmani",
+            value: "",
+            children: [
+              {
+                ...createDefaultBlock("table"),
+                tableTitle: "Perbandingan Tiga Konsep Dasar",
+                tableSource: "Sumber: EduFit PJOK",
+                tableVariants: [
+                  {
+                    id: generateId(),
+                    label: "Konsep",
+                    headers: ["Istilah", "Pengertian", "Contoh"],
+                    rows: [
+                      [
+                        "Aktivitas Fisik",
+                        "Gerakan tubuh yang dihasilkan otot rangka dan membutuhkan pengeluaran energi.",
+                        "Berjalan, bermain, bersepeda",
+                      ],
+                      [
+                        "Latihan Fisik",
+                        "Aktivitas fisik yang direncanakan, terstruktur, dan dilakukan untuk mengembangkan kebugaran.",
+                        "Jogging teratur, latihan kekuatan",
+                      ],
+                      [
+                        "Kebugaran Jasmani",
+                        "Kemampuan atau karakteristik fisik yang mendukung pelaksanaan aktivitas.",
+                        "Daya tahan, kekuatan, kelenturan",
+                      ],
+                    ],
+                    summaryText:
+                      "Tips EduFit: Latihan fisik terstruktur secara rutin akan meningkatkan kebugaran jasmanimu.",
+                    summaryBadge: "",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+
+      const reflBlock: ContentBlock = {
+        ...createDefaultBlock("reflection"),
+        headingCode: "I",
+        title: "Refleksi",
+        reflectionPrompt: refl,
+      };
+
+      const quizBlock: ContentBlock = {
+        ...createDefaultBlock("quiz"),
+        headingCode: "J",
+        title: "Formatif Unit 1",
+        question:
+          "Dua siswa memperoleh total nilai TKJI sama, tetapi nilai tiap butir berbeda. Kesimpulan paling tepat adalah...",
+        options: [
+          { key: "A", text: "Kemampuan seluruh komponennya pasti sama." },
+          { key: "B", text: "Keduanya harus melakukan latihan identik." },
+          {
+            key: "C",
+            text: "Kebutuhan peningkatan kebugaran dapat berbeda karena profil komponennya berbeda.",
+          },
+          { key: "D", text: "Total nilai TKJI tidak mempunyai manfaat." },
+        ],
+        correctOption: "C",
+        explanation:
+          "Kunci: C. Total nilai menunjukkan kategori umum, sedangkan profil per butir membantu mengidentifikasi kebutuhan.",
+      };
+
+      const rangkumanBlock = ensureUnifiedListBlock({
+        ...createDefaultBlock("list"),
+        headingCode: "K",
+        title: "Rangkuman",
+        listStyle: "number",
+        subPointStyle: "number",
+        items: [
+          "Kebugaran jasmani merupakan sekumpulan kemampuan fisik yang mendukung aktivitas sehari-hari secara efektif.",
+          "Aktivitas fisik, latihan fisik, dan kebugaran jasmani merupakan tiga konsep berbeda.",
+          "Kebugaran terkait kesehatan meliputi daya tahan kardiorespirasi, kekuatan otot, daya tahan otot, kelenturan, dan komposisi tubuh.",
+        ],
+      });
+
+      setContentBlocks([cp, babB, babC, reflBlock, quizBlock, rangkumanBlock]);
+    } else if (targetGrade === 12) {
+      const title =
+        "Unit 1: Analisis Kondisi Kebugaran Awal (Evaluasi Fisik & TKJI)";
+      const refl =
+        "Mengapa analisis kondisi kebugaran awal penting sebelum menyusun program latihan?";
+      setUnitName(title);
+      setTriggerQuestion(refl);
+
+      const cp: ContentBlock = {
+        ...createDefaultBlock("cp_tp"),
+        headingCode: "A",
+        title: "Identitas dan Arah Pembelajaran",
+        learningFocus:
+          "Unit ini membahas analisis kondisi kebugaran jasmani awal melalui pemahaman dan interpretasi hasil Tes Kebugaran Jasmani Indonesia (TKJI), membedakan hasil pengukuran mentah dengan nilai dan skor total, serta mengidentifikasi kemampuan fisik yang perlu dikembangkan.",
+        objectivesStyle: "alpha_lower",
+        objectivesList: [
+          "Menjelaskan pengertian dan pentingnya analisis kondisi kebugaran awal sebelum menyusun program latihan.",
+          "Mengidentifikasi komponen kebugaran jasmani yang diukur melalui Tes Kebugaran Jasmani Indonesia (TKJI).",
+          "Membedakan hasil pengukuran mentah, nilai setiap item, dan skor total TKJI.",
+          "Menyusun kesimpulan dan rekomendasi awal kebutuhan latihan berdasarkan hasil analisis kondisi kebugaran.",
+        ],
+        operationalNote:
+          "Rumusan operasional EduFit selaras Capaian Pembelajaran Fase F.",
+      };
+
+      const babB: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "B",
+        title: "Mengapa Kondisi Kebugaran Awal Perlu Dianalisis?",
+        sectionSummary: "",
+        value: "",
+        children: [
+          ensureUnifiedCalloutBlock({
+            id: generateId(),
+            type: "callout",
+            highlightType: "pemantik",
+            highlightCustomLabel: "Pertanyaan Pemantik",
+            value: "",
+            highlightPointStyle: "bullet",
+            highlightPoints: [
+              "Mengapa hasil tes kebugaran perlu dianalisis sebelum menyusun program latihan?",
+              "Apakah dua siswa dengan skor total TKJI yang sama harus mengikuti program latihan yang sama?",
+              "Mengapa nilai setiap item TKJI perlu diperhatikan, bukan hanya skor totalnya?",
+            ],
+          }),
+        ],
+      };
+
+      const babC: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "C",
+        title: "Pengertian dan Simulasi Skor TKJI",
+        sectionSummary: "",
+        value: "",
+        children: [
+          {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: "1",
+            title: "Tujuan Analisis Kondisi Kebugaran Awal",
+            value: "",
+            children: [
+              ensureUnifiedListBlock({
+                id: generateId(),
+                type: "list",
+                headingCode: "",
+                title: "",
+                introText: "Analisis kondisi kebugaran awal bertujuan untuk:",
+                listStyle: "alpha_lower",
+                subPointStyle: "alpha_lower",
+                items: [
+                  "Mengetahui gambaran kemampuan fisik sebelum latihan.",
+                  "Mengidentifikasi kemampuan yang relatif baik dan yang perlu dikembangkan.",
+                  "Menentukan prioritas awal pengembangan kebugaran FITT.",
+                ],
+                value: "",
+              }),
+            ],
+          },
+          {
+            ...createDefaultBlock("formula"),
+            headingCode: "2",
+            overline: "SIMULASI SKOR TKJI OTOMATIS EDUFIT",
+            title: "Menghitung Skor Total TKJI (N1 + N2 + N3 + N4 + N5)",
+            formulaMode: "tkji_calc",
+            formulaResultLabel: "Rentang Skor Total:",
+            formulaResult: "5 s/d 25",
+            formulaCategoryBadge: "USIA 16–19 TAHUN",
+          },
+        ],
+      };
+
+      const reflBlock: ContentBlock = {
+        ...createDefaultBlock("reflection"),
+        headingCode: "I",
+        title: "Refleksi Pembelajaran",
+        reflectionPrompt: refl,
+        reflectionSampleAnswer:
+          "Hasil analisis memberikan gambaran objektif kekuatan dan kelemahan fisik sehingga program FITT tepat sasaran.",
+      };
+
+      const quizBlock: ContentBlock = {
+        ...createDefaultBlock("quiz"),
+        headingCode: "J",
+        title: "Asesmen Formatif",
+        question:
+          "Seorang siswa memperoleh skor total TKJI 16 (Sedang) dengan nilai Pull-Up 2 dan Loncat Tegak 2, sementara lari 1.200m bernilai 5. Kesimpulan paling tepat adalah...",
+        options: [
+          {
+            key: "A",
+            text: "Siswa harus mengikuti program yang sama dengan semua siswa kategori Sedang.",
+          },
+          {
+            key: "B",
+            text: "Siswa memiliki kemampuan fisik sama baik pada seluruh pos.",
+          },
+          {
+            key: "C",
+            text: "Siswa perlu memprioritaskan pengembangan kekuatan otot lengan dan daya ledak tungkai.",
+          },
+          {
+            key: "D",
+            text: "Siswa tidak memerlukan latihan lagi.",
+          },
+        ],
+        correctOption: "C",
+        explanation:
+          "Jawaban C benar karena dua komponen dengan skor terendah (2) menjadi prioritas utama program FITT.",
+      };
+
+      setContentBlocks([cp, babB, babC, reflBlock, quizBlock]);
+    } else {
+      const title =
+        "Unit 1: Kebugaran Terkait Keterampilan dan Analisis Gerak Olahraga";
+      const refl =
+        "Bagaimana cara membedakan latihan yang berfokus pada kelincahan (agility) dengan latihan kecepatan lurus (sprint)?";
+      setUnitName(title);
+      setTriggerQuestion(refl);
+
+      const cp: ContentBlock = {
+        ...createDefaultBlock("cp_tp"),
+        headingCode: "A",
+        learningFocus:
+          "Menganalisis kecepatan, kelincahan, keseimbangan, koordinasi, daya ledak (power), dan waktu reaksi dalam aktivitas keterampilan gerak.",
+        objectivesList: [
+          "Membedakan komponen kecepatan, kelincahan, keseimbangan, koordinasi, daya ledak, dan waktu reaksi.",
+          "Menafsirkan hasil pengamatan gerak untuk menentukan perbaikan teknik latihan.",
+          "Mengevaluasi aktivitas keterampilan berdasarkan ketepatan, kontrol, dan keselamatan.",
+        ],
+      };
+
+      const babB: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "B",
+        title: "Komponen Kebugaran Terkait Keterampilan Gerak",
+        sectionSummary: "",
+        value: "",
+        children: [
+          {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: "1",
+            title: "Enam Komponen Keterampilan Gerak",
+            value: "",
+            children: [
+              {
+                id: generateId(),
+                type: "paragraph",
+                title: "",
+                value:
+                  "Komponen kebugaran terkait keterampilan mendukung kemampuan melakukan gerakan olahraga secara cepat, tangkas, dan terkendali.",
+              },
+            ],
+          },
+          {
+            ...createDefaultBlock("procedure"),
+            headingCode: "2",
+            procCode: "2",
+            title: "Prosedur Tes Loncat Tegak (Vertical Jump)",
+            procPurpose:
+              "Mengukur daya ledak (power) otot tungkai melalui selisih raihan loncatan dan raihan awal.",
+            procMistakes:
+              "Mencatat tinggi sentuhan loncatan tanpa mengurangi tinggi raihan awal berdiri.",
+            procBeginnerVariations:
+              "Latihan squat jump bertahap dengan pendaratan dua kaki mengeper.",
+          },
+        ],
+      };
+
+      const reflBlock: ContentBlock = {
+        ...createDefaultBlock("reflection"),
+        headingCode: "C",
+        reflectionPrompt: refl,
+      };
+
+      setContentBlocks([cp, babB, reflBlock]);
+    }
+
+    triggerDynamicIsland(
+      `Template Kelas ${targetGrade} Dimuat`,
+      "Unggah gambar sampul melalui tombol Pilih Gambar agar tampil di HP siswa.",
+      "success"
+    );
+  };
+
+  const handleSmartWordDocumentImport = (overrideRawText?: string) => {
+    const raw = (
+      overrideRawText !== undefined ? overrideRawText : rawWordDocumentText
+    ).trim();
+    if (!raw) {
+      triggerDynamicIsland(
+        "Teks Naskah Kosong",
+        "Tempelkan teks naskah dari Word atau PDF terlebih dahulu.",
+        "error"
+      );
+      return;
+    }
 
     const lines = raw
       .split(/\r?\n/)
@@ -1723,12 +3093,16 @@ export default function MateriPage() {
     const quizBlock = createDefaultBlock("quiz");
     const rangkumanBlock: ContentBlock = {
       ...createDefaultBlock("list"),
-      title: "Rangkuman Unit Pembelajaran",
+      headingCode: "K",
+      title: "Rangkuman",
       listStyle: "number",
+      subPointStyle: "number",
+      subPoints: [],
       items: [],
     };
     const glossaryBlock: ContentBlock = {
       ...createDefaultBlock("glossary"),
+      headingCode: "L",
       glossaryItems: [],
     };
 
@@ -1743,7 +3117,7 @@ export default function MateriPage() {
       const line = lines[i];
       const low = line.toLowerCase();
 
-      if (i < 3 && (low.startsWith("unit ") || low.includes("kelas x"))) {
+      if (i < 3 && (low.startsWith("unit ") || low.includes("kelas "))) {
         if (
           low.startsWith("unit ") &&
           lines[i + 1] &&
@@ -1777,7 +3151,7 @@ export default function MateriPage() {
         continue;
       }
 
-      const majorHeadingMatch = line.match(/^([B-O])\.\s*(.+)$/);
+      const majorHeadingMatch = line.match(/^([B-R])\.\s*(.+)$/);
       if (majorHeadingMatch) {
         const secLetter = majorHeadingMatch[1];
         const secTitle = majorHeadingMatch[2].trim();
@@ -1805,26 +3179,23 @@ export default function MateriPage() {
         }
         parseMode = "body";
         if (currentContainer) generatedContainers.push(currentContainer);
-        currentSubTopic = {
-          ...createDefaultBlock("topic_section"),
-          headingCode: "",
-          title: secTitle,
-          value: "",
-          subPoints: [],
-        };
+        currentSubTopic = null;
         currentContainer = {
           id: generateId(),
           type: "section_container",
           headingCode: secLetter,
           title: secTitle,
           value: "",
-          children: [currentSubTopic],
+          children: [],
         };
         continue;
       }
 
       if (parseMode === "objectives") {
-        if (low.startsWith("tujuan tersebut merupakan")) {
+        if (
+          low.startsWith("tujuan tersebut merupakan") ||
+          low.startsWith("catatan:")
+        ) {
           cpTpBlock.operationalNote = line;
           parseMode = "body";
         } else {
@@ -1864,62 +3235,38 @@ export default function MateriPage() {
               children: [],
             };
           }
-          if (
-            currentContainer.children &&
-            currentContainer.children.length === 1 &&
-            !currentContainer.children[0].value &&
-            (currentContainer.children[0].subPoints || []).length === 0 &&
-            currentContainer.children[0].headingCode === ""
-          ) {
-            currentSubTopic = currentContainer.children[0];
-            currentSubTopic.headingCode = numStr;
-            currentSubTopic.title = titleStr;
-          } else {
-            currentSubTopic = {
-              ...createDefaultBlock("topic_section"),
-              headingCode: numStr,
-              title: titleStr,
-              value: "",
-              subPoints: [],
-            };
-            currentContainer.children = [
-              ...(currentContainer.children || []),
-              currentSubTopic,
-            ];
-          }
-          continue;
-        }
-
-        const subAlphaMatch = line.match(/^([a-z])\.\s+(.+)$/);
-        if (subAlphaMatch && currentSubTopic) {
-          const rawSub = subAlphaMatch[2].trim();
-          const colonIdx = rawSub.indexOf(":");
-          const spItem: SubPointItem = {
+          currentSubTopic = {
             id: generateId(),
-            code: `${subAlphaMatch[1]}.`,
-            title:
-              colonIdx > 0 && colonIdx < 45
-                ? rawSub.slice(0, colonIdx).trim()
-                : "",
-            text:
-              colonIdx > 0 && colonIdx < 45
-                ? rawSub.slice(colonIdx + 1).trim()
-                : rawSub,
-            steps: [],
-            attachedBlocks: [],
+            type: "topic_section",
+            headingCode: numStr,
+            title: titleStr,
+            value: "",
+            children: [],
           };
-          currentSubTopic.subPointStyle = "alpha";
-          currentSubTopic.subPoints = [
-            ...(currentSubTopic.subPoints || []),
-            spItem,
+          currentContainer.children = [
+            ...(currentContainer.children || []),
+            currentSubTopic,
           ];
           continue;
         }
 
-        if (currentSubTopic) {
-          currentSubTopic.value = currentSubTopic.value
-            ? `${currentSubTopic.value}\n\n${line}`
-            : line;
+        const targetHolder = currentSubTopic || currentContainer;
+        if (targetHolder) {
+          const childrenArr = targetHolder.children || [];
+          const lastChild = childrenArr[childrenArr.length - 1];
+          if (lastChild && lastChild.type === "paragraph") {
+            lastChild.value = lastChild.value
+              ? `${lastChild.value}\n\n${line}`
+              : line;
+          } else {
+            childrenArr.push({
+              id: generateId(),
+              type: "paragraph",
+              title: "",
+              value: line,
+            });
+          }
+          targetHolder.children = childrenArr;
         }
       }
     }
@@ -1931,410 +3278,28 @@ export default function MateriPage() {
       glossaryBlock.glossaryItems = [{ term: "", definition: "" }];
 
     if (detectedUnitTitle) setUnitName(detectedUnitTitle);
-    setContentBlocks([
+    const finalImportedBlocks = [
       cpTpBlock,
       ...generatedContainers,
       createDefaultBlock("learning_activity"),
       reflectionBlock,
       quizBlock,
-      rangkumanBlock,
+      ensureUnifiedListBlock(rangkumanBlock),
       glossaryBlock,
-    ]);
+    ].map(ensureNormalizedBlockTree);
+
+    setContentBlocks(finalImportedBlocks);
+    setCollapsedBlocks({});
     setIsWordImporterOpen(false);
     setRawWordDocumentText("");
-    triggerDynamicIsland(
-      "Naskah Word Berhasil Diimpor!",
-      "Seluruh kode, sub-poin, dan urutan blok bebas Anda sesuaikan.",
-      "success"
-    );
-  };
-
-  const applyUnitStructuralPreset = (unitNumber: 1 | 2 | 3 | 4 | 5 | 6) => {
-    const presets: Record<
-      number,
-      {
-        title: string;
-        reflection: string;
-        guide: string;
-        sample: string;
-        blocks: ContentBlock[];
-      }
-    > = {
-      1: {
-        title:
-          "Unit 1: Konsep Dasar Kebugaran Jasmani dan Keselamatan Aktivitas Fisik",
-        reflection:
-          "Mengapa dua siswa dengan jumlah nilai TKJI yang sama belum tentu membutuhkan prioritas latihan yang sama?",
-        guide:
-          "Hubungkan perbedaan antara total nilai kategori TKJI dengan profil kekuatan/kelemahan tiap butir komponen kebugaran.",
-        sample:
-          "Total nilai menunjukkan kategori umum, sedangkan nilai per butir menunjukkan profil komponen fisik spesifik yang perlu ditingkatkan.",
-        blocks: [
-          {
-            ...createDefaultBlock("cp_tp"),
-            headingCode: "A",
-            learningFocus:
-              "Memahami konsep dasar kebugaran jasmani, komponen terkait kesehatan & keterampilan, faktor penentu, serta prinsip keselamatan.",
-            objectivesList: [
-              "Menjelaskan pengertian kebugaran jasmani dan manfaatnya bagi kesehatan serta kehidupan sehari-hari.",
-              "Membedakan komponen kebugaran terkait kesehatan dan keterampilan.",
-              "Mengidentifikasi faktor-faktor yang memengaruhi kebugaran jasmani.",
-              "Menjelaskan prinsip keselamatan sebelum, selama, dan setelah aktivitas fisik.",
-            ],
-          },
-          {
-            id: generateId(),
-            type: "section_container",
-            headingCode: "B",
-            title: "Pengantar & Pengertian Kebugaran Jasmani",
-            sectionSummary:
-              "Perbedaan aktivitas fisik, latihan fisik, dan kebugaran jasmani beserta manfaat utamanya.",
-            value: "",
-            children: [
-              {
-                ...createDefaultBlock("topic_section"),
-                headingCode: "",
-                title: "Mengapa Setiap Orang Memiliki Kebugaran Berbeda?",
-                value:
-                  "Andi mampu berlari cepat tetapi mudah lelah saat jogging lama. Budi kuat jogging lama tetapi kesulitan latihan otot atas. Kebugaran jasmani ditentukan oleh beberapa komponen yang saling mendukung.",
-                highlightType: "pemantik",
-                highlightCustomLabel: "PERTANYAAN PEMANTIK",
-                conclusionText:
-                  "Mengapa seorang siswa yang mampu melakukan banyak push-up belum tentu mampu berlari dalam waktu lama?",
-              },
-              {
-                ...createDefaultBlock("topic_section"),
-                headingCode: "1",
-                title:
-                  "Perbedaan Aktivitas Fisik, Latihan Fisik, dan Kebugaran Jasmani",
-                value: "Ketiga istilah ini mempunyai makna berbeda:",
-                subPointStyle: "alpha",
-                subPoints: [
-                  {
-                    id: generateId(),
-                    code: "a.",
-                    title: "Aktivitas Fisik",
-                    text: "Gerakan tubuh oleh otot rangka yang membutuhkan pengeluaran energi (berjalan, bersepeda).",
-                  },
-                  {
-                    id: generateId(),
-                    code: "b.",
-                    title: "Latihan Fisik",
-                    text: "Aktivitas fisik yang direncanakan dan terstruktur untuk meningkatkan kebugaran (jogging teratur).",
-                  },
-                  {
-                    id: generateId(),
-                    code: "c.",
-                    title: "Kebugaran Jasmani",
-                    text: "Kemampuan fisik yang mendukung pelaksanaan aktivitas (daya tahan, kekuatan, kelenturan).",
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      },
-      2: {
-        title: "Unit 2: Latihan Daya Tahan dan Pengaturan Intensitas",
-        reflection:
-          "Jika temanmu mampu jogging selama 20 menit dengan nyaman, sedangkan kamu sangat lelah setelah 10 menit, apakah kamu harus mengikuti kecepatan dan durasi yang sama?",
-        guide: "Gunakan konsep intensitas relatif dan prinsip individualisasi.",
-        sample:
-          "Tidak harus, karena kemampuan setiap orang berbeda. Berdasarkan prinsip individualisasi, kecepatan dan durasi disesuaikan kemampuan sendiri.",
-        blocks: [
-          {
-            ...createDefaultBlock("cp_tp"),
-            headingCode: "A",
-            learningFocus:
-              "Memahami daya tahan kardiorespirasi, sistem energi aerobik & anaerobik, serta pengukuran intensitas (tes bicara, denyut nadi, RPE).",
-            objectivesList: [
-              "Menjelaskan pengertian daya tahan kardiorespirasi dan sistem energi aerobik-anaerobik.",
-              "Menghitung frekuensi denyut nadi (bpm) dan menggunakan tes bicara serta skala RPE (0–10).",
-            ],
-          },
-          {
-            id: generateId(),
-            type: "section_container",
-            headingCode: "B",
-            title: "Pengukuran Intensitas: Tes Bicara, Denyut Nadi & RPE",
-            sectionSummary:
-              "Cara memantau intensitas latihan secara praktis dan aman.",
-            value: "",
-            children: [
-              {
-                ...createDefaultBlock("topic_section"),
-                headingCode: "1",
-                title: "Tes Bicara (Talk Test) & Skala RPE (0–10)",
-                value:
-                  "Intensitas ringan masih bisa bernyanyi, intensitas sedang bisa berbicara namun sulit bernyanyi, intensitas berat sulit berbicara tanpa jeda.",
-              },
-              {
-                ...createDefaultBlock("formula"),
-                overline: "RUMUS DENYUT NADI & HRMAKS",
-                title: "Menghitung Denyut Nadi (BPM) & Perkiraan HRmaks",
-                formulaMode: "linear",
-                formulaLinearExpr:
-                  "HRmaks = 220 − Usia  |  BPM = Denyut 15 dtk × 4",
-                formulaNote:
-                  "Angka HRmaks hanya perkiraan matematis, bukan target wajib.",
-                formulaCaseTitle: "Contoh Siswa Usia 17 Tahun:",
-                formulaSteps: [
-                  {
-                    label: "Denyut 15 detik = 28 kali",
-                    expression: "28 × 4 = 112 bpm",
-                  },
-                  {
-                    label: "Perkiraan HRmaks",
-                    expression: "220 − 17 = 203 bpm",
-                  },
-                ],
-                formulaResult: "Denyut = 112 bpm (HRmaks ≈ 203 bpm)",
-                formulaCategoryBadge: "ILUSTRASI MATEMATIS",
-              },
-            ],
-          },
-        ],
-      },
-      3: {
-        title: "Unit 3: Latihan Kekuatan dan Kelenturan",
-        reflection:
-          "Mengapa seseorang yang mampu melakukan banyak push-up belum tentu mempunyai kelenturan yang baik?",
-        guide:
-          "Bedakan fokus antara kekuatan otot, daya tahan otot, dan kelenturan (ROM).",
-        sample:
-          "Kekuatan otot menghasilkan gaya, daya tahan otot mempertahankan kontraksi berulang, sedangkan kelenturan berkaitan dengan rentang gerak sendi (ROM).",
-        blocks: [
-          {
-            ...createDefaultBlock("cp_tp"),
-            headingCode: "A",
-            learningFocus:
-              "Memahami kekuatan otot, daya tahan otot, kelenturan (ROM), teknik dasar latihan bodyweight, serta peregangan dinamis vs statis.",
-            objectivesList: [
-              "Menjelaskan teknik dasar latihan kekuatan bodyweight (push-up, crunch, squat, plank, step-up).",
-              "Membedakan peregangan dinamis dan peregangan statis.",
-            ],
-          },
-          {
-            id: generateId(),
-            type: "section_container",
-            headingCode: "B",
-            title: "Bentuk Latihan Kekuatan Dasar & Kelenturan",
-            sectionSummary:
-              "Teknik pelaksanaan gerakan latihan beban tubuh dan peregangan.",
-            value: "",
-            children: [
-              {
-                ...createDefaultBlock("procedure"),
-                procMode: "exercise_tech",
-                procCode: "1",
-                title: "Teknik Dasar Push-up, Squat, dan Plank",
-                procMuscles:
-                  "Otot dada (pectoralis), trisep, bahu, core, kuadrisep, dan gluteus.",
-                procSteps: [
-                  {
-                    label: "1. Posisi Awal",
-                    text: "Jaga garis tubuh tetap lurus dan stabil.",
-                  },
-                  {
-                    label: "2. Pelaksanaan",
-                    text: "Lakukan gerakan secara terkontrol tanpa menahan napas.",
-                  },
-                ],
-                procMistakes:
-                  "Pinggul melorot, lutut masuk ke dalam saat squat, atau memaksakan repetisi saat teknik memburuk.",
-                procBeginnerVariations:
-                  "Push-up dinding, push-up lutut, chair squat, knee plank.",
-              },
-            ],
-          },
-        ],
-      },
-      4: {
-        title: "Unit 4: Pengukuran Kebugaran dan Interpretasi Kondisi Tubuh",
-        reflection:
-          "Mengapa dua siswa yang mempunyai berat badan, tinggi badan, dan IMT yang sama belum tentu mempunyai kebugaran jasmani yang sama?",
-        guide:
-          "Jelaskan perbedaan antara indikator antropometri (IMT) dan pengukuran performa kebugaran (TKJI).",
-        sample:
-          "IMT hanya menggambarkan rasio berat terhadap kuadrat tinggi badan, sedangkan kebugaran diukur dari performa gerak nyata melalui tes TKJI.",
-        blocks: [
-          {
-            ...createDefaultBlock("cp_tp"),
-            headingCode: "A",
-            learningFocus:
-              "Memahami prosedur 5 butir TKJI usia 16–19 tahun, konversi tabel norma, pengukuran antropometri, dan perhitungan IMT.",
-            objectivesList: [
-              "Mengidentifikasi prosedur 5 butir TKJI dan menghitung Indeks Massa Tubuh (IMT).",
-              "Menafsirkan hasil TKJI dan IMT/U secara tepat.",
-            ],
-          },
-          {
-            id: generateId(),
-            type: "section_container",
-            headingCode: "B",
-            title: "Prosedur TKJI, Tabel Norma & Perhitungan IMT",
-            sectionSummary:
-              "Tata cara pengukuran 5 butir TKJI dan rumus Indeks Massa Tubuh.",
-            value: "",
-            children: [
-              {
-                ...createDefaultBlock("procedure"),
-                procMode: "tkji_test",
-                procCode: "1",
-                title: "Prosedur 5 Butir Tes TKJI (Usia 16–19 Tahun)",
-                procPurpose:
-                  "Mengukur kecepatan (Lari 60m), kekuatan/ketahanan lengan (Gantung), ketahanan perut (Baring duduk), daya ledak (Loncat tegak), dan daya tahan (Lari 1.200m/1.000m).",
-                procTools:
-                  "Lintasan lari, stopwatch, palang tunggal, matras, papan skala loncat tegak.",
-                procMistakes:
-                  "Mencuri start, mengayun tubuh saat gantung, atau tidak mengurangi raihan tertinggi dengan raihan awal pada loncat tegak.",
-              },
-              {
-                ...createDefaultBlock("formula"),
-                overline: "RUMUS ANTROPOMETRI",
-                title: "Rumus Indeks Massa Tubuh (IMT)",
-                formulaMode: "fraction",
-                formulaLeft: "IMT",
-                formulaNumerator: "Berat Badan (kg)",
-                formulaDenominator: "Tinggi Badan (m) × Tinggi Badan (m)",
-                formulaNote:
-                  "Ubah satuan tinggi badan dari cm ke meter (dibagi 100).",
-                formulaCaseTitle: "Contoh: BB = 68 kg, TB = 170 cm (1,70 m)",
-                formulaSteps: [
-                  {
-                    label: "Kuadrat Tinggi Badan",
-                    expression: "1,70 m × 1,70 m = 2,89 m²",
-                  },
-                  { label: "Pembagian", expression: "68 / 2,89 = 23,52 kg/m²" },
-                ],
-                formulaResult: "IMT = 23,5 kg/m²",
-                formulaCategoryBadge: "NORMAL",
-              },
-            ],
-          },
-        ],
-      },
-      5: {
-        title: "Unit 5: Pola Makan Sehat dan Hidrasi untuk Aktivitas Fisik",
-        reflection:
-          "Seorang siswa rutin berolahraga, tetapi sering melewatkan waktu makan, kurang tidur, dan jarang membawa air minum. Mengapa kebiasaan tersebut perlu diperbaiki?",
-        guide:
-          "Hubungkan aktivitas fisik dengan kebutuhan energi, zat gizi (Isi Piringku), hidrasi, dan pemulihan.",
-        sample:
-          "Tubuh membutuhkan asupan gizi beragam, cairan memadai, dan tidur cukup untuk mendukung energi, pertumbuhan, serta pemulihan setelah berolahraga.",
-        blocks: [
-          {
-            ...createDefaultBlock("cp_tp"),
-            headingCode: "A",
-            cpMain: "Memilih Hidup yang Menyehatkan",
-            cpSupport: "Bergaya Hidup Aktif",
-            learningFocus:
-              "Memahami prinsip gizi seimbang, Isi Piringku, pengaturan makan sekitar olahraga, dan strategi hidrasi sehat.",
-            objectivesList: [
-              "Mengidentifikasi fungsi karbohidrat, protein, lemak, vitamin, mineral, dan air.",
-              "Menginterpretasikan pedoman Isi Piringku dan mengevaluasi pilihan minuman olahraga.",
-            ],
-          },
-          {
-            id: generateId(),
-            type: "section_container",
-            headingCode: "B",
-            title: "Zat Gizi, Isi Piringku & Pemilihan Minuman",
-            sectionSummary:
-              "Komposisi makan seimbang dan perbandingan Air Putih, Sports Drink, serta Energy Drink.",
-            value: "",
-            children: [
-              {
-                ...createDefaultBlock("topic_section"),
-                headingCode: "1",
-                title: "Pedoman Isi Piringku & Hidrasi Sehat",
-                value:
-                  "Isi Piringku membagi piring menjadi 1/3 makanan pokok, 1/3 sayuran, 1/6 lauk-pauk, dan 1/6 buah-buahan. Untuk kegiatan PJOK biasa, air putih adalah pilihan minuman utama.",
-              },
-            ],
-          },
-        ],
-      },
-      6: {
-        title: "Unit 6: Strategi Peningkatan Kebugaran dan Refleksi",
-        reflection:
-          "Mengapa strategi peningkatan kebugaran yang disesuaikan dengan kemampuan awal dan ditingkatkan secara bertahap lebih tepat daripada langsung melakukan aktivitas sangat berat?",
-        guide:
-          "Hubungkan konsep individualisasi, FITT, progresi, dan pemulihan.",
-        sample:
-          "Strategi yang disesuaikan kemampuan awal dan ditingkatkan bertahap melalui prinsip FITT memungkinkan tubuh beradaptasi dengan aman dan berkelanjutan.",
-        blocks: [
-          {
-            ...createDefaultBlock("cp_tp"),
-            headingCode: "A",
-            learningFocus:
-              "Mengintegrasikan pemahaman kebugaran, hasil pengukuran, prinsip SMART, FITT, progresi, dan pemulihan.",
-            objectivesList: [
-              "Menjelaskan prinsip SMART dan FITT (Frequency, Intensity, Time, Type) dalam merancang strategi aktivitas fisik.",
-              "Mengevaluasi keamanan dan kesesuaian strategi latihan berdasarkan kondisi awal.",
-            ],
-          },
-          {
-            id: generateId(),
-            type: "section_container",
-            headingCode: "B",
-            title: "Perumusan Tujuan SMART & Simulasi Strategi FITT",
-            sectionSummary:
-              "Merancang frekuensi, intensitas, durasi, dan jenis latihan secara bertahap.",
-            value: "",
-            children: [
-              createDefaultBlock("tempo_simulator"),
-              createDefaultBlock("fitt_simulator"),
-            ],
-          },
-        ],
-      },
-    };
-
-    const chosen = presets[unitNumber];
-    const fullBlocks: ContentBlock[] = [
-      ...chosen.blocks,
-      createDefaultBlock("case_study"),
-      createDefaultBlock("learning_activity"),
-      {
-        ...createDefaultBlock("reflection"),
-        headingCode: "I",
-        reflectionPrompt: chosen.reflection,
-        reflectionGuide: chosen.guide,
-        reflectionSampleAnswer: chosen.sample,
-      },
-      {
-        ...createDefaultBlock("quiz"),
-        headingCode: "J",
-        title: `Formatif Unit ${unitNumber}`,
-      },
-      {
-        ...createDefaultBlock("list"),
-        headingCode: "K",
-        title: `Rangkuman Unit ${unitNumber}`,
-      },
-      {
-        ...createDefaultBlock("glossary"),
-        headingCode: "L",
-        title: `Glosarium Unit ${unitNumber}`,
-      },
-    ];
-
-    setUnitName(chosen.title);
-    setTriggerQuestion(chosen.reflection);
-    setContentBlocks(fullBlocks);
-
-    const nextCollapsed: Record<string, boolean> = {};
-    fullBlocks.forEach((b, idx) => {
-      nextCollapsed[b.id] = idx > 1 && b.type !== "reflection";
-    });
-    setCollapsedBlocks(nextCollapsed);
-    if (fullBlocks[0]) {
-      setTimeout(() => scrollPreviewToBlock(fullBlocks[0].id, undefined, true), 90);
+    if (viewMode === "list") {
+      setEditingId(null);
+      setPreviewStage("detail");
+      setViewMode("form");
     }
     triggerDynamicIsland(
-      `Materi Unit ${unitNumber} Dimuat`,
-      "Blok A (Identitas CP/TP) siap disunting. Seluruh label & urutan bebas diatur.",
+      "Naskah Berhasil Diimpor",
+      "Seluruh bab, sub-bab, dan paragraf telah disusun otomatis.",
       "success"
     );
   };
@@ -2343,547 +3308,26 @@ export default function MateriPage() {
     blocks: ContentBlock[],
     fallbackPrompt: string
   ): ContentBlock[] => {
-    let copy = [...blocks];
+    const copy = [...blocks].map(ensureNormalizedBlockTree);
 
     const existingCpTpIdx = copy.findIndex((b) => b.type === "cp_tp");
     if (existingCpTpIdx === -1) {
-      copy.unshift({
-        ...createDefaultBlock("cp_tp"),
-        headingCode: "A",
-      });
+      copy.unshift({ ...createDefaultBlock("cp_tp"), headingCode: "A" });
     } else if (existingCpTpIdx > 0) {
       const [cpTpBlock] = copy.splice(existingCpTpIdx, 1);
-      copy.unshift({
-        ...cpTpBlock,
-        headingCode: cpTpBlock.headingCode || "A",
-      });
+      copy.unshift({ ...cpTpBlock, headingCode: cpTpBlock.headingCode ?? "A" });
     }
 
     const hasReflection = copy.some((b) => b.type === "reflection");
-    if (hasReflection) {
-      copy = copy.map((b) => {
-        if (
-          b.type === "reflection" &&
-          !String(b.reflectionPrompt || b.value || "").trim() &&
-          fallbackPrompt.trim()
-        ) {
-          return { ...b, reflectionPrompt: fallbackPrompt.trim() };
-        }
-        return b;
-      });
-    } else {
-      const reflectionBlock: ContentBlock = {
+    if (!hasReflection) {
+      copy.push({
         ...createDefaultBlock("reflection"),
         reflectionPrompt:
           fallbackPrompt.trim() ||
           "Tuliskan analisis dan refleksi pemahaman Anda setelah mempelajari unit ini:",
-      };
-      const evalIdx = copy.findIndex((b) =>
-        ["quiz", "glossary"].includes(b.type)
-      );
-      if (evalIdx !== -1) copy.splice(evalIdx, 0, reflectionBlock);
-      else copy.push(reflectionBlock);
+      });
     }
-
     return copy;
-  };
-
-  const updateSingleBlockTree = useCallback(
-    (
-      b: ContentBlock,
-      targetId: string,
-      patch: Partial<ContentBlock>
-    ): ContentBlock => {
-      if (b.id === targetId) {
-        return { ...b, ...patch };
-      }
-
-      let changed = false;
-
-      let nextChildren = b.children;
-      if (Array.isArray(b.children) && b.children.length > 0) {
-        nextChildren = b.children.map((child) => {
-          const updatedChild = updateSingleBlockTree(child, targetId, patch);
-          if (updatedChild !== child) changed = true;
-          return updatedChild;
-        });
-      }
-
-      let nextSegments = b.topicSegments;
-      if (Array.isArray(b.topicSegments) && b.topicSegments.length > 0) {
-        nextSegments = b.topicSegments.map((seg) => {
-          let segChanged = false;
-          let nextBlockData = seg.blockData;
-
-          if (seg.blockData) {
-            const updatedBD = updateSingleBlockTree(
-              seg.blockData,
-              targetId,
-              patch
-            );
-            if (updatedBD !== seg.blockData) {
-              nextBlockData = updatedBD;
-              segChanged = true;
-            }
-          }
-
-          let nextSubPoints = seg.subPoints;
-          if (Array.isArray(seg.subPoints) && seg.subPoints.length > 0) {
-            nextSubPoints = seg.subPoints.map((sp) => {
-              if (
-                !Array.isArray(sp.attachedBlocks) ||
-                sp.attachedBlocks.length === 0
-              )
-                return sp;
-              let spChanged = false;
-              const nextAttached = sp.attachedBlocks.map((ab) => {
-                const updatedAB = updateSingleBlockTree(ab, targetId, patch);
-                if (updatedAB !== ab) spChanged = true;
-                return updatedAB;
-              });
-              if (spChanged) {
-                segChanged = true;
-                return { ...sp, attachedBlocks: nextAttached };
-              }
-              return sp;
-            });
-          }
-
-          if (segChanged) {
-            changed = true;
-            return {
-              ...seg,
-              blockData: nextBlockData,
-              subPoints: nextSubPoints,
-            };
-          }
-          return seg;
-        });
-      }
-
-      let nextDirectSubPoints = b.subPoints;
-      if (Array.isArray(b.subPoints) && b.subPoints.length > 0) {
-        nextDirectSubPoints = b.subPoints.map((sp) => {
-          if (
-            !Array.isArray(sp.attachedBlocks) ||
-            sp.attachedBlocks.length === 0
-          )
-            return sp;
-          let spChanged = false;
-          const nextAttached = sp.attachedBlocks.map((ab) => {
-            const updatedAB = updateSingleBlockTree(ab, targetId, patch);
-            if (updatedAB !== ab) spChanged = true;
-            return updatedAB;
-          });
-          if (spChanged) {
-            changed = true;
-            return { ...sp, attachedBlocks: nextAttached };
-          }
-          return sp;
-        });
-      }
-
-      if (changed) {
-        return {
-          ...b,
-          children: nextChildren,
-          topicSegments: nextSegments,
-          subPoints: nextDirectSubPoints,
-        };
-      }
-      return b;
-    },
-    []
-  );
-
-  const updateBlock = (id: string, patch: Partial<ContentBlock>) => {
-    setContentBlocks((prev) =>
-      prev.map((b) => updateSingleBlockTree(b, id, patch))
-    );
-    scrollPreviewToBlock(id);
-  };
-
-  const getNormalizedTopicSegments = useCallback(
-    (block: ContentBlock): TopicSegment[] => {
-      if (
-        Array.isArray(block.topicSegments) &&
-        block.topicSegments.length > 0
-      ) {
-        return block.topicSegments;
-      }
-
-      const legacySegments: TopicSegment[] = [];
-
-      if (block.value !== undefined && block.value !== "") {
-        legacySegments.push({
-          id: `${block.id}-seg-par`,
-          type: "paragraph",
-          text: block.value,
-        });
-      }
-
-      if (Array.isArray(block.subPoints) && block.subPoints.length > 0) {
-        legacySegments.push({
-          id: `${block.id}-seg-sp`,
-          type: "subpoints",
-          subPointStyle: block.subPointStyle || "alpha",
-          subPoints: block.subPoints,
-        });
-      }
-
-      if (block.imageUrl && block.imageUrl.trim() !== "") {
-        legacySegments.push({
-          id: `${block.id}-seg-img`,
-          type: "image",
-          imageUrl: block.imageUrl,
-          caption: block.caption || "",
-        });
-      }
-
-      if (block.conclusionText && block.conclusionText.trim() !== "") {
-        legacySegments.push({
-          id: `${block.id}-seg-hl`,
-          type: "highlight",
-          highlightType: block.highlightType || "tips",
-          highlightCustomLabel: block.highlightCustomLabel ?? "TIPS EDUFIT",
-          conclusionText: block.conclusionText,
-        });
-      }
-
-      if (legacySegments.length === 0) {
-        legacySegments.push({
-          id: `${block.id}-seg-init`,
-          type: "paragraph",
-          text: "",
-        });
-      }
-
-      return legacySegments;
-    },
-    []
-  );
-
-  const updateTopicSegments = (
-    block: ContentBlock,
-    nextSegments: TopicSegment[],
-    targetFocusId?: string
-  ) => {
-    const firstPar = nextSegments.find((s) => s.type === "paragraph");
-    const firstSp = nextSegments.find((s) => s.type === "subpoints");
-    const firstImg = nextSegments.find((s) => s.type === "image");
-    const firstHl = nextSegments.find((s) => s.type === "highlight");
-
-    setContentBlocks((prev) =>
-      prev.map((b) =>
-        updateSingleBlockTree(b, block.id, {
-          topicSegments: nextSegments,
-          value: firstPar?.text ?? "",
-          subPointStyle:
-            firstSp?.subPointStyle ?? block.subPointStyle ?? "alpha",
-          subPoints: firstSp?.subPoints ?? [],
-          imageUrl: firstImg?.imageUrl ?? "",
-          caption: firstImg?.caption ?? "",
-          highlightType:
-            firstHl?.highlightType ?? block.highlightType ?? "tips",
-          highlightCustomLabel:
-            firstHl?.highlightCustomLabel ?? block.highlightCustomLabel ?? "",
-          conclusionText: firstHl?.conclusionText ?? "",
-        })
-      )
-    );
-
-    scrollPreviewToBlock(targetFocusId || block.id, block.id);
-  };
-
-  const handleTopicSegmentImageUpload = async (
-    block: ContentBlock,
-    segmentId: string,
-    file?: File
-  ) => {
-    if (!file) return;
-    setUploadingBlockId(`${block.id}_${segmentId}`);
-    const url = await uploadFileToSupabase(file);
-    if (url) {
-      const currentSegs = getNormalizedTopicSegments(block);
-      const updated = currentSegs.map((s) =>
-        s.id === segmentId ? { ...s, imageUrl: url } : s
-      );
-      updateTopicSegments(block, updated, segmentId);
-    }
-    setUploadingBlockId(null);
-  };
-
-  const addChildToContainer = (
-    containerId: string,
-    childType: BlockType,
-    insertAtIdx?: number
-  ) => {
-    const newChild = createDefaultBlock(childType);
-    setContentBlocks((prev) =>
-      prev.map((b) => {
-        if (b.id !== containerId) return b;
-        const currentChildren = [...(b.children || [])];
-        if (
-          typeof insertAtIdx === "number" &&
-          insertAtIdx >= 0 &&
-          insertAtIdx <= currentChildren.length
-        ) {
-          currentChildren.splice(insertAtIdx, 0, newChild);
-        } else {
-          currentChildren.push(newChild);
-        }
-        return { ...b, children: currentChildren };
-      })
-    );
-    setInsertChildMenuTarget(null);
-    setTimeout(() => scrollPreviewToBlock(newChild.id), 80);
-    triggerDynamicIsland(
-      "Bagian Ditambahkan ke Dalam Bab",
-      `${getBlockTypeMeta(childType).label} berhasil disisipkan.`,
-      "info"
-    );
-  };
-
-  const moveChildInContainer = (
-    containerId: string,
-    childIdx: number,
-    direction: "up" | "down"
-  ) => {
-    setContentBlocks((prev) =>
-      prev.map((b) => {
-        if (b.id !== containerId || !Array.isArray(b.children)) return b;
-        const targetIdx = direction === "up" ? childIdx - 1 : childIdx + 1;
-        if (targetIdx < 0 || targetIdx >= b.children.length) return b;
-        const copy = [...b.children];
-        const temp = copy[childIdx];
-        copy[childIdx] = copy[targetIdx];
-        copy[targetIdx] = temp;
-        return { ...b, children: copy };
-      })
-    );
-  };
-
-  const duplicateChildInContainer = (containerId: string, childIdx: number) => {
-    let duplicatedId = "";
-    setContentBlocks((prev) =>
-      prev.map((b) => {
-        if (b.id !== containerId || !Array.isArray(b.children)) return b;
-        const cloned: ContentBlock = JSON.parse(
-          JSON.stringify(b.children[childIdx])
-        );
-        cloned.id = generateId();
-        if (Array.isArray(cloned.subPoints)) {
-          cloned.subPoints = cloned.subPoints.map((sp) => ({
-            ...sp,
-            id: generateId(),
-          }));
-        }
-        duplicatedId = cloned.id;
-        const copy = [...b.children];
-        copy.splice(childIdx + 1, 0, cloned);
-        return { ...b, children: copy };
-      })
-    );
-    if (duplicatedId) setTimeout(() => scrollPreviewToBlock(duplicatedId), 80);
-  };
-
-  const removeChildFromContainer = (containerId: string, childId: string) => {
-    setContentBlocks((prev) =>
-      prev.map((b) => {
-        if (b.id !== containerId || !Array.isArray(b.children)) return b;
-        return { ...b, children: b.children.filter((c) => c.id !== childId) };
-      })
-    );
-  };
-
-  const applyBlockQuickPreset = (blockId: string, presetKey: string) => {
-    if (presetKey === "table_tkji_norma") {
-      updateBlock(blockId, {
-        tableTitle: "Tabel Nilai Norma TKJI (Usia 16–19 Tahun)",
-        tableDescription:
-          "Konversikan setiap hasil data mentah ke dalam nilai 1–5 sesuai kelompok Putra atau Putri.",
-        hasCategoryFilter: true,
-        tableVariants: [
-          {
-            id: generateId(),
-            label: "Putra",
-            headers: [
-              "Nilai",
-              "Lari 60 m",
-              "Gantung Angkat",
-              "Baring Duduk",
-              "Loncat Tegak",
-              "Lari 1.200 m",
-            ],
-            rows: [
-              ["5", "≤ 7,2 dtk", "≥ 19 kali", "≥ 41 kali", "≥ 73 cm", "≤ 3:14 mnt"],
-              ["4", "7,3–8,3 dtk", "14–18 kali", "30–40 kali", "60–72 cm", "3:15–4:25 mnt"],
-              ["3", "8,4–9,6 dtk", "9–13 kali", "21–29 kali", "50–59 cm", "4:26–5:12 mnt"],
-              ["2", "9,7–11,0 dtk", "5–8 kali", "10–20 kali", "39–49 cm", "5:13–6:33 mnt"],
-              ["1", "≥ 11,1 dtk", "0–4 kali", "0–9 kali", "≤ 38 cm", "≥ 6:34 mnt"],
-            ],
-            summaryText: "Rentang Nilai 1–5 per Butir Tes",
-            summaryBadge: "NORMA PUTRA",
-          },
-          {
-            id: generateId(),
-            label: "Putri",
-            headers: [
-              "Nilai",
-              "Lari 60 m",
-              "Gantung Siku",
-              "Baring Duduk",
-              "Loncat Tegak",
-              "Lari 1.000 m",
-            ],
-            rows: [
-              ["5", "≤ 8,4 dtk", "≥ 40 dtk", "≥ 29 kali", "≥ 50 cm", "≤ 3:52 mnt"],
-              ["4", "8,5–9,8 dtk", "20–39 dtk", "20–28 kali", "39–49 cm", "3:53–4:56 mnt"],
-              ["3", "9,9–11,4 dtk", "8–19 dtk", "10–19 kali", "31–38 cm", "4:57–5:58 mnt"],
-              ["2", "11,5–13,4 dtk", "2–7 dtk", "3–9 kali", "23–30 cm", "5:59–7:23 mnt"],
-              ["1", "≥ 13,5 dtk", "0–1 dtk", "0–2 kali", "≤ 22 cm", "≥ 7:24 mnt"],
-            ],
-            summaryText: "Rentang Nilai 1–5 per Butir Tes",
-            summaryBadge: "NORMA PUTRI",
-          },
-        ],
-      });
-    } else if (presetKey === "table_klasifikasi_tkji") {
-      updateBlock(blockId, {
-        tableTitle: "Tabel Klasifikasi Jumlah Nilai TKJI",
-        hasCategoryFilter: false,
-        tableVariants: [
-          {
-            id: generateId(),
-            label: "Klasifikasi",
-            headers: ["Jumlah Nilai", "Kategori Kebugaran", "Singkatan"],
-            rows: [
-              ["22–25", "Baik Sekali", "BS"],
-              ["18–21", "Baik", "B"],
-              ["14–17", "Sedang", "S"],
-              ["10–13", "Kurang", "K"],
-              ["5–9", "Kurang Sekali", "KS"],
-            ],
-            summaryText: "Berlaku untuk total 5 butir tes TKJI",
-            summaryBadge: "SKALA 5–25",
-          },
-        ],
-      });
-    } else if (presetKey === "formula_imt") {
-      updateBlock(blockId, {
-        overline: "RUMUS ANTROPOMETRI",
-        title: "Simulasi Menghitung Indeks Massa Tubuh (IMT)",
-        formulaMode: "fraction",
-        formulaLeft: "IMT",
-        formulaNumerator: "Berat Badan (kg)",
-        formulaDenominator: "Tinggi Badan (m) × Tinggi Badan (m)",
-        formulaNote:
-          "Satuan Tinggi Badan diubah dari cm ke meter (dibagi 100).",
-        formulaCaseTitle: "Contoh Kasus: BB = 68 kg dan TB = 170 cm",
-        formulaSteps: [
-          { label: "1. Ubah TB ke Meter", expression: "170 cm / 100 = 1,70 m" },
-          {
-            label: "2. Kalikan Tinggi (m²)",
-            expression: "1,70 m × 1,70 m = 2,89 m²",
-          },
-          {
-            label: "3. Bagi BB dengan TB²",
-            expression: "68 kg / 2,89 = 23,52 kg/m²",
-          },
-        ],
-        formulaResult: "IMT = 23,52 (Dibulatkan 23,5)",
-        formulaCategoryBadge: "KATEGORI: NORMAL",
-      });
-    } else if (presetKey === "formula_loncat") {
-      updateBlock(blockId, {
-        overline: "RUMUS LONCAT TEGAK",
-        title: "Perhitungan Hasil Loncat Tegak (Vertical Jump)",
-        formulaMode: "linear",
-        formulaLinearExpr: "Tinggi Loncatan = Raihan Tertinggi − Raihan Awal",
-        formulaNote:
-          "Kurangi raihan tertinggi dengan tinggi raihan awal saat berdiri.",
-        formulaCaseTitle: "Contoh Pengukuran Siswa:",
-        formulaSteps: [
-          { label: "Raihan Awal", expression: "210 cm" },
-          { label: "Raihan Loncatan", expression: "255 cm" },
-          { label: "Selisih Raihan", expression: "255 cm − 210 cm = 45 cm" },
-        ],
-        formulaResult: "Hasil Loncat Tegak = 45 cm",
-        formulaCategoryBadge: "SAH",
-      });
-    } else if (presetKey === "formula_clear") {
-      updateBlock(blockId, {
-        overline: "",
-        title: "",
-        formulaLeft: "",
-        formulaNumerator: "",
-        formulaDenominator: "",
-        formulaLinearExpr: "",
-        formulaNote: "",
-        formulaCaseTitle: "",
-        formulaSteps: [],
-        formulaResult: "",
-        formulaCategoryBadge: "",
-      });
-    }
-  };
-
-  const parseMaterialToBlocks = (mat: any): ContentBlock[] => {
-    let rawParsed: ContentBlock[] | null = null;
-    if (mat?.content_blocks) {
-      if (Array.isArray(mat.content_blocks) && mat.content_blocks.length > 0) {
-        rawParsed = mat.content_blocks;
-      } else if (typeof mat.content_blocks === "string") {
-        try {
-          const parsedJson = JSON.parse(mat.content_blocks);
-          if (Array.isArray(parsedJson) && parsedJson.length > 0)
-            rawParsed = parsedJson;
-        } catch {}
-      }
-    }
-    if (!rawParsed) {
-      const htmlString = mat?.content_text || "";
-      const fromMarker = decodeBlocksFromMarker(htmlString);
-      if (fromMarker && fromMarker.length > 0) {
-        rawParsed = fromMarker;
-      } else {
-        return [createDefaultBlock("cp_tp"), createDefaultBlock("reflection")];
-      }
-    }
-
-    const migrated = autoMigrateFlatToHierarchy(rawParsed);
-
-    return migrated.map((blk) => {
-      if (blk.type === "section_container" && Array.isArray(blk.children)) {
-        return {
-          ...blk,
-          children: blk.children.map((child) => {
-            if (child.type === "figure") {
-              return {
-                ...child,
-                type: "topic_section",
-                headingCode: child.headingCode ?? "",
-                title: child.title ?? "",
-                value: "",
-                imageUrl: child.imageUrl ?? "",
-                caption: child.caption ?? "",
-              };
-            }
-            if (child.type === "paragraph") {
-              return {
-                ...child,
-                type: "topic_section",
-                headingCode: child.headingCode ?? "",
-                title: child.title ?? "",
-                value: child.value ?? "",
-              };
-            }
-            return child;
-          }),
-        };
-      }
-      return blk;
-    });
   };
 
   const compileSingleBlockToHTML = (b: ContentBlock): string => {
@@ -2893,20 +3337,7 @@ export default function MateriPage() {
       html += `<p><strong>${b.headingCode ? `${b.headingCode}. ` : ""}${
         b.title || ""
       }</strong></p>`;
-      if (b.cpMain)
-        html += `<p><strong>${
-          b.cpMainLabel || "Elemen CP Utama"
-        }:</strong> ${b.cpMain}</p>`;
-      if (b.learningFocus)
-        html += `<p><strong>${
-          b.learningFocusLabel || "Fokus Pembelajaran"
-        }:</strong> ${b.learningFocus}</p>`;
-      const objs = (b.objectivesList || [])
-        .filter((o) => String(o || "").trim() !== "")
-        .map((o) => `<li>${o}</li>`)
-        .join("");
-      if (objs) html += `<ol>${objs}</ol>`;
-    } else if (b.type === "section_container") {
+    } else if (b.type === "section_container" || b.type === "topic_section") {
       html += `<section data-section-code="${b.headingCode || ""}">`;
       if (b.title?.trim())
         html += `<h2><strong>${b.headingCode ? `${b.headingCode}. ` : ""}${
@@ -2916,14 +3347,6 @@ export default function MateriPage() {
         html += compileSingleBlockToHTML(child);
       });
       html += `</section>`;
-    } else if (b.type === "topic_section") {
-      if (b.title?.trim())
-        html += `<p><strong>${b.headingCode ? `${b.headingCode}. ` : ""}${
-          b.title
-        }</strong></p>`;
-      if (val.trim()) html += `<p>${val.replace(/\n/g, "<br/>")}</p>`;
-      if (b.conclusionText?.trim())
-        html += `<blockquote>${b.conclusionText}</blockquote>`;
     } else if (b.type === "reflection") {
       html += `<blockquote><strong>Refleksi:</strong> ${
         b.reflectionPrompt || val
@@ -2942,7 +3365,7 @@ export default function MateriPage() {
     const sanitizeImageInBlock = (blk: ContentBlock): ContentBlock => {
       const copy = { ...blk };
       if (copy.imageUrl?.startsWith("data:image")) copy.imageUrl = "";
-      if (copy.type === "section_container" && Array.isArray(copy.children)) {
+      if (Array.isArray(copy.children)) {
         copy.children = copy.children.map(sanitizeImageInBlock);
       }
       return copy;
@@ -2952,7 +3375,6 @@ export default function MateriPage() {
 
   const openAddForm = () => {
     setEditingId(null);
-    setOriginalUnitName("");
     setUnitName("");
     setTriggerQuestion("");
     setMediaUrl("");
@@ -2966,40 +3388,26 @@ export default function MateriPage() {
       ...createDefaultBlock("section_container"),
       headingCode: "B",
       title: "Pengantar & Konsep Dasar Materi",
-      sectionSummary: "Ringkasan singkat mengenai bab pembahasan ini",
+      sectionSummary: "",
     };
     const reflBlock: ContentBlock = {
       ...createDefaultBlock("reflection"),
-      headingCode: "I",
+      headingCode: "C",
     };
 
     const initialBlocks: ContentBlock[] = [cpBlock, babBlock, reflBlock];
     setContentBlocks(initialBlocks);
-
-    setCollapsedBlocks({
-      [cpBlock.id]: false,
-      [babBlock.id]: true,
-      [reflBlock.id]: true,
-    });
-
-    setActivePickerGroup("identitas_dan_bab");
-    setInsertMenuAtIndex(null);
-    setInsertChildMenuTarget(null);
-    setOpenSegmentPickerKey(null);
+    setCollapsedBlocks({});
+    setPreviewCollapsedNodes({});
+    setOpenUniversalPickerId(null);
     setPreviewStage("detail");
     setPreviewSectionFilter("all");
     setViewMode("form");
-    setTimeout(() => scrollPreviewToBlock(cpBlock.id, undefined, true), 100);
-    triggerDynamicIsland(
-      "Blok A (Identitas CP/TP) Siap Diisi",
-      "Tampilan awal difokuskan pada Blok A: Identitas & Tujuan Pembelajaran.",
-      "info"
-    );
+    scrollPreviewToBlock(cpBlock.id, undefined, true, "A. Identitas");
   };
 
   const openEditForm = (mat: any) => {
     setEditingId(mat.id);
-    setOriginalUnitName(mat.unit_name || "");
     setActiveGrade(Number(mat.grade_level) || 10);
     setUnitName(mat.unit_name || "");
     const existingTrigger = mat.trigger_question || "";
@@ -3012,90 +3420,63 @@ export default function MateriPage() {
       existingTrigger
     );
     setContentBlocks(parsed);
-
-    const nextCollapsed: Record<string, boolean> = {};
-    parsed.forEach((b, i) => {
-      nextCollapsed[b.id] = i !== 0;
-    });
-    setCollapsedBlocks(nextCollapsed);
-
-    setActivePickerGroup("identitas_dan_bab");
-    setInsertMenuAtIndex(null);
-    setInsertChildMenuTarget(null);
-    setOpenSegmentPickerKey(null);
+    setCollapsedBlocks({});
+    setPreviewCollapsedNodes({});
+    setOpenUniversalPickerId(null);
     setPreviewStage("detail");
     setPreviewSectionFilter("all");
     setViewMode("form");
     if (parsed[0]) {
-      setTimeout(() => scrollPreviewToBlock(parsed[0].id, undefined, true), 100);
+      scrollPreviewToBlock(
+        parsed[0].id,
+        undefined,
+        true,
+        mat.unit_name?.split(":")[0] || "Isi Materi"
+      );
     }
-  };
-
-  const uploadFileToSupabase = async (file: File): Promise<string | null> => {
-    const toastId = toast.loading("Mengunggah gambar...");
-    try {
-      const cleanExt = (file.name.split(".").pop() || "jpg")
-        .toLowerCase()
-        .replace(/[^a-z0-9]/g, "");
-      const filePath = `materi/${Date.now()}-${Math.random()
-        .toString(36)
-        .substring(2, 8)}.${cleanExt}`;
-      const { error: uploadError } = await supabase.storage
-        .from("edufit_media")
-        .upload(filePath, file, {
-          cacheControl: "3600",
-          upsert: true,
-          contentType: file.type || "image/jpeg",
-        });
-      if (uploadError) {
-        const compressedDataUrl = await compressImageToDataUrl(file);
-        toast.success("Gambar diterapkan!", { id: toastId });
-        return compressedDataUrl;
-      }
-      const { data } = supabase.storage
-        .from("edufit_media")
-        .getPublicUrl(filePath);
-      toast.success("Gambar berhasil diunggah!", { id: toastId });
-      return data.publicUrl;
-    } catch {
-      const compressedDataUrl = await compressImageToDataUrl(file);
-      toast.success("Gambar dipasang!", { id: toastId });
-      return compressedDataUrl;
-    }
-  };
-
-  const handleHeroImageUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setIsUploadingHero(true);
-    const url = await uploadFileToSupabase(file);
-    if (url) setImageUrl(url);
-    setIsUploadingHero(false);
-    e.target.value = "";
-  };
-
-  const handleBlockFigureUpload = async (blockId: string, file?: File) => {
-    if (!file) return;
-    setUploadingBlockId(blockId);
-    const url = await uploadFileToSupabase(file);
-    if (url) updateBlock(blockId, { imageUrl: url });
-    setUploadingBlockId(null);
   };
 
   const handleSubmit = async (e?: React.FormEvent) => {
     if (e && typeof e.preventDefault === "function") e.preventDefault();
-    if (!unitName.trim()) return toast.error("Judul Unit Materi wajib diisi.");
-    if (!imageUrl.trim()) return toast.error("Gambar Sampul Unit wajib diisi!");
+    if (!unitName.trim()) {
+      triggerDynamicIsland(
+        "Judul Unit Kosong",
+        "Judul Unit Materi wajib diisi.",
+        "error"
+      );
+      return;
+    }
+    if (!imageUrl.trim()) {
+      triggerDynamicIsland(
+        "Sampul Unit Kosong",
+        "Unggah gambar sampul unit melalui tombol Pilih Gambar terlebih dahulu.",
+        "error"
+      );
+      return;
+    }
+    if (!isValidMobileImageUrl(imageUrl)) {
+      triggerDynamicIsland(
+        "Sampul Masih Path Lokal",
+        "Unggah ulang gambar sampul agar menghasilkan tautan HTTPS untuk HP siswa.",
+        "error"
+      );
+      return;
+    }
+
     const reflectionBlock = contentBlocks.find((b) => b.type === "reflection");
     const effectiveReflectionQuestion = (
       reflectionBlock?.reflectionPrompt ||
       triggerQuestion ||
       ""
     ).trim();
-    if (!effectiveReflectionQuestion)
-      return toast.error("Pertanyaan Refleksi Siswa wajib diisi.");
+    if (!effectiveReflectionQuestion) {
+      triggerDynamicIsland(
+        "Refleksi Kosong",
+        "Pertanyaan Refleksi Siswa wajib diisi.",
+        "error"
+      );
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -3139,59 +3520,80 @@ export default function MateriPage() {
         if (error) throw error;
       }
 
-      toast.success("Modul materi pembelajaran berhasil disimpan!");
-      await fetchMaterials();
+      triggerDynamicIsland(
+        "Modul Materi Tersimpan",
+        `${unitName.trim()} telah disinkronkan ke aplikasi HP siswa.`,
+        "success"
+      );
+      await fetchMaterials(false);
+      setPreviewStage("overview");
       setViewMode("list");
     } catch (err: any) {
-      toast.error("Gagal menyimpan materi: " + (err?.message || ""));
+      triggerDynamicIsland(
+        "Gagal Menyimpan Materi",
+        err?.message || "Periksa koneksi database.",
+        "error"
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDelete = (id: string, name: string, e?: React.MouseEvent) => {
+  const handleRequestDelete = (
+    id: string,
+    name: string,
+    e?: React.MouseEvent
+  ) => {
     if (e) e.stopPropagation();
-    toast("Hapus Materi", {
-      description: `Yakin hapus materi "${name}"?`,
-      action: {
-        label: "Hapus",
-        onClick: async () => {
-          await supabase.from("master_materials").delete().eq("id", id);
-          fetchMaterials();
-        },
-      },
-      cancel: { label: "Batal" },
-    });
+    setDeleteTarget({ id, name });
   };
 
-  const addBlock = (type: BlockType, insertAtIndex?: number) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const { error } = await supabase
+        .from("master_materials")
+        .delete()
+        .eq("id", deleteTarget.id);
+      if (error) throw error;
+
+      const deletedName = deleteTarget.name;
+      setDeleteTarget(null);
+      if (selectedListMaterialId === deleteTarget.id) {
+        setSelectedListMaterialId(null);
+      }
+      triggerDynamicIsland(
+        "Materi Dihapus",
+        `Unit "${deletedName}" telah dihapus dari pustaka.`,
+        "info"
+      );
+      await fetchMaterials(false);
+    } catch (err: any) {
+      triggerDynamicIsland(
+        "Gagal Menghapus Materi",
+        err?.message || "Periksa koneksi atau relasi data pada database.",
+        "error"
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const addBlock = (type: BlockType) => {
     const newBlock = createDefaultBlock(type);
     setContentBlocks((prev) => {
-      const targetIdx =
-        typeof insertAtIndex === "number" &&
-        insertAtIndex >= 0 &&
-        insertAtIndex <= prev.length
-          ? insertAtIndex
-          : prev.length;
-      if (type === "cp_tp") {
-        newBlock.headingCode = "A";
-      } else {
-        newBlock.headingCode = String.fromCharCode(65 + targetIdx);
-      }
-      if (
-        typeof insertAtIndex === "number" &&
-        insertAtIndex >= 0 &&
-        insertAtIndex <= prev.length
-      ) {
-        const copy = [...prev];
-        copy.splice(insertAtIndex, 0, newBlock);
-        return copy;
-      }
+      newBlock.headingCode =
+        type === "cp_tp" ? "A" : String.fromCharCode(65 + prev.length);
       return [...prev, newBlock];
     });
     setCollapsedBlocks((prev) => ({ ...prev, [newBlock.id]: false }));
-    setInsertMenuAtIndex(null);
-    setTimeout(() => scrollPreviewToBlock(newBlock.id), 90);
+    scrollPreviewToBlock(
+      newBlock.id,
+      undefined,
+      false,
+      getBlockTypeMeta(type).zoneLabel
+    );
   };
 
   const moveBlock = (index: number, direction: "up" | "down") => {
@@ -3202,7 +3604,7 @@ export default function MateriPage() {
     copy[index] = copy[targetIdx];
     copy[targetIdx] = temp;
     setContentBlocks(copy);
-    setTimeout(() => scrollPreviewToBlock(copy[targetIdx].id), 80);
+    scrollPreviewToBlock(copy[targetIdx].id);
   };
 
   const duplicateBlock = (index: number) => {
@@ -3220,30 +3622,34 @@ export default function MateriPage() {
     copy.splice(index + 1, 0, cloned);
     setContentBlocks(copy);
     setCollapsedBlocks((prev) => ({ ...prev, [cloned.id]: false }));
+    scrollPreviewToBlock(cloned.id);
   };
 
   const removeBlock = (id: string) => {
-    if (contentBlocks.length === 1)
-      return toast.error("Minimal harus memiliki 1 blok materi.");
+    if (contentBlocks.length === 1) {
+      triggerDynamicIsland(
+        "Tidak Dapat Dihapus",
+        "Minimal harus memiliki 1 blok materi.",
+        "error"
+      );
+      return;
+    }
     setContentBlocks((prev) => prev.filter((b) => b.id !== id));
   };
 
   const toggleCollapseAllBlocks = (collapse: boolean) => {
+    if (!collapse) {
+      setCollapsedBlocks({});
+      return;
+    }
     const map: Record<string, boolean> = {};
-    contentBlocks.forEach((b) => {
-      map[b.id] = collapse;
-    });
+    const traverse = (blk: ContentBlock) => {
+      map[blk.id] = true;
+      if (Array.isArray(blk.children)) blk.children.forEach(traverse);
+    };
+    contentBlocks.forEach(traverse);
     setCollapsedBlocks(map);
   };
-
-  const totalBlocksActiveGrade = useMemo(
-    () =>
-      materials.reduce(
-        (acc, m) => acc + countTotalBlocksRecursive(parseMaterialToBlocks(m)),
-        0
-      ),
-    [materials]
-  );
 
   const reflectionStats = useMemo(() => {
     const valid = allReflections.filter(
@@ -3263,7 +3669,12 @@ export default function MateriPage() {
     const map: Record<string, { total: number; graded: number }> = {};
     allReflections.forEach((r) => {
       const uName = String(r.unit_name || "").trim();
-      if (!uName) return;
+      if (
+        !uName ||
+        uName.toLowerCase() === "cp_tp_read" ||
+        uName.toLowerCase() === "akhir"
+      )
+        return;
       if (!map[uName]) map[uName] = { total: 0, graded: 0 };
       map[uName].total += 1;
       if (r.score !== null || (r.grade && String(r.grade).trim() !== ""))
@@ -3272,167 +3683,113 @@ export default function MateriPage() {
     return map;
   }, [allReflections]);
 
-  const gradeCountBreakdown = useMemo(() => {
-    const g10 = allMaterials.filter((m) => Number(m.grade_level) === 10).length;
-    const g11 = allMaterials.filter((m) => Number(m.grade_level) === 11).length;
-    const g12 = allMaterials.filter((m) => Number(m.grade_level) === 12).length;
-    return { g10, g11, g12, total: Math.max(1, g10 + g11 + g12) };
-  }, [allMaterials]);
+  const completedProgressByMaterialMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    allProgress.forEach((p) => {
+      if (
+        p.material_id &&
+        String(p.status || "").toLowerCase() === "selesai"
+      ) {
+        map[p.material_id] = (map[p.material_id] || 0) + 1;
+      }
+    });
+    return map;
+  }, [allProgress]);
 
   const estimatedReadMinutes = useMemo(() => {
-    const extractTextRecursive = (b: ContentBlock): string => {
-      const subPtsText = Array.isArray(b.subPoints)
-        ? b.subPoints.map((sp) => `${sp.title} ${sp.text}`).join(" ")
-        : "";
-      const selfText = `${b.title || ""} ${b.value || ""} ${subPtsText} ${(
-        b.items || []
-      ).join(" ")} ${(b.objectivesList || []).join(" ")}`;
-      const childText = Array.isArray(b.children)
-        ? b.children.map(extractTextRecursive).join(" ")
-        : "";
-      return `${selfText} ${childText}`;
-    };
-    const words = contentBlocks
-      .map(extractTextRecursive)
-      .join(" ")
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean).length;
-    return Math.max(2, Math.ceil(words / 130));
+    const totalBlocks = countTotalBlocksRecursive(contentBlocks);
+    return Math.max(3, totalBlocks * 2);
   }, [contentBlocks]);
 
   const filteredPreviewBlocks = useMemo(() => {
-    if (previewSectionFilter === "all") return contentBlocks;
-    if (previewSectionFilter === "materi") {
-      return contentBlocks.filter((b) =>
-        [
-          "cp_tp",
-          "section_container",
-          "topic_section",
-          "heading",
-          "paragraph",
-          "list",
-          "collapsible",
-          "callout",
-          "glossary",
-        ].includes(b.type)
-      );
-    }
-    if (previewSectionFilter === "media") {
-      return contentBlocks.filter(
-        (b) =>
-          ["figure", "procedure", "table", "video"].includes(b.type) ||
-          (b.type === "section_container" &&
-            (b.children || []).some((c) =>
-              [
-                "figure",
-                "procedure",
-                "table",
-                "video",
-                "topic_section",
-              ].includes(c.type)
-            ))
-      );
-    }
-    return contentBlocks.filter(
-      (b) =>
-        [
-          "formula",
-          "case_study",
-          "learning_activity",
-          "fitt_simulator",
-          "tempo_simulator",
-          "reflection",
-          "quiz",
-        ].includes(b.type) ||
-        (b.type === "section_container" &&
-          (b.children || []).some((c) =>
-            ["formula", "fitt_simulator", "tempo_simulator"].includes(c.type)
-          ))
-    );
+    return extractGranularPreviewNodes(contentBlocks, previewSectionFilter);
   }, [contentBlocks, previewSectionFilter]);
 
   const handleExportMateriCSV = () => {
-    const rows = [
+    downloadCsvFile("Kurikulum_Materi_EduFit.csv", [
       [
         "Jenjang Kelas",
         "Judul Unit Materi",
         "Gambar Sampul",
         "Jumlah Bagian Materi",
+        "Selesai Dibaca Siswa",
         "Pertanyaan Pemantik",
       ],
       ...allMaterials.map((m) => [
         `Kelas ${m.grade_level}`,
-        `"${String(m.unit_name || "").replace(/"/g, '""')}"`,
-        m.image_url ? "Lengkap" : "Kosong",
-        countTotalBlocksRecursive(parseMaterialToBlocks(m)),
-        `"${String(m.trigger_question || "").replace(/"/g, '""')}"`,
+        m.unit_name || "",
+        isValidMobileImageUrl(m.image_url) ? "HTTPS Valid" : "Perlu Unggah",
+        parsedMaterialsCache[m.id]?.totalParts || 2,
+        completedProgressByMaterialMap[m.id] || 0,
+        m.trigger_question || "",
       ]),
-    ];
-    const csvContent =
-      "data:text/csv;charset=utf-8," + rows.map((e) => e.join(",")).join("\n");
-    const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csvContent));
-    link.setAttribute("download", "Kurikulum_Materi_EduFit.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    ]);
+    triggerDynamicIsland(
+      "Katalog Materi Diekspor",
+      `${allMaterials.length} unit pembelajaran berhasil diunduh ke CSV.`,
+      "success"
+    );
   };
 
   if (!mounted) return null;
 
   const isCompact320 = previewViewport === 320;
-  const isTablet768 = previewViewport === 768;
 
-  const renderDynamicIsland = () => (
-    <AnimatePresence>
-      {islandAlert && (
-        <div className="fixed top-5 left-0 right-0 z-[120] flex justify-center pointer-events-none px-4">
-          <motion.div
-            key={islandAlert.id}
-            initial={{ opacity: 0, scale: 0.86, y: -18 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: -12 }}
-            className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-[28px] dynamic-island-shell ${
-              islandAlert.type === "success"
-                ? "dynamic-island-success"
-                : islandAlert.type === "error"
-                ? "dynamic-island-error"
-                : "dynamic-island-info"
-            }`}
-          >
-            <div
-              className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                islandAlert.type === "success"
-                  ? "dynamic-island-icon-success"
-                  : islandAlert.type === "error"
-                  ? "dynamic-island-icon-error"
-                  : "dynamic-island-icon-info"
+
+  // ==========================================================================
+  // 8. ENGINE PREVIEW HP 1:1 MOBILE TERBARU (CLEAN EDITORIAL NESTLY × SANDOW)
+  //    Prinsip: 1 Bab = 1 Permukaan Putih/Obsidian, 0 Kotak Berlapis (Flat Flow)
+  // ==========================================================================
+  const paragraphAlignClass =
+    previewTextAlign === "justify" ? "text-justify" : "text-left";
+  const paragraphIndentClass = previewParagraphIndent
+    ? "sandow-paragraph-indent"
+    : "";
+
+  const renderChapterCardHeader = (
+    blockId: string,
+    codeStr: string | undefined,
+    titleStr: string | undefined,
+    isCollapsed: boolean,
+    badgeTone: "orange" | "azure" = "orange",
+    rightExtraNode?: React.ReactNode
+  ) => {
+    const cleanCode = (codeStr || "").trim();
+    const cleanTitle = (titleStr || "").trim();
+    if (!cleanCode && !cleanTitle && !rightExtraNode) return null;
+
+    return (
+      <button
+        type="button"
+        onClick={() => togglePreviewCollapse(blockId)}
+        className="w-full text-left flex items-center justify-between gap-2.5 cursor-pointer group"
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          {cleanCode !== "" && (
+            <span
+              className={`min-w-[26px] h-[26px] px-1.5 rounded-[10px] font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 ${
+                badgeTone === "azure" ? "mp-tag-azure" : "mp-tag-orange"
               }`}
             >
-              {islandAlert.type === "success" ? (
-                <CheckCircle2 size={16} />
-              ) : islandAlert.type === "error" ? (
-                <AlertCircle size={16} />
-              ) : (
-                <Bell size={16} />
-              )}
-            </div>
-            <div className="min-w-0 pr-2">
-              <p className="text-xs font-bold text-white leading-tight truncate">
-                {islandAlert.message}
-              </p>
-              {islandAlert.subtitle && (
-                <p className="text-[11px] font-medium text-white/70 truncate mt-0.5">
-                  {islandAlert.subtitle}
-                </p>
-              )}
-            </div>
-          </motion.div>
+              {cleanCode}
+            </span>
+          )}
+          {cleanTitle !== "" && (
+            <h3 className="font-semibold text-[14.5px] leading-snug tracking-tight mp-text-main">
+              {cleanTitle}
+            </h3>
+          )}
         </div>
-      )}
-    </AnimatePresence>
-  );
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {rightExtraNode}
+          <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 mp-card-sub mp-text-muted">
+            {isCollapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          </span>
+        </div>
+      </button>
+    );
+  };
 
   const renderYouTubeAttachmentPreview = (
     rawUrl: string,
@@ -3447,7 +3804,7 @@ export default function MateriPage() {
       : "";
 
     return (
-      <div className="rounded-[22px] overflow-hidden border border-black/10 bg-[#141414] shadow-md">
+      <div className="rounded-[20px] overflow-hidden bg-[#111114]">
         {ytId ? (
           isPlaying ? (
             <div className="relative w-full aspect-video bg-black">
@@ -3468,50 +3825,50 @@ export default function MateriPage() {
                   [blockKey]: true,
                 })
               }
-              className="relative w-full h-44 bg-[#141414] overflow-hidden cursor-pointer group"
+              className="relative w-full h-44 bg-[#111114] overflow-hidden cursor-pointer group"
             >
               <img
                 src={thumbUrl}
                 alt={labelTitle || "Video"}
-                className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
+                className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-300"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent flex flex-col justify-between p-4">
-                <div className="flex justify-between items-center">
-                  <span className="px-2.5 py-1 rounded-full text-[9px] font-bold font-mono uppercase tracking-wider bg-white/15 backdrop-blur-md text-white">
-                    VIDEO DEMONSTRASI
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    {labelTitle && (
-                      <p className="text-sm font-extrabold text-white truncate">
-                        {labelTitle}
-                      </p>
-                    )}
-                    {subText && (
-                      <p className="text-[11px] text-white/75 truncate mt-0.5">
-                        {subText}
-                      </p>
-                    )}
-                  </div>
-                  <div className="w-10 h-10 rounded-full sandow-orange-badge flex items-center justify-center shrink-0">
-                    <Play size={16} fill="currentColor" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/20 flex flex-col justify-between p-3.5">
+                <span className="text-[#FF8524] text-[9.5px] font-semibold uppercase tracking-wider">
+                  Video Pembelajaran
+                </span>
+                <div className="space-y-2 text-center">
+                  {labelTitle && (
+                    <p className="text-xs font-semibold text-white truncate">
+                      {labelTitle}
+                    </p>
+                  )}
+                  {subText && (
+                    <p className="text-[10.5px] text-white/75 truncate">
+                      {subText}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-center pt-0.5">
+                    <span className="w-10 h-10 rounded-full flex items-center justify-center mp-pill-orange">
+                      <Play size={16} fill="currentColor" />
+                    </span>
                   </div>
                 </div>
               </div>
             </div>
           )
         ) : (
-          <div className="p-3.5 flex items-center justify-between gap-2 bg-white text-[#141414]">
+          <div className="p-3.5 flex items-center justify-between gap-2.5 mp-card-sub">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full sandow-orange-badge flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mp-pill-azure">
                 <Video size={15} />
               </div>
               <div className="min-w-0">
                 {labelTitle && (
-                  <p className="text-xs font-bold truncate">{labelTitle}</p>
+                  <p className="text-xs font-semibold truncate mp-text-main">
+                    {labelTitle}
+                  </p>
                 )}
-                <p className="text-[10px] font-mono text-zinc-500 truncate">
+                <p className="text-[10px] font-mono mp-text-muted truncate">
                   {rawUrl}
                 </p>
               </div>
@@ -3520,9 +3877,9 @@ export default function MateriPage() {
               href={rawUrl}
               target="_blank"
               rel="noreferrer"
-              className="p-2 rounded-full bg-zinc-100 text-[#141414] hover:opacity-80 shrink-0"
+              className="p-1.5 rounded-full mp-card mp-text-main shrink-0"
             >
-              <ExternalLink size={13} />
+              <ExternalLink size={12} />
             </a>
           </div>
         )}
@@ -3530,653 +3887,690 @@ export default function MateriPage() {
     );
   };
 
-  // RENDER TIAP BLOK DI LAYAR HP SISWA (POIN 1-4 CP/TP SEJAJAR 100% & TIDAK ADA GARIS YANG BOCOR KELUAR LAYAR)
+  // RENDER BLOK PREVIEW HP CLEAN EDITORIAL (19 TIPE BLOK — BEBAS KOTAK BERLAPIS)
   const renderPreviewBlockNode = (
     b: ContentBlock,
     idx: number,
     isInsideContainer = false
   ) => {
     const isActivelyFocused = activeFocusedBlockId === b.id;
-    const focusRingClass = isActivelyFocused
-      ? "shadow-[0_0_0_2px_#ff6422] rounded-[24px] transition-all duration-300"
-      : "";
+    const isNodeCollapsed = Boolean(previewCollapsedNodes[b.id]);
+    const focusRingClass = isActivelyFocused ? "mp-focus-ring" : "";
 
     return (
       <div
         key={b.id}
         id={`preview-node-${b.id}`}
-        className={`${
-          !isInsideContainer && idx > 0 ? "mt-3" : ""
-        } ${focusRingClass}`}
+        className={focusRingClass}
       >
-        {/* WADAH BAB UTAMA (SECTION CONTAINER) */}
+        {/* 1. BAB UTAMA (`section_container`) — 1 Permukaan Bersih, Isi Mengalir Datar */}
         {b.type === "section_container" && (
-          <div className="rounded-[24px] overflow-hidden border border-black/[0.08] bg-white shadow-sm">
-            {(b.headingCode?.trim() ||
-              b.title?.trim() ||
-              b.sectionSummary?.trim()) && (
-              <div className="p-4 bg-[#141414] text-white flex items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  {b.headingCode && b.headingCode.trim() !== "" && (
-                    <span className="px-2.5 py-1 rounded-full bg-[#ff6422] text-white font-mono text-xs font-extrabold shrink-0">
-                      {b.headingCode}
-                    </span>
-                  )}
-                  <div className="min-w-0">
-                    {b.title && (
-                      <h3 className="font-extrabold text-sm text-white leading-snug">
-                        {b.title}
-                      </h3>
-                    )}
-                    {b.sectionSummary && (
-                      <p className="text-[11px] text-zinc-400 leading-relaxed mt-1">
-                        {b.sectionSummary}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-white/10 text-white/90 shrink-0">
-                  {(b.children || []).length}
-                </span>
+          <div className="rounded-[24px] p-4.5 mp-card">
+            {renderChapterCardHeader(
+              b.id,
+              b.headingCode,
+              b.title,
+              isNodeCollapsed,
+              "orange"
+            )}
+
+            {!isNodeCollapsed && (
+              <div className="mt-3 pt-3 mp-divider-t space-y-3.5">
+                {b.sectionSummary && b.sectionSummary.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-summary`}
+                    className="text-[11.8px] leading-[1.56] mp-text-sub"
+                  >
+                    {b.sectionSummary}
+                  </p>
+                )}
+                {(b.children || []).map((child, cIdx) =>
+                  renderPreviewBlockNode(child, cIdx, true)
+                )}
               </div>
             )}
-            <div className="p-3.5 space-y-3.5 bg-[#f7f6f2]/60">
-              {(b.children || []).map((child, cIdx) =>
-                renderPreviewBlockNode(child, cIdx, true)
-              )}
-            </div>
           </div>
         )}
 
-        {/* BLOK A: IDENTITAS & TUJUAN PEMBELAJARAN (POIN 1, 2, 3, DAN 4 SEJAJAR DI DALAM KOTAK YANG SAMA) */}
-        {b.type === "cp_tp" && (
-          <div className="p-4 space-y-3 materi-block-cptp">
+        {/* 2. SUB-BAB PEMBAHASAN (`topic_section`) — Datar di Dalam Bab (Tanpa Kotak Abu-abu!) */}
+        {b.type === "topic_section" && (
+          <div
+            className={
+              isInsideContainer
+                ? idx > 0
+                  ? "pt-3.5 mp-divider-t space-y-2.5"
+                  : "space-y-2.5"
+                : "rounded-[24px] p-4.5 mp-card space-y-3"
+            }
+          >
             {(b.headingCode?.trim() || b.title?.trim()) && (
-              <div className="flex items-center gap-2.5">
-                {b.headingCode && b.headingCode.trim() !== "" && (
-                  <span className="w-7 h-7 rounded-full sandow-orange-badge text-xs font-extrabold font-mono flex items-center justify-center shrink-0">
-                    {b.headingCode}
-                  </span>
-                )}
-                {b.title && (
-                  <h3 className="font-extrabold text-sm text-[#141414]">
-                    {b.title}
-                  </h3>
+              <button
+                type="button"
+                onClick={() => togglePreviewCollapse(b.id)}
+                className="w-full text-left flex items-start justify-between gap-2 cursor-pointer"
+              >
+                <h4 className="font-semibold text-[13.5px] leading-snug mp-text-main flex-1">
+                  {b.headingCode?.trim() && (
+                    <span className="font-mono mp-text-orange mr-1.5">
+                      {b.headingCode.trim()}.
+                    </span>
+                  )}
+                  {b.title}
+                </h4>
+                <span className="mp-text-muted mt-0.5 shrink-0">
+                  {isNodeCollapsed ? (
+                    <ChevronDown size={14} />
+                  ) : (
+                    <ChevronUp size={14} />
+                  )}
+                </span>
+              </button>
+            )}
+
+            {!isNodeCollapsed && (
+              <div className="space-y-3">
+                {(b.children || []).map((child, cIdx) =>
+                  renderPreviewBlockNode(child, cIdx, true)
                 )}
               </div>
             )}
+          </div>
+        )}
 
-            <div className="grid grid-cols-1 gap-2.5 text-xs">
-              {b.cpMain && b.cpMain.trim() !== "" && (
-                <div className="p-3 rounded-2xl bg-[#f7f6f2] border border-black/[0.05]">
-                  {b.cpMainLabel !== "" && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#ff6422] block">
-                      {b.cpMainLabel ?? "1. ELEMEN CP UTAMA"}
-                    </span>
-                  )}
-                  <p className="font-bold text-[#141414] mt-1">{b.cpMain}</p>
-                </div>
-              )}
+        {/* 3. IDENTITAS & TUJUAN PEMBELAJARAN (`cp_tp`) — 1 Kartu Bersih, 1 Sumbu Rata Kiri */}
+        {b.type === "cp_tp" && (
+          <div className="rounded-[24px] p-4.5 mp-card">
+            {renderChapterCardHeader(
+              b.id,
+              b.headingCode,
+              b.title,
+              isNodeCollapsed,
+              "azure"
+            )}
 
-              {b.cpSupport && b.cpSupport.trim() !== "" && (
-                <div className="p-3 rounded-2xl bg-[#f7f6f2] border border-black/[0.05]">
-                  {b.cpSupportLabel !== "" && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#2563eb] block">
-                      {b.cpSupportLabel ?? "2. ELEMEN PENDUKUNG"}
-                    </span>
-                  )}
-                  <p className="font-semibold text-[#141414] mt-1">
-                    {b.cpSupport}
-                  </p>
-                </div>
-              )}
-
-              {b.learningFocus && b.learningFocus.trim() !== "" && (
-                <div className="p-3 rounded-2xl bg-[#f7f6f2] border border-black/[0.05]">
-                  {b.learningFocusLabel !== "" && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block">
-                      {b.learningFocusLabel ?? "3. FOKUS PEMBELAJARAN"}
-                    </span>
-                  )}
-                  <p className="text-zinc-700 leading-relaxed mt-1">
-                    {b.learningFocus}
-                  </p>
-                </div>
-              )}
-
-              {/* POIN 4 DIBUNGKUS KOTAK p-3 rounded-2xl bg-[#f7f6f2] AGAR SEJAJAR PRESISI DENGAN POIN 1, 2, & 3 */}
-              {(b.objectivesList || []).some((o) => String(o || "").trim()) && (
-                <div className="p-3 rounded-2xl bg-[#f7f6f2] border border-black/[0.05] space-y-2">
-                  {b.objectivesHeader !== "" && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#059669] block leading-snug">
-                      {b.objectivesHeader ??
-                        "4. TUJUAN PEMBELAJARAN — PESERTA DIDIK DIHARAPKAN MAMPU:"}
-                    </span>
-                  )}
-                  <div className="space-y-1.5 pt-0.5">
-                    {(b.objectivesList || [])
-                      .filter((o) => String(o || "").trim() !== "")
-                      .map((obj, oIdx) => (
-                        <div
-                          key={oIdx}
-                          className="p-2.5 rounded-xl bg-white border border-black/[0.04] flex items-start gap-2.5 text-xs text-[#141414]"
-                        >
-                          <span className="w-5 h-5 rounded-full bg-[#141414] text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                            {String.fromCharCode(97 + (oIdx % 26))}
+            {!isNodeCollapsed && (
+              <div className="mt-3.5 pt-3.5 mp-divider-t space-y-4">
+                {(b.cpMain?.trim() || b.cpSupport?.trim()) && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {b.cpMain && b.cpMain.trim() !== "" && (
+                      <div
+                        id={`preview-node-${b.id}-subnode-cpmain`}
+                        className="p-3 rounded-[16px] mp-tag-azure"
+                      >
+                        {b.cpMainLabel && b.cpMainLabel.trim() !== "" && (
+                          <span className="text-[9.5px] font-semibold uppercase tracking-wide mp-text-azure block">
+                            {b.cpMainLabel}
                           </span>
-                          <span className="leading-relaxed font-medium">
-                            {obj}
+                        )}
+                        <p className="font-medium text-[11.8px] leading-snug mt-0.5 mp-text-main">
+                          {b.cpMain}
+                        </p>
+                      </div>
+                    )}
+                    {b.cpSupport && b.cpSupport.trim() !== "" && (
+                      <div
+                        id={`preview-node-${b.id}-subnode-cpsupport`}
+                        className="p-3 rounded-[16px] mp-tag-orange"
+                      >
+                        {b.cpSupportLabel && b.cpSupportLabel.trim() !== "" && (
+                          <span className="text-[9.5px] font-semibold uppercase tracking-wide mp-text-orange block">
+                            {b.cpSupportLabel}
                           </span>
-                        </div>
-                      ))}
+                        )}
+                        <p className="font-medium text-[11.8px] leading-snug mt-0.5 mp-text-main">
+                          {b.cpSupport}
+                        </p>
+                      </div>
+                    )}
                   </div>
+                )}
+
+                {b.learningFocus && b.learningFocus.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-focus`}
+                    className="space-y-1"
+                  >
+                    {b.learningFocusLabel &&
+                      b.learningFocusLabel.trim() !== "" && (
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wider block mp-text-orange">
+                          {b.learningFocusLabel}
+                        </span>
+                      )}
+                    <p
+                      className={`text-[12.6px] leading-[1.64] mp-text-body ${paragraphAlignClass}`}
+                    >
+                      {b.learningFocus}
+                    </p>
+                  </div>
+                )}
+
+                {(b.objectivesList || []).some((o) =>
+                  String(o || "").trim()
+                ) && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-objheader`}
+                    className="pt-3 mp-divider-t space-y-2"
+                  >
+                    {b.objectivesHeader &&
+                      b.objectivesHeader.trim() !== "" && (
+                        <p className="text-[11.5px] font-semibold mp-text-main leading-snug">
+                          {b.objectivesHeader}
+                        </p>
+                      )}
+                    <div className="space-y-2">
+                      {(b.objectivesList || [])
+                        .filter((o) => String(o || "").trim() !== "")
+                        .map((obj, oIdx) => {
+                          const badgeTxt = formatPointBadge(
+                            b.objectivesStyle || "alpha_lower",
+                            oIdx
+                          );
+                          return (
+                            <div
+                              key={oIdx}
+                              id={`preview-node-${b.id}-subnode-obj-${oIdx}`}
+                              className="flex items-start gap-2.5 text-[12.4px] mp-text-body"
+                            >
+                              {badgeTxt !== "" && (
+                                <span className="font-mono font-semibold shrink-0 min-w-[18px] mp-text-orange">
+                                  {badgeTxt}
+                                </span>
+                              )}
+                              <span
+                                className={`leading-[1.58] flex-1 ${paragraphAlignClass}`}
+                              >
+                                {obj}
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+
+                {b.operationalNote && b.operationalNote.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-note`}
+                    className="text-[11px] italic leading-relaxed mp-text-muted pt-1"
+                  >
+                    {b.operationalNote}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 4. PARAGRAF BACAAN (`paragraph`) — Mengalir Datar Tanpa Kotak di Dalam Bab */}
+        {b.type === "paragraph" &&
+          (b.value?.trim() || b.title?.trim() || isActivelyFocused) && (
+            <div
+              className={
+                isInsideContainer
+                  ? `space-y-1.5 text-[12.6px] leading-[1.66] ${paragraphAlignClass}`
+                  : `rounded-[24px] p-4.5 mp-card space-y-1.5 text-[12.6px] leading-[1.66] ${paragraphAlignClass}`
+              }
+            >
+              {b.title && b.title.trim() !== "" && (
+                <h4
+                  id={`preview-node-${b.id}-subnode-title`}
+                  className="font-semibold text-[13.2px] mp-text-main"
+                >
+                  {b.title}
+                </h4>
+              )}
+              {b.value && b.value.trim() !== "" ? (
+                <div
+                  id={`preview-node-${b.id}-subnode-body`}
+                  className="space-y-2.5 mp-text-body"
+                >
+                  {b.value
+                    .split(/\n\s*\n/)
+                    .filter(Boolean)
+                    .map((para, pIdx) => (
+                      <p
+                        key={pIdx}
+                        className={`whitespace-pre-line ${paragraphIndentClass}`}
+                      >
+                        {para.trim()}
+                      </p>
+                    ))}
                 </div>
+              ) : (
+                <p className="italic mp-text-muted">Ketik isi paragraf...</p>
               )}
             </div>
+          )}
 
-            {b.operationalNote && b.operationalNote.trim() !== "" && (
-              <p className="text-[11px] italic text-zinc-500 pt-2 border-t border-black/[0.06]">
-                {b.operationalNote}
+        {/* 5. DAFTAR POIN & RANGKUMAN (`list`) — Datar & Sejajar Tanpa Kotak Abu-abu Ganda */}
+        {b.type === "list" &&
+          (() => {
+            const normList = ensureUnifiedListBlock(b);
+            const sps = normList.subPoints || [];
+            const hasHeader = Boolean(
+              normList.headingCode?.trim() || normList.title?.trim()
+            );
+
+            return (
+              <div
+                className={
+                  isInsideContainer
+                    ? "space-y-2"
+                    : "rounded-[24px] p-4.5 mp-card space-y-3"
+                }
+              >
+                {hasHeader &&
+                  (isInsideContainer ? (
+                    <h4 className="font-semibold text-[13.2px] mp-text-main">
+                      {normList.headingCode?.trim() && (
+                        <span className="font-mono mp-text-orange mr-1.5">
+                          {normList.headingCode.trim()}.
+                        </span>
+                      )}
+                      {normList.title}
+                    </h4>
+                  ) : (
+                    renderChapterCardHeader(
+                      normList.id,
+                      normList.headingCode,
+                      normList.title,
+                      isNodeCollapsed,
+                      "orange"
+                    )
+                  ))}
+
+                {(!isNodeCollapsed || isInsideContainer) && (
+                  <div
+                    className={
+                      !isInsideContainer && hasHeader
+                        ? "pt-3 mp-divider-t space-y-2.5"
+                        : "space-y-2.5"
+                    }
+                  >
+                    {normList.introText && normList.introText.trim() !== "" && (
+                      <p
+                        id={`preview-node-${normList.id}-subnode-intro`}
+                        className={`text-[12.6px] leading-[1.6] mp-text-body ${paragraphAlignClass}`}
+                      >
+                        {normList.introText}
+                      </p>
+                    )}
+
+                    <div className="space-y-2.5">
+                      {sps.map((sp, spIdx) => {
+                        const resolvedCode =
+                          sp.code !== undefined
+                            ? sp.code.trim()
+                            : formatPointBadge(
+                                normList.subPointStyle || "alpha_lower",
+                                spIdx
+                              );
+                        const isSpCollapsed = Boolean(
+                          previewCollapsedNodes[sp.id]
+                        );
+                        const hasDetails =
+                          (Array.isArray(sp.nestedPoints) &&
+                            sp.nestedPoints.length > 0) ||
+                          Boolean(sp.extraParagraph?.trim()) ||
+                          Boolean(sp.imageUrl?.trim()) ||
+                          (Array.isArray(sp.attachedBlocks) &&
+                            sp.attachedBlocks.length > 0);
+
+                        return (
+                          <div
+                            key={sp.id || spIdx}
+                            id={`preview-node-${sp.id}`}
+                            className="space-y-1.5"
+                          >
+                            <div className="flex items-start justify-between gap-2 text-[12.5px]">
+                              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                {resolvedCode !== "" && (
+                                  <span className="font-mono font-semibold shrink-0 min-w-[18px] mp-text-orange">
+                                    {resolvedCode}
+                                  </span>
+                                )}
+                                <div
+                                  className={`min-w-0 flex-1 leading-[1.6] ${paragraphAlignClass}`}
+                                >
+                                  {sp.title && sp.title.trim() !== "" && (
+                                    <strong className="font-semibold mr-1 mp-text-main">
+                                      {sp.text?.trim()
+                                        ? `${sp.title}:`
+                                        : sp.title}
+                                    </strong>
+                                  )}
+                                  <span className="whitespace-pre-line mp-text-body">
+                                    {sp.text}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {hasDetails && (
+                                <button
+                                  type="button"
+                                  onClick={() => togglePreviewCollapse(sp.id)}
+                                  className="mp-text-muted mt-0.5 shrink-0 cursor-pointer"
+                                >
+                                  {isSpCollapsed ? (
+                                    <ChevronDown size={13} />
+                                  ) : (
+                                    <ChevronUp size={13} />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+
+                            {!isSpCollapsed && (
+                              <>
+                                {Array.isArray(sp.nestedPoints) &&
+                                  sp.nestedPoints.length > 0 && (
+                                    <div className="pl-6 space-y-1.5 pt-0.5">
+                                      {sp.nestedPoints.map((np, npIdx) => {
+                                        const npCode =
+                                          np.code !== undefined
+                                            ? np.code
+                                            : formatPointBadge(
+                                                sp.nestedPointStyle ||
+                                                  "paren_number",
+                                                npIdx
+                                              );
+                                        return (
+                                          <div
+                                            key={np.id || npIdx}
+                                            id={`preview-node-${np.id}`}
+                                            className={`flex items-start gap-2 text-[12px] leading-[1.56] mp-text-sub ${paragraphAlignClass}`}
+                                          >
+                                            {npCode !== "" && (
+                                              <span className="font-mono font-semibold mp-text-azure shrink-0">
+                                                {npCode}
+                                              </span>
+                                            )}
+                                            <div>
+                                              {np.title &&
+                                                np.title.trim() !== "" && (
+                                                  <strong className="font-semibold mr-1 mp-text-main">
+                                                    {np.text?.trim()
+                                                      ? `${np.title}:`
+                                                      : np.title}
+                                                  </strong>
+                                                )}
+                                              <span>{np.text}</span>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                {sp.extraParagraph &&
+                                  sp.extraParagraph.trim() !== "" && (
+                                    <p
+                                      id={`preview-node-${sp.id}-subnode-extra`}
+                                      className={`pl-6 text-[11.5px] italic leading-[1.52] mp-text-muted ${paragraphAlignClass}`}
+                                    >
+                                      {sp.extraParagraph}
+                                    </p>
+                                  )}
+
+                                {sp.imageUrl && sp.imageUrl.trim() !== "" && (
+                                  <div
+                                    id={`preview-node-${sp.id}-subnode-img`}
+                                    className="pt-1.5"
+                                  >
+                                    <div
+                                      onClick={() =>
+                                        setZoomedImageUrl(sp.imageUrl || null)
+                                      }
+                                      className="relative cursor-zoom-in rounded-[16px] overflow-hidden mp-card-sub p-1"
+                                    >
+                                      <img
+                                        src={sp.imageUrl}
+                                        alt={sp.title || "Ilustrasi"}
+                                        className="w-full max-h-48 object-contain rounded-[12px] mx-auto"
+                                      />
+                                    </div>
+                                    {sp.imageSource &&
+                                      sp.imageSource.trim() !== "" && (
+                                        <span className="text-[10px] block mt-1 mp-text-muted">
+                                          {sp.imageSource}
+                                        </span>
+                                      )}
+                                  </div>
+                                )}
+
+                                {Array.isArray(sp.attachedBlocks) &&
+                                  sp.attachedBlocks.length > 0 && (
+                                    <div className="pt-1.5 space-y-2.5">
+                                      {sp.attachedBlocks.map((attBlk, attIdx) =>
+                                        renderPreviewBlockNode(
+                                          attBlk,
+                                          attIdx,
+                                          true
+                                        )
+                                      )}
+                                    </div>
+                                  )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {normList.listFooterNote &&
+                      normList.listFooterNote.trim() !== "" && (
+                        <p
+                          id={`preview-node-${normList.id}-subnode-footer`}
+                          className={`text-[11.5px] italic leading-[1.54] mp-text-muted pt-1 ${paragraphAlignClass}`}
+                        >
+                          {normList.listFooterNote}
+                        </p>
+                      )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+        {/* 6. KOTAK SOROTAN EDITORIAL (`callout`) — Garis Kiri 3px + Tint Adaptif */}
+        {b.type === "callout" &&
+          (() => {
+            const normCall = ensureUnifiedCalloutBlock(b);
+            const hlMeta = getHighlightTypeMeta(
+              normCall.highlightType,
+              normCall.highlightCustomLabel,
+              previewPhoneDark
+            );
+            const hasPoints =
+              Array.isArray(normCall.highlightPoints) &&
+              normCall.highlightPoints.some((p) => String(p || "").trim());
+
+            return (
+              <div
+                className={`p-3.5 rounded-r-[16px] rounded-l-[6px] ${hlMeta.bgClass} ${hlMeta.textClass} text-[12.4px] space-y-1.5`}
+              >
+                {hlMeta.badgeLabel && hlMeta.badgeLabel.trim() !== "" && (
+                  <span
+                    id={`preview-node-${b.id}-subnode-label`}
+                    className={`text-[10.5px] font-semibold uppercase tracking-wide block ${hlMeta.bulletColorClass}`}
+                  >
+                    {hlMeta.badgeLabel}
+                  </span>
+                )}
+
+                {normCall.value && normCall.value.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-body`}
+                    className={`leading-[1.6] whitespace-pre-line ${paragraphAlignClass}`}
+                  >
+                    {normCall.value}
+                  </p>
+                )}
+
+                {hasPoints && (
+                  <div className="space-y-1.5 pt-0.5">
+                    {(normCall.highlightPoints || [])
+                      .filter((ptItem) => String(ptItem || "").trim() !== "")
+                      .map((ptItem, pIdx) => {
+                        const badge = formatPointBadge(
+                          normCall.highlightPointStyle || "bullet",
+                          pIdx
+                        );
+                        return (
+                          <div
+                            key={pIdx}
+                            id={`preview-node-${b.id}-subnode-pt-${pIdx}`}
+                            className={`flex items-start gap-2 leading-[1.54] ${paragraphAlignClass}`}
+                          >
+                            {badge !== "" && (
+                              <span
+                                className={`font-mono font-semibold shrink-0 ${hlMeta.bulletColorClass}`}
+                              >
+                                {badge}
+                              </span>
+                            )}
+                            <span>{ptItem}</span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+
+                {normCall.highlightFooterText &&
+                  normCall.highlightFooterText.trim() !== "" && (
+                    <p
+                      id={`preview-node-${b.id}-subnode-footer`}
+                      className={`text-[11.2px] italic mp-text-sub leading-[1.5] pt-0.5 ${paragraphAlignClass}`}
+                    >
+                      {normCall.highlightFooterText}
+                    </p>
+                  )}
+              </div>
+            );
+          })()}
+
+        {/* 7. GAMBAR & INFOGRAFIS (`figure`) — Bersih Tanpa Bingkai Berat */}
+        {b.type === "figure" && (b.imageUrl?.trim() || isActivelyFocused) && (
+          <div
+            className={
+              isInsideContainer
+                ? "space-y-2"
+                : "rounded-[24px] p-4 mp-card space-y-2"
+            }
+          >
+            {b.title && b.title.trim() !== "" && (
+              <h4
+                id={`preview-node-${b.id}-subnode-title`}
+                className="font-semibold text-[13px] mp-text-main"
+              >
+                {b.title}
+              </h4>
+            )}
+            {b.imageUrl ? (
+              <div
+                onClick={() => setZoomedImageUrl(b.imageUrl || null)}
+                className="relative rounded-[18px] overflow-hidden mp-card-sub cursor-zoom-in"
+              >
+                <img
+                  src={b.imageUrl}
+                  alt={b.title || "Infografis"}
+                  className="w-full max-h-64 object-contain mx-auto"
+                />
+                <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-[8px] bg-black/65 text-white text-[9.5px] font-medium flex items-center gap-1">
+                  <Maximize2 size={9} /> Perbesar
+                </span>
+              </div>
+            ) : (
+              <div className="py-5 text-center text-xs rounded-[16px] mp-card-sub mp-text-muted">
+                Unggah gambar dari komputer Anda...
+              </div>
+            )}
+            {(b.caption?.trim() || b.imageSource?.trim()) && (
+              <div
+                id={`preview-node-${b.id}-subnode-caption`}
+                className="flex flex-wrap items-center justify-between gap-1 px-0.5"
+              >
+                {b.caption && b.caption.trim() !== "" && (
+                  <span className="text-[11px] italic mp-text-sub">
+                    {b.caption}
+                  </span>
+                )}
+                {b.imageSource && b.imageSource.trim() !== "" && (
+                  <span className="text-[10px] mp-text-muted">
+                    {b.imageSource}
+                  </span>
+                )}
+              </div>
+            )}
+            {b.conclusionText && b.conclusionText.trim() !== "" && (
+              <p
+                id={`preview-node-${b.id}-subnode-conclusion`}
+                className={`text-[12.2px] leading-[1.58] mp-text-body ${paragraphAlignClass}`}
+              >
+                {b.conclusionText}
               </p>
             )}
           </div>
         )}
 
-        {/* SUB-TOPIK MATERI (MENAMPUNG SEMUA JENIS BLOK & TABEL DI DALAM SUB-POIN SECARA MENYATU + AUTO-SCROLL) */}
-        {b.type === "topic_section" &&
-          (() => {
-            const segments = getNormalizedTopicSegments(b);
-            return (
-              <div className="rounded-[22px] p-4 space-y-3.5 bg-white border border-black/[0.07] shadow-xs">
-                {(b.headingCode?.trim() || b.title?.trim()) && (
-                  <div className="flex items-start gap-2.5">
-                    {b.headingCode && b.headingCode.trim() !== "" && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#141414] text-white font-mono text-[11px] font-extrabold shrink-0 mt-0.5">
-                        {b.headingCode}
-                      </span>
-                    )}
-                    {b.title && (
-                      <h4 className="font-extrabold text-sm text-[#141414] leading-snug">
-                        {b.title}
-                      </h4>
-                    )}
-                  </div>
-                )}
-
-                {segments.map((seg, segIdx) => {
-                  const isSegFocused =
-                    activeFocusedBlockId === seg.id ||
-                    (seg.blockData &&
-                      activeFocusedBlockId === seg.blockData.id);
-                  const segFocusClass = isSegFocused
-                    ? "shadow-[0_0_0_2px_#ff6422] rounded-2xl transition-all duration-300"
-                    : "";
-
-                  return (
-                    <div
-                      key={seg.id || segIdx}
-                      id={`preview-node-${seg.id}`}
-                      className={segFocusClass}
-                    >
-                      {seg.type === "paragraph" &&
-                        (seg.text?.trim() || isSegFocused) && (
-                          <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-line text-zinc-700">
-                            {seg.text && seg.text.trim() !== ""
-                              ? seg.text
-                              : "Mengetik paragraf..."}
-                          </p>
-                        )}
-
-                      {seg.type === "subpoints" &&
-                        Array.isArray(seg.subPoints) &&
-                        seg.subPoints.length > 0 && (
-                          <div className="space-y-2.5 pt-0.5">
-                            {seg.subPoints.map((sp, spIdx) => {
-                              const badgeCode =
-                                sp.code !== undefined ? sp.code.trim() : "";
-                              const isSpFocused =
-                                activeFocusedBlockId === sp.id;
-                              return (
-                                <div
-                                  key={sp.id || spIdx}
-                                  id={`preview-node-${sp.id}`}
-                                  className={`p-3 rounded-2xl bg-[#f7f6f2] border border-black/[0.05] space-y-2.5 transition-all ${
-                                    isSpFocused
-                                      ? "shadow-[0_0_0_2px_#ff6422] bg-[#fff6f1]"
-                                      : ""
-                                  }`}
-                                >
-                                  <div className="flex items-start gap-2.5">
-                                    {badgeCode !== "" && (
-                                      <span className="px-2 py-0.5 rounded-full bg-[#ff6422] text-white font-mono text-[10px] font-extrabold shrink-0 mt-0.5">
-                                        {badgeCode}
-                                      </span>
-                                    )}
-                                    <div className="min-w-0 flex-1 text-xs">
-                                      {sp.title && (
-                                        <span className="font-extrabold text-[#141414] block">
-                                          {sp.title}
-                                        </span>
-                                      )}
-                                      {sp.text && (
-                                        <p className="text-zinc-700 leading-relaxed mt-0.5 whitespace-pre-line">
-                                          {sp.text}
-                                        </p>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  {Array.isArray(sp.steps) &&
-                                    sp.steps.some(
-                                      (st) => String(st || "").trim() !== ""
-                                    ) && (
-                                      <div className="pl-3 border-l-2 border-[#ff6422]/40 space-y-1 mt-1.5">
-                                        {sp.steps
-                                          .filter(
-                                            (st) =>
-                                              String(st || "").trim() !== ""
-                                          )
-                                          .map((stText, stIdx) => (
-                                            <div
-                                              key={stIdx}
-                                              className="text-[11px] text-zinc-700 flex items-start gap-1.5"
-                                            >
-                                              <span className="font-mono font-bold text-[#ff6422]">
-                                                {stIdx + 1})
-                                              </span>
-                                              <span className="leading-relaxed">
-                                                {stText}
-                                              </span>
-                                            </div>
-                                          ))}
-                                      </div>
-                                    )}
-
-                                  {sp.imageUrl && sp.imageUrl.trim() !== "" && (
-                                    <div
-                                      onClick={() =>
-                                        setZoomedImageUrl(sp.imageUrl || null)
-                                      }
-                                      className="relative cursor-zoom-in rounded-xl overflow-hidden bg-white p-1 border border-black/[0.06]"
-                                    >
-                                      <img
-                                        src={sp.imageUrl}
-                                        alt={sp.title || "Ilustrasi"}
-                                        className="w-full max-h-52 object-contain rounded-lg mx-auto"
-                                      />
-                                    </div>
-                                  )}
-
-                                  {sp.note && sp.note.trim() !== "" && (
-                                    <div className="px-2.5 py-1.5 rounded-xl bg-[#fff6f1] border border-[#ffd8c4] text-[11px] text-[#c2410c] font-medium">
-                                      {sp.note}
-                                    </div>
-                                  )}
-
-                                  {Array.isArray(sp.attachedBlocks) &&
-                                    sp.attachedBlocks.length > 0 && (
-                                      <div className="pt-1 space-y-2.5">
-                                        {sp.attachedBlocks.map(
-                                          (attBlk, attIdx) =>
-                                            renderPreviewBlockNode(
-                                              attBlk,
-                                              attIdx,
-                                              true
-                                            )
-                                        )}
-                                      </div>
-                                    )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                      {seg.type === "image" &&
-                        (seg.imageUrl?.trim() ? (
-                          <div className="space-y-1.5">
-                            <div
-                              onClick={() =>
-                                setZoomedImageUrl(seg.imageUrl || null)
-                              }
-                              className="relative cursor-zoom-in rounded-2xl overflow-hidden bg-[#f7f6f2] border border-black/[0.07] p-1.5"
-                            >
-                              <img
-                                src={seg.imageUrl}
-                                alt={b.title || "Infografis"}
-                                className="w-full max-h-64 object-contain rounded-xl mx-auto"
-                              />
-                              <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-full bg-[#141414]/80 text-white text-[10px] font-bold flex items-center gap-1">
-                                <Maximize2 size={10} /> Perbesar
-                              </span>
-                            </div>
-                            {seg.caption && seg.caption.trim() !== "" && (
-                              <p className="text-[10px] italic text-zinc-500 px-1">
-                                {seg.caption}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          isSegFocused && (
-                            <div className="py-6 text-center text-xs border border-dashed border-zinc-300 rounded-2xl text-zinc-400">
-                              Tempat gambar / infografis baru...
-                            </div>
-                          )
-                        ))}
-
-                      {seg.type === "highlight" &&
-                        (seg.conclusionText?.trim() || isSegFocused) &&
-                        (() => {
-                          const hlMeta = getHighlightTypeMeta(
-                            seg.highlightType,
-                            seg.highlightCustomLabel
-                          );
-                          return (
-                            <div
-                              className={`p-3.5 rounded-2xl border ${hlMeta.bgClass} ${hlMeta.borderClass} ${hlMeta.textClass} text-xs space-y-1`}
-                            >
-                              {hlMeta.badgeLabel &&
-                                hlMeta.badgeLabel.trim() !== "" && (
-                                  <span className="text-[9px] font-mono font-extrabold uppercase tracking-wider block opacity-85">
-                                    {hlMeta.badgeLabel}
-                                  </span>
-                                )}
-                              <p className="font-semibold leading-relaxed whitespace-pre-line">
-                                {seg.conclusionText ||
-                                  "Mengetik kotak sorotan..."}
-                              </p>
-                            </div>
-                          );
-                        })()}
-
-                      {seg.type === "embedded_block" &&
-                        seg.blockData &&
-                        renderPreviewBlockNode(seg.blockData, segIdx, true)}
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
-
-        {b.type === "heading" &&
-          (b.headingCode?.trim() || b.title?.trim() || b.value?.trim()) && (
-            <div className="flex items-start gap-2 px-1">
-              {b.headingCode && b.headingCode.trim() !== "" && (
-                <span className="font-extrabold font-mono px-2.5 py-0.5 rounded-full bg-[#141414] text-white text-xs shrink-0 mt-0.5">
-                  {b.headingCode}
-                </span>
-              )}
-              <h3 className="font-extrabold tracking-tight text-[#141414] leading-snug text-sm">
-                {b.title || b.value}
-              </h3>
-            </div>
-          )}
-
-        {b.type === "paragraph" && b.value?.trim() && (
-          <div className="p-3.5 rounded-2xl bg-white border border-black/[0.06] text-xs sm:text-sm leading-relaxed whitespace-pre-line text-zinc-700">
-            {b.value}
-          </div>
-        )}
-
-        {b.type === "list" && (
-          <div className="p-4 rounded-[22px] bg-white border border-black/[0.07] space-y-2.5">
-            {(b.headingCode?.trim() || b.title?.trim()) && (
-              <div className="flex items-center gap-2">
-                {b.headingCode && b.headingCode.trim() !== "" && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#141414] text-white font-mono text-xs font-bold">
-                    {b.headingCode}
-                  </span>
-                )}
-                {b.title && (
-                  <p className="text-xs sm:text-sm font-extrabold text-[#141414]">
-                    {b.title}
-                  </p>
-                )}
-              </div>
-            )}
-            <div className="space-y-2">
-              {(b.items || [])
-                .filter((it) => String(it || "").trim() !== "")
-                .map((item, i) => (
-                  <div
-                    key={i}
-                    className="p-2.5 rounded-2xl bg-[#f7f6f2] flex items-start gap-2.5 text-xs sm:text-sm text-[#141414]"
-                  >
-                    <span className="w-5 h-5 rounded-full text-[10px] font-bold font-mono flex items-center justify-center shrink-0 mt-0.5 bg-[#141414] text-white">
-                      {b.listStyle === "number"
-                        ? `${i + 1}`
-                        : b.listStyle === "alpha"
-                        ? `${String.fromCharCode(97 + i)}`
-                        : "•"}
-                    </span>
-                    <span className="leading-relaxed">{item}</span>
-                  </div>
-                ))}
-            </div>
-          </div>
-        )}
-
-        {b.type === "collapsible" && (
-          <details
-            open
-            className="rounded-[22px] p-4 group bg-white border border-black/[0.08]"
+        {/* 8. TABEL DATA & NORMA (`table`) — Header Adaptif Light/Dark */}
+        {b.type === "table" && (
+          <div
+            className={
+              isInsideContainer
+                ? "space-y-2"
+                : "rounded-[24px] p-4.5 mp-card space-y-2.5"
+            }
           >
-            <summary className="font-extrabold text-xs sm:text-sm cursor-pointer list-none flex items-center justify-between gap-2 text-[#141414]">
-              <span>{b.title || "Rincian Materi"}</span>
-              <ChevronDown size={15} className="shrink-0 text-[#ff6422]" />
-            </summary>
-            <div className="mt-3 pt-3 border-t border-black/[0.06] space-y-2 text-xs">
-              {b.collapsibleMode === "text" ? (
-                <p className="leading-relaxed whitespace-pre-line text-zinc-700">
-                  {b.value}
-                </p>
-              ) : (
-                (b.collapsibleItems || []).map((ci, cIdx) => (
-                  <div key={cIdx} className="p-3 rounded-2xl bg-[#f7f6f2]">
-                    {ci.label && (
-                      <span className="font-bold block text-xs text-[#141414]">
-                        {ci.label}
-                      </span>
-                    )}
-                    {ci.text && (
-                      <span className="text-xs leading-relaxed text-zinc-600 mt-0.5 block">
-                        {ci.text}
-                      </span>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
-          </details>
-        )}
-
-        {b.type === "figure" && (
-          <div className="rounded-[22px] p-4 space-y-2 bg-white border border-black/[0.08]">
-            {b.overline && b.overline.trim() !== "" && (
-              <span className="text-[10px] font-bold font-mono uppercase tracking-widest block text-[#ff6422]">
-                {b.overline}
-              </span>
-            )}
-            {b.title && b.title.trim() !== "" && (
-              <h4 className="font-extrabold text-xs sm:text-sm text-[#141414]">
-                {b.title}
-              </h4>
-            )}
-            {b.imageUrl && (
-              <div
-                onClick={() => setZoomedImageUrl(b.imageUrl || null)}
-                className="relative group cursor-zoom-in rounded-2xl overflow-hidden bg-[#f7f6f2] p-1"
-              >
-                <img
-                  src={b.imageUrl}
-                  alt={b.title || "Ilustrasi"}
-                  className="w-full rounded-xl object-contain max-h-64 mx-auto"
-                />
-              </div>
-            )}
-            {b.caption && b.caption.trim() !== "" && (
-              <p className="text-[11px] italic text-zinc-500">{b.caption}</p>
-            )}
-          </div>
-        )}
-
-        {b.type === "procedure" && (
-          <div className="p-4 space-y-3 materi-block-procedure">
-            {(b.procCode?.trim() || b.title?.trim()) && (
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  {b.procCode && b.procCode.trim() !== "" && (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold font-mono bg-[#141414] text-white shrink-0">
-                      {b.procCode}
-                    </span>
-                  )}
-                  {b.title && (
-                    <h4 className="font-extrabold text-sm text-[#141414] truncate">
-                      {b.title}
+            {isInsideContainer ? (
+              (b.tableTitle?.trim() ||
+                b.title?.trim() ||
+                (b.hasCategoryFilter && (b.tableVariants?.length || 0) > 1)) && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {(b.tableTitle?.trim() || b.title?.trim()) && (
+                    <h4 className="font-semibold text-[13px] mp-text-main">
+                      {b.tableTitle || b.title}
                     </h4>
                   )}
-                </div>
-              </div>
-            )}
-
-            {b.imageUrl && b.imageUrl.trim() !== "" && (
-              <div
-                onClick={() => setZoomedImageUrl(b.imageUrl || null)}
-                className="relative cursor-zoom-in rounded-2xl overflow-hidden bg-[#f7f6f2] border border-black/[0.06] p-1.5"
-              >
-                <img
-                  src={b.imageUrl}
-                  alt={b.title || "Prosedur"}
-                  className="w-full max-h-64 object-contain rounded-xl mx-auto"
-                />
-              </div>
-            )}
-
-            {(b.procMode || "tkji_test") === "tkji_test" ? (
-              <div className="grid grid-cols-1 gap-2 text-xs">
-                {b.procPurpose && b.procPurpose.trim() !== "" && (
-                  <div className="p-3 rounded-2xl bg-[#f7f6f2]">
-                    {b.procPurposeLabel !== "" && (
-                      <span className="text-[10px] font-extrabold uppercase text-[#ff6422] block">
-                        {b.procPurposeLabel ?? "a. Tujuan Pengukuran"}
-                      </span>
-                    )}
-                    <p className="text-[#141414] mt-0.5 leading-relaxed">
-                      {b.procPurpose}
-                    </p>
-                  </div>
-                )}
-                {b.procTools && b.procTools.trim() !== "" && (
-                  <div className="p-3 rounded-2xl bg-[#f7f6f2]">
-                    {b.procToolsLabel !== "" && (
-                      <span className="text-[10px] font-extrabold uppercase text-[#2563eb] block">
-                        {b.procToolsLabel ?? "b. Alat & Petugas"}
-                      </span>
-                    )}
-                    <p className="text-[#141414] mt-0.5 leading-relaxed">
-                      {b.procTools}
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              b.procMuscles &&
-              b.procMuscles.trim() !== "" && (
-                <div className="p-3 rounded-2xl bg-[#fff6f1] border border-[#ffd8c4] text-xs">
-                  {b.procMusclesLabel !== "" && (
-                    <span className="text-[10px] font-extrabold uppercase text-[#c2410c] block">
-                      {b.procMusclesLabel ?? "Kelompok Otot Utama yang Bekerja"}
-                    </span>
+                  {b.hasCategoryFilter && (b.tableVariants?.length || 0) > 1 && (
+                    <div className="flex items-center gap-1 p-0.5 rounded-full mp-card-sub">
+                      {b.tableVariants?.map((v, vIdx) => {
+                        const active =
+                          (previewSelectedVariant[b.id] || 0) === vIdx;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() =>
+                              setPreviewSelectedVariant({
+                                ...previewSelectedVariant,
+                                [b.id]: vIdx,
+                              })
+                            }
+                            className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold cursor-pointer ${
+                              active ? "mp-pill-orange" : "mp-text-sub"
+                            }`}
+                          >
+                            {v.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
-                  <p className="text-[#141414] font-semibold mt-0.5 leading-relaxed">
-                    {b.procMuscles}
-                  </p>
                 </div>
               )
-            )}
-
-            {(b.procSteps || []).some((s) =>
-              String(s.label || s.text || "").trim()
-            ) && (
-              <div className="space-y-1.5">
-                {b.procStepsHeader !== "" && (
-                  <span className="text-[10px] font-extrabold uppercase text-zinc-500 block">
-                    {b.procStepsHeader ?? "Tahapan Pelaksanaan:"}
-                  </span>
-                )}
-                {(b.procSteps || [])
-                  .filter((s) => String(s.label || s.text || "").trim() !== "")
-                  .map((st, sIdx) => (
-                    <div
-                      key={sIdx}
-                      className="p-3 rounded-2xl bg-[#f7f6f2] text-xs"
-                    >
-                      {st.label && (
-                        <span className="font-extrabold text-[#141414] block">
-                          {st.label}
-                        </span>
-                      )}
-                      {st.text && (
-                        <span className="text-zinc-700 leading-relaxed mt-0.5 block">
-                          {st.text}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-              </div>
-            )}
-
-            {b.procMistakes && b.procMistakes.trim() !== "" && (
-              <div className="p-3 materi-procedure-invalid-box text-xs space-y-0.5">
-                {b.procMistakesLabel !== "" && (
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider block">
-                    {b.procMistakesLabel ?? "Kesalahan yang Perlu Dihindari:"}
-                  </span>
-                )}
-                <p className="leading-relaxed font-medium">{b.procMistakes}</p>
-              </div>
-            )}
-
-            {b.procMode === "exercise_tech" &&
-              b.procBeginnerVariations &&
-              b.procBeginnerVariations.trim() !== "" && (
-                <div className="p-3 rounded-2xl bg-[#eff6ff] border border-[#bfdbfe] text-[#1d4ed8] text-xs">
-                  {b.procVariationsLabel !== "" && (
-                    <span className="text-[10px] font-extrabold uppercase block">
-                      {b.procVariationsLabel ?? "Variasi untuk Pemula:"}
-                    </span>
-                  )}
-                  <p className="mt-0.5 font-medium leading-relaxed">
-                    {b.procBeginnerVariations}
-                  </p>
-                </div>
-              )}
-
-            {b.procHighlightNote && b.procHighlightNote.trim() !== "" && (
-              <div className="p-3 rounded-2xl bg-[#fff7ed] border border-[#fed7aa] text-[#c2410c] text-xs font-semibold">
-                {b.procHighlightNote}
-              </div>
-            )}
-
-            {b.caption && b.caption.trim() !== "" && (
-              <p className="text-[11px] italic text-zinc-500">{b.caption}</p>
-            )}
-          </div>
-        )}
-
-        {b.type === "table" && (
-          <div className="p-4 rounded-[22px] bg-white border border-black/[0.08] space-y-2.5">
-            {(b.tableTitle?.trim() ||
-              (b.hasCategoryFilter && (b.tableVariants?.length || 0) > 1)) && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {b.tableTitle && (
-                  <h4 className="font-extrabold text-sm text-[#141414]">
-                    {b.tableTitle}
-                  </h4>
-                )}
-                {b.hasCategoryFilter && (b.tableVariants?.length || 0) > 1 && (
-                  <div className="flex items-center gap-1 bg-[#f7f6f2] p-1 rounded-full">
+            ) : (
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode,
+                b.tableTitle || b.title,
+                isNodeCollapsed,
+                "orange",
+                b.hasCategoryFilter && (b.tableVariants?.length || 0) > 1 ? (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex items-center gap-1 p-0.5 rounded-full mp-card-sub"
+                  >
                     {b.tableVariants?.map((v, vIdx) => {
                       const active =
                         (previewSelectedVariant[b.id] || 0) === vIdx;
@@ -4190,10 +4584,8 @@ export default function MateriPage() {
                               [b.id]: vIdx,
                             })
                           }
-                          className={`px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer transition-all ${
-                            active
-                              ? "bg-[#ff6422] text-white shadow-xs"
-                              : "text-zinc-600"
+                          className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold cursor-pointer ${
+                            active ? "mp-pill-orange" : "mp-text-sub"
                           }`}
                         >
                           {v.label}
@@ -4201,344 +4593,590 @@ export default function MateriPage() {
                       );
                     })}
                   </div>
+                ) : null
+              )
+            )}
+
+            {(!isNodeCollapsed || isInsideContainer) &&
+              (() => {
+                const activeVar =
+                  b.tableVariants?.[previewSelectedVariant[b.id] || 0] ||
+                  b.tableVariants?.[0];
+                if (!activeVar) return null;
+                return (
+                  <>
+                    <div className="mp-table-shell">
+                      <div className="overflow-x-auto no-scrollbar">
+                        <table className="w-full text-left border-collapse text-[11.5px]">
+                          <thead>
+                            <tr
+                              id={`preview-node-${b.id}-subnode-headers`}
+                              className="mp-table-head"
+                            >
+                              {activeVar.headers.map((h, hIdx) => (
+                                <th
+                                  key={hIdx}
+                                  className="py-2.5 px-3 font-semibold whitespace-nowrap"
+                                >
+                                  {h}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="mp-divide-y">
+                            {activeVar.rows.map((r, rIdx) => (
+                              <tr
+                                key={rIdx}
+                                id={`preview-node-${b.id}-subnode-row-${rIdx}`}
+                                className="mp-table-row"
+                              >
+                                {r.map((c, cIdx) => (
+                                  <td
+                                    key={cIdx}
+                                    className={`py-2 px-3 align-top leading-snug ${
+                                      cIdx === 0
+                                        ? "font-semibold mp-text-main"
+                                        : "mp-text-body"
+                                    }`}
+                                  >
+                                    {c}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {(activeVar.summaryText?.trim() ||
+                        activeVar.summaryBadge?.trim()) && (
+                        <div
+                          id={`preview-node-${b.id}-subnode-summary`}
+                          className="px-3 py-2 mp-divider-t flex items-center justify-between gap-2 text-[11px] mp-card-sub"
+                        >
+                          <span className="font-medium mp-text-main">
+                            {activeVar.summaryText}
+                          </span>
+                          {activeVar.summaryBadge &&
+                            activeVar.summaryBadge.trim() !== "" && (
+                              <span className="px-2 py-0.5 font-mono text-[9.5px] font-semibold shrink-0 mp-tag-orange">
+                                {activeVar.summaryBadge}
+                              </span>
+                            )}
+                        </div>
+                      )}
+                    </div>
+
+                    {b.tableSource && b.tableSource.trim() !== "" && (
+                      <span
+                        id={`preview-node-${b.id}-subnode-source`}
+                        className="text-[10px] block mp-text-muted"
+                      >
+                        {b.tableSource}
+                      </span>
+                    )}
+                  </>
+                );
+              })()}
+          </div>
+        )}
+
+        {/* 9. RUMUS & KALKULATOR OTOMATIS (`formula`) — Adaptif Light/Dark */}
+        {b.type === "formula" && (
+          <div
+            className={
+              isInsideContainer
+                ? "p-3.5 rounded-[18px] mp-card-sub space-y-2.5"
+                : "rounded-[24px] p-4.5 mp-card space-y-3"
+            }
+          >
+            {isInsideContainer ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold mp-text-azure">
+                  {b.title || b.overline || "Rumus & Perhitungan"}
+                </span>
+                {b.formulaCategoryBadge?.trim() && (
+                  <span className="px-2 py-0.5 text-[9.5px] font-semibold mp-tag-orange">
+                    {b.formulaCategoryBadge}
+                  </span>
                 )}
               </div>
+            ) : (
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode,
+                b.title || b.overline || "Rumus & Perhitungan",
+                isNodeCollapsed,
+                "azure",
+                b.formulaCategoryBadge?.trim() ? (
+                  <span className="px-2 py-0.5 text-[9.5px] font-semibold mp-tag-orange">
+                    {b.formulaCategoryBadge}
+                  </span>
+                ) : null
+              )
             )}
-            {b.tableDescription && b.tableDescription.trim() !== "" && (
-              <p className="text-xs leading-relaxed text-zinc-500">
-                {b.tableDescription}
-              </p>
-            )}
-            {(() => {
-              const activeVar =
-                b.tableVariants?.[previewSelectedVariant[b.id] || 0] ||
-                b.tableVariants?.[0];
-              if (!activeVar) return null;
-              return (
-                <div className="rounded-2xl border border-black/[0.08] overflow-hidden">
-                  <div className="overflow-x-auto no-scrollbar">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead>
-                        <tr className="bg-[#141414] text-white">
-                          {activeVar.headers.map((h, hIdx) => (
-                            <th
-                              key={hIdx}
-                              className="p-2.5 font-extrabold whitespace-nowrap"
+
+            {(!isNodeCollapsed || isInsideContainer) && (
+              <>
+                {b.formulaMode === "imt_calc" ? (
+                  (() => {
+                    const w = parseFloat(simImtWeight) || 0;
+                    const hCm = parseFloat(simImtHeight) || 0;
+                    const hM = hCm / 100;
+                    const imtVal =
+                      w > 0 && hM > 0 ? Number((w / (hM * hM)).toFixed(1)) : 0;
+                    const imtCat =
+                      imtVal === 0
+                        ? "Isi BB & TB"
+                        : imtVal < 17
+                        ? "Sangat Kurus"
+                        : imtVal < 18.5
+                        ? "Kurus"
+                        : imtVal <= 24.9
+                        ? "Normal"
+                        : imtVal <= 29.9
+                        ? "Overweight"
+                        : "Obesitas";
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="p-2.5 rounded-[14px] mp-card">
+                            <label className="text-[10px] block mp-text-muted">
+                              Berat (kg)
+                            </label>
+                            <input
+                              type="number"
+                              value={simImtWeight}
+                              onChange={(e) => setSimImtWeight(e.target.value)}
+                              className="w-full bg-transparent font-mono font-semibold text-sm outline-none mp-text-main"
+                            />
+                          </div>
+                          <div className="p-2.5 rounded-[14px] mp-card">
+                            <label className="text-[10px] block mp-text-muted">
+                              Tinggi (cm)
+                            </label>
+                            <input
+                              type="number"
+                              value={simImtHeight}
+                              onChange={(e) => setSimImtHeight(e.target.value)}
+                              className="w-full bg-transparent font-mono font-semibold text-sm outline-none mp-text-main"
+                            />
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-[16px] flex items-center justify-between gap-2 mp-tag-orange">
+                          <div>
+                            <span className="text-[10px] mp-text-sub block">
+                              Hasil Simulasi IMT
+                            </span>
+                            <span className="font-mono font-semibold text-xl tracking-tight mp-text-main">
+                              {imtVal > 0 ? `${imtVal} kg/m²` : "—"}
+                            </span>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-[10px] mp-pill-orange text-[10px] font-semibold">
+                            {imtCat}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : b.formulaMode === "tkji_calc" ? (
+                  (() => {
+                    const totalScore = simTkjiScores.reduce((a, c) => a + c, 0);
+                    const tkjiPred =
+                      totalScore >= 22
+                        ? "Baik Sekali"
+                        : totalScore >= 18
+                        ? "Baik"
+                        : totalScore >= 14
+                        ? "Sedang"
+                        : totalScore >= 10
+                        ? "Kurang"
+                        : "Kurang Sekali";
+                    const labels = [
+                      "Lari 60m",
+                      "Gantung",
+                      "Sit-Up",
+                      "Loncat Tegak",
+                      "Lari Jauh",
+                    ];
+
+                    return (
+                      <div className="space-y-2">
+                        {labels.map((lbl, pIdx) => (
+                          <div
+                            key={lbl}
+                            className="flex items-center gap-2 text-[11px]"
+                          >
+                            <span className="w-20 font-medium truncate mp-text-sub">
+                              {lbl}
+                            </span>
+                            <div className="grid grid-cols-5 gap-1.5 flex-1">
+                              {[1, 2, 3, 4, 5].map((val) => {
+                                const active = simTkjiScores[pIdx] === val;
+                                return (
+                                  <button
+                                    key={val}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = [...simTkjiScores];
+                                      next[pIdx] = val;
+                                      setSimTkjiScores(next);
+                                    }}
+                                    className={`h-7 rounded-[10px] font-mono text-[11px] font-semibold cursor-pointer ${
+                                      active
+                                        ? "mp-pill-orange"
+                                        : "mp-card mp-text-sub"
+                                    }`}
+                                  >
+                                    {val}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                        <div className="p-3 rounded-[16px] flex items-center justify-between gap-2 mt-1 mp-tag-orange">
+                          <div>
+                            <span className="text-[10px] mp-text-sub block">
+                              Total Skor Simulasi
+                            </span>
+                            <span className="font-mono font-semibold text-xl tracking-tight mp-text-main">
+                              {totalScore} / 25
+                            </span>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-[10px] mp-pill-orange text-[10px] font-semibold">
+                            {tkjiPred}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div
+                    id={`preview-node-${b.id}-subnode-expr`}
+                    className="p-3.5 rounded-[14px] flex items-center justify-center text-center overflow-x-auto mp-card"
+                  >
+                    {b.formulaMode === "linear" ? (
+                      <span className="font-mono font-semibold text-[12.5px] mp-text-orange">
+                        {b.formulaLinearExpr}
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-2 font-mono text-[12px]">
+                        {b.formulaLeft && b.formulaLeft.trim() !== "" && (
+                          <span className="font-semibold mp-text-orange">
+                            {b.formulaLeft} =
+                          </span>
+                        )}
+                        <div className="inline-flex flex-col items-center">
+                          <span className="mp-divider-b px-2 pb-0.5 font-medium mp-text-main">
+                            {b.formulaNumerator}
+                          </span>
+                          <span className="px-2 pt-0.5 font-medium mp-text-azure">
+                            {b.formulaDenominator}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {Array.isArray(b.formulaSteps) &&
+                  b.formulaSteps.some((st) => st.expression?.trim()) && (
+                    <div className="space-y-1.5">
+                      {b.formulaCaseTitle &&
+                        b.formulaCaseTitle.trim() !== "" && (
+                          <span
+                            id={`preview-node-${b.id}-subnode-casetitle`}
+                            className="text-[11px] font-semibold block mp-text-orange"
+                          >
+                            {b.formulaCaseTitle}
+                          </span>
+                        )}
+                      <div className="mp-divide-y">
+                        {b.formulaSteps
+                          .filter((st) => st.expression?.trim())
+                          .map((step, stIdx) => (
+                            <div
+                              key={stIdx}
+                              id={`preview-node-${b.id}-subnode-step-${stIdx}`}
+                              className="py-1.5 flex items-center justify-between gap-2 text-[11.5px]"
                             >
-                              {h}
-                            </th>
+                              <span className="mp-text-sub">{step.label}</span>
+                              <span className="font-mono font-semibold mp-text-main">
+                                {step.expression}
+                              </span>
+                            </div>
                           ))}
+                      </div>
+                    </div>
+                  )}
+
+                {b.formulaResult && b.formulaResult.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-result`}
+                    className="px-3 py-2 rounded-[12px] flex items-center justify-between text-[11.8px] mp-tag-orange"
+                  >
+                    <span className="font-medium mp-text-main">
+                      {b.formulaResultLabel ?? "Hasil Akhir:"}
+                    </span>
+                    <span className="font-mono font-bold mp-text-orange">
+                      {b.formulaResult}
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* 10. PANDUAN GERAKAN & PROSEDUR TES TKJI (`procedure`) */}
+        {b.type === "procedure" && (
+          <div
+            className={
+              isInsideContainer
+                ? idx > 0
+                  ? "pt-3.5 mp-divider-t space-y-2.5"
+                  : "space-y-2.5"
+                : "rounded-[24px] p-4.5 mp-card space-y-3"
+            }
+          >
+            {isInsideContainer ? (
+              <button
+                type="button"
+                onClick={() => togglePreviewCollapse(b.id)}
+                className="w-full text-left flex items-start justify-between gap-2 cursor-pointer"
+              >
+                <h4 className="font-semibold text-[13.5px] leading-snug mp-text-main flex-1">
+                  {(b.headingCode || b.procCode)?.trim() && (
+                    <span className="font-mono mp-text-azure mr-1.5">
+                      {(b.headingCode || b.procCode)?.trim()}.
+                    </span>
+                  )}
+                  {b.title}
+                </h4>
+                <span className="mp-text-muted mt-0.5 shrink-0">
+                  {isNodeCollapsed ? (
+                    <ChevronDown size={14} />
+                  ) : (
+                    <ChevronUp size={14} />
+                  )}
+                </span>
+              </button>
+            ) : (
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode || b.procCode,
+                b.title,
+                isNodeCollapsed,
+                "azure"
+              )
+            )}
+
+            {!isNodeCollapsed && (
+              <div className="space-y-2.5">
+                {b.imageUrl && b.imageUrl.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-img`}
+                    className="space-y-1"
+                  >
+                    <div
+                      onClick={() => setZoomedImageUrl(b.imageUrl || null)}
+                      className="relative cursor-zoom-in rounded-[18px] overflow-hidden mp-card-sub"
+                    >
+                      <img
+                        src={b.imageUrl}
+                        alt={b.title || "Prosedur"}
+                        className="w-full max-h-56 object-contain mx-auto"
+                      />
+                    </div>
+                    {b.imageSource && b.imageSource.trim() !== "" && (
+                      <span className="text-[10px] block mp-text-muted">
+                        {b.imageSource}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {b.procPurpose && b.procPurpose.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-purpose`}
+                    className={`text-[12.4px] leading-[1.6] mp-text-body ${paragraphAlignClass}`}
+                  >
+                    {b.procPurposeLabel?.trim() && (
+                      <strong className="font-semibold mp-text-main mr-1">
+                        {b.procPurposeLabel.replace(/:$/, "")}:
+                      </strong>
+                    )}
+                    {b.procPurpose}
+                  </p>
+                )}
+
+                {b.procTools && b.procTools.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-tools`}
+                    className={`text-[12.4px] leading-[1.6] mp-text-body ${paragraphAlignClass}`}
+                  >
+                    {b.procToolsLabel?.trim() && (
+                      <strong className="font-semibold mp-text-main mr-1">
+                        {b.procToolsLabel.replace(/:$/, "")}:
+                      </strong>
+                    )}
+                    {b.procTools}
+                  </p>
+                )}
+
+                {(b.procSteps || []).some((s) =>
+                  String(s.label || s.text || "").trim()
+                ) && (
+                  <div className="space-y-2 pt-1">
+                    {b.procStepsHeader && b.procStepsHeader.trim() !== "" && (
+                      <span
+                        id={`preview-node-${b.id}-subnode-stepsheader`}
+                        className="text-[11px] font-semibold uppercase tracking-wide block mp-text-orange"
+                      >
+                        {b.procStepsHeader}
+                      </span>
+                    )}
+                    {(b.procSteps || [])
+                      .filter(
+                        (s) => String(s.label || s.text || "").trim() !== ""
+                      )
+                      .map((st, sIdx) => (
+                        <div
+                          key={sIdx}
+                          id={`preview-node-${b.id}-subnode-step-${sIdx}`}
+                          className={`text-[12.4px] leading-[1.58] ${paragraphAlignClass}`}
+                        >
+                          {st.label?.trim() && (
+                            <strong className="font-semibold mp-text-main mr-1">
+                              {st.label.replace(/:$/, "")}:
+                            </strong>
+                          )}
+                          <span className="mp-text-body">{st.text}</span>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                {b.procMistakes && b.procMistakes.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-mistakes`}
+                    className="p-3 rounded-r-[14px] rounded-l-[6px] mp-callout-peringatan text-[12px]"
+                  >
+                    {b.procMistakesLabel?.trim() && (
+                      <span className="text-[10px] font-semibold uppercase text-[#E11D48] block">
+                        {b.procMistakesLabel}
+                      </span>
+                    )}
+                    <p className="leading-[1.52] mt-0.5 whitespace-pre-line mp-text-main">
+                      {b.procMistakes}
+                    </p>
+                  </div>
+                )}
+
+                {b.procBeginnerVariations &&
+                  b.procBeginnerVariations.trim() !== "" && (
+                    <div
+                      id={`preview-node-${b.id}-subnode-variations`}
+                      className="p-3 rounded-[14px] text-[12px] mp-tag-emerald"
+                    >
+                      {b.procVariationsLabel?.trim() && (
+                        <span className="text-[10px] font-semibold uppercase block mp-text-emerald">
+                          {b.procVariationsLabel}
+                        </span>
+                      )}
+                      <p className="leading-[1.52] mt-0.5 mp-text-main">
+                        {b.procBeginnerVariations}
+                      </p>
+                    </div>
+                  )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 11. STUDI KASUS PERBANDINGAN (`case_study`) */}
+        {b.type === "case_study" && (
+          <div
+            className={
+              isInsideContainer
+                ? "space-y-2.5"
+                : "rounded-[24px] p-4.5 mp-card space-y-3"
+            }
+          >
+            {!isInsideContainer &&
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode,
+                b.title,
+                isNodeCollapsed,
+                "azure"
+              )}
+
+            {(!isNodeCollapsed || isInsideContainer) && (
+              <>
+                {(b.caseRows || []).some(
+                  (r) =>
+                    r.aspect?.trim() || r.subjectA?.trim() || r.subjectB?.trim()
+                ) && (
+                  <div className="mp-table-shell">
+                    <table className="w-full text-left border-collapse text-[11.5px]">
+                      <thead>
+                        <tr
+                          id={`preview-node-${b.id}-subnode-headers`}
+                          className="mp-table-head"
+                        >
+                          <th className="p-2.5 font-semibold">Aspek</th>
+                          <th className="p-2.5 font-semibold mp-text-orange">
+                            {b.caseSubjectALabel}
+                          </th>
+                          <th className="p-2.5 font-semibold mp-text-azure">
+                            {b.caseSubjectBLabel}
+                          </th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {activeVar.rows.map((r, rIdx) => (
+                      <tbody className="mp-divide-y">
+                        {(b.caseRows || []).map((row, rIdx) => (
                           <tr
                             key={rIdx}
-                            className="border-b border-black/[0.05] last:border-b-0 bg-white even:bg-[#f7f6f2]/60"
+                            id={`preview-node-${b.id}-subnode-row-${rIdx}`}
+                            className="mp-table-row"
                           >
-                            {r.map((c, cIdx) => (
-                              <td
-                                key={cIdx}
-                                className={`p-2.5 align-top leading-relaxed text-[#141414] ${
-                                  cIdx === 0 ? "font-extrabold font-mono" : ""
-                                }`}
-                              >
-                                {c}
-                              </td>
-                            ))}
+                            <td className="p-2.5 font-semibold mp-text-main">
+                              {row.aspect}
+                            </td>
+                            <td className="p-2.5 mp-text-body">
+                              {row.subjectA}
+                            </td>
+                            <td className="p-2.5 mp-text-body">
+                              {row.subjectB}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  {(activeVar.summaryText?.trim() ||
-                    activeVar.summaryBadge?.trim()) && (
-                    <div className="p-3 materi-table-summary-bar flex flex-wrap items-center justify-between gap-2 text-xs">
-                      {activeVar.summaryText && (
-                        <span className="font-mono font-bold text-white">
-                          {activeVar.summaryText}
-                        </span>
-                      )}
-                      {activeVar.summaryBadge && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#ff6422] text-white font-mono text-[10px] font-extrabold">
-                          {activeVar.summaryBadge}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
-            {b.tableFootnote && b.tableFootnote.trim() !== "" && (
-              <p className="text-[11px] text-zinc-500 leading-relaxed">
-                {b.tableFootnote}
-              </p>
-            )}
-          </div>
-        )}
+                )}
 
-        {b.type === "formula" && (
-          <div className="p-4 space-y-3 materi-block-formula">
-            {b.overline && b.overline.trim() !== "" && (
-              <span className="text-[10px] font-extrabold font-mono uppercase tracking-wider text-[#ff6422] block">
-                {b.overline}
-              </span>
-            )}
-            {b.title && b.title.trim() !== "" && (
-              <h4 className="font-extrabold text-sm text-[#141414]">
-                {b.title}
-              </h4>
-            )}
-
-            {(b.formulaMode === "linear"
-              ? b.formulaLinearExpr?.trim()
-              : b.formulaLeft?.trim() ||
-                b.formulaNumerator?.trim() ||
-                b.formulaDenominator?.trim()) && (
-              <div className="p-3.5 rounded-2xl bg-white border border-black/[0.07] flex items-center justify-center text-center overflow-x-auto shadow-2xs">
-                {b.formulaMode === "linear" ? (
-                  <span className="font-mono font-extrabold text-xs sm:text-sm text-[#141414]">
-                    {b.formulaLinearExpr}
-                  </span>
-                ) : (
-                  <div className="flex items-center gap-2 font-mono text-xs sm:text-sm text-[#141414]">
-                    {b.formulaLeft && b.formulaLeft.trim() !== "" && (
-                      <span className="font-extrabold">{b.formulaLeft} =</span>
+                {b.caseKeyTakeaway && b.caseKeyTakeaway.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-takeaway`}
+                    className="p-3 rounded-r-[14px] rounded-l-[6px] text-[12px] leading-[1.56] mp-callout-kesimpulan"
+                  >
+                    {b.caseKeyTakeawayLabel?.trim() && (
+                      <strong className="text-[10px] uppercase mp-text-azure block">
+                        {b.caseKeyTakeawayLabel}
+                      </strong>
                     )}
-                    <div className="materi-formula-fraction">
-                      {b.formulaNumerator && (
-                        <span className="materi-formula-numerator">
-                          {b.formulaNumerator}
-                        </span>
-                      )}
-                      {b.formulaDenominator && (
-                        <span className="materi-formula-denominator">
-                          {b.formulaDenominator}
-                        </span>
-                      )}
-                    </div>
+                    <span className="mp-text-main">{b.caseKeyTakeaway}</span>
                   </div>
                 )}
-              </div>
-            )}
-
-            {b.formulaNote && b.formulaNote.trim() !== "" && (
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                {b.formulaNote}
-              </p>
-            )}
-
-            {(b.formulaCaseTitle?.trim() ||
-              (b.formulaSteps || []).some(
-                (st) => String(st.label || st.expression || "").trim() !== ""
-              )) && (
-              <div className="pt-1 space-y-1.5">
-                {b.formulaCaseTitle && b.formulaCaseTitle.trim() !== "" && (
-                  <p className="text-xs font-extrabold text-[#141414]">
-                    {b.formulaCaseTitle}
-                  </p>
-                )}
-                <div className="grid grid-cols-1 gap-1.5">
-                  {(b.formulaSteps || [])
-                    .filter(
-                      (st) =>
-                        String(st.label || st.expression || "").trim() !== ""
-                    )
-                    .map((st, sIdx) => (
-                      <div
-                        key={sIdx}
-                        className="p-2.5 rounded-xl bg-white border border-black/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs"
-                      >
-                        {st.label && (
-                          <span className="font-bold text-zinc-600">
-                            {st.label}
-                          </span>
-                        )}
-                        {st.expression && (
-                          <span className="font-mono font-extrabold text-[#141414]">
-                            {st.expression}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                </div>
-              </div>
-            )}
-
-            {(b.formulaResult?.trim() || b.formulaCategoryBadge?.trim()) && (
-              <div className="p-3.5 rounded-2xl bg-[#141414] text-white flex flex-wrap items-center justify-between gap-2">
-                {b.formulaResult && (
-                  <span className="text-xs font-mono font-extrabold text-white">
-                    {b.formulaResult}
-                  </span>
-                )}
-                {b.formulaCategoryBadge && (
-                  <span className="px-3 py-1 rounded-full bg-[#ff6422] text-white font-mono text-[10px] font-bold">
-                    {b.formulaCategoryBadge}
-                  </span>
-                )}
-              </div>
+              </>
             )}
           </div>
         )}
 
-        {b.type === "case_study" && (
-          <div className="rounded-[22px] p-4 space-y-3 bg-white border border-black/[0.08]">
-            {(b.headingCode?.trim() || b.title?.trim()) && (
-              <div className="flex items-center gap-2">
-                {b.headingCode && b.headingCode.trim() !== "" && (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold font-mono bg-[#141414] text-white">
-                    {b.headingCode}
-                  </span>
-                )}
-                {b.title && (
-                  <h4 className="font-extrabold text-sm text-[#141414]">
-                    {b.title}
-                  </h4>
-                )}
-              </div>
-            )}
-            {b.subtitle && b.subtitle.trim() !== "" && (
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                {b.subtitle}
-              </p>
-            )}
-            {(b.caseRows || []).some(
-              (r) =>
-                r.aspect?.trim() || r.subjectA?.trim() || r.subjectB?.trim()
-            ) && (
-              <div className="rounded-2xl border border-black/[0.08] overflow-hidden bg-white">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-[#141414] text-white">
-                      <th className="p-2.5 font-extrabold">Aspek</th>
-                      <th className="p-2.5 font-extrabold text-[#ff9f76]">
-                        {b.caseSubjectALabel || "Subjek A"}
-                      </th>
-                      <th className="p-2.5 font-extrabold text-[#93c5fd]">
-                        {b.caseSubjectBLabel || "Subjek B"}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(b.caseRows || []).map((row, rIdx) => (
-                      <tr
-                        key={rIdx}
-                        className="border-b border-black/[0.05] last:border-b-0"
-                      >
-                        <td className="p-2.5 font-bold text-[#141414]">
-                          {row.aspect}
-                        </td>
-                        <td className="p-2.5 font-mono text-[#c2410c] bg-[#fff6f1]">
-                          {row.subjectA}
-                        </td>
-                        <td className="p-2.5 font-mono text-[#1d4ed8] bg-[#eff6ff]">
-                          {row.subjectB}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {(b.caseAnalysisPoints || []).some(
-              (pt) => String(pt || "").trim() !== ""
-            ) && (
-              <div className="p-3 rounded-2xl bg-[#f7f6f2] space-y-1">
-                {b.caseAnalysisTitle !== "" && (
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#ff6422] block">
-                    {b.caseAnalysisTitle ?? "1. Analisis Data"}
-                  </span>
-                )}
-                {(b.caseAnalysisPoints || [])
-                  .filter((pt) => String(pt || "").trim() !== "")
-                  .map((pt, aIdx) => (
-                    <p
-                      key={aIdx}
-                      className="text-xs text-zinc-700 leading-relaxed"
-                    >
-                      • {pt}
-                    </p>
-                  ))}
-              </div>
-            )}
-            {(b.caseConclusions || []).some(
-              (pt) => String(pt || "").trim() !== ""
-            ) && (
-              <div className="p-3 rounded-2xl bg-[#f7f6f2] space-y-1">
-                {b.caseConclusionTitle !== "" && (
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#2563eb] block">
-                    {b.caseConclusionTitle ?? "2. Kesimpulan"}
-                  </span>
-                )}
-                {(b.caseConclusions || [])
-                  .filter((pt) => String(pt || "").trim() !== "")
-                  .map((pt, cIdx) => (
-                    <p
-                      key={cIdx}
-                      className="text-xs text-zinc-700 leading-relaxed"
-                    >
-                      • {pt}
-                    </p>
-                  ))}
-              </div>
-            )}
-            {b.caseKeyTakeaway && b.caseKeyTakeaway.trim() !== "" && (
-              <div className="p-3 rounded-2xl bg-[#141414] text-white text-xs font-semibold">
-                {b.caseKeyTakeaway}
-              </div>
-            )}
-          </div>
-        )}
-
-        {b.type === "learning_activity" && (
-          <div className="rounded-[22px] p-4 space-y-3 bg-white border border-black/[0.08]">
-            {(b.headingCode?.trim() || b.title?.trim()) && (
-              <div className="flex items-center gap-2">
-                {b.headingCode && b.headingCode.trim() !== "" && (
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold font-mono bg-[#ff6422] text-white">
-                    {b.headingCode}
-                  </span>
-                )}
-                {b.title && (
-                  <h4 className="font-extrabold text-sm text-[#141414]">
-                    {b.title}
-                  </h4>
-                )}
-              </div>
-            )}
-            {b.activityOptionAText && b.activityOptionAText.trim() !== "" && (
-              <div className="p-3.5 sandow-option-card-active space-y-1">
-                {b.activityOptionATitle && (
-                  <span className="text-xs font-extrabold text-[#ff6422] block">
-                    {b.activityOptionATitle}
-                  </span>
-                )}
-                <p className="text-xs text-[#141414] leading-relaxed">
-                  {b.activityOptionAText}
-                </p>
-              </div>
-            )}
-            {b.activityOptionBText && b.activityOptionBText.trim() !== "" && (
-              <div className="p-3.5 sandow-option-card space-y-1">
-                {b.activityOptionBTitle && (
-                  <span className="text-xs font-extrabold text-[#2563eb] block">
-                    {b.activityOptionBTitle}
-                  </span>
-                )}
-                <p className="text-xs text-[#141414] leading-relaxed">
-                  {b.activityOptionBText}
-                </p>
-              </div>
-            )}
-            {b.activityNote && b.activityNote.trim() !== "" && (
-              <p className="text-[11px] italic text-zinc-500">
-                {b.activityNote}
-              </p>
-            )}
-          </div>
-        )}
-
+        {/* 12. SIMULASI FITT INTERAKTIF (`fitt_simulator`) — Adaptif Light/Dark */}
         {b.type === "fitt_simulator" &&
           (() => {
             const freqs = b.fittFrequencies?.length
@@ -4553,270 +5191,138 @@ export default function MateriPage() {
             const types = b.fittTypes?.length
               ? b.fittTypes
               : ["Jalan cepat", "Jogging ringan", "Bersepeda"];
+
             const currentSel = previewFittSelection[b.id] || {
-              freq: freqs[0] || 3,
-              intensity: intensities[0] || "Sedang",
-              duration: durations[0] || 15,
+              freq: freqs[1] || 3,
+              intensity: intensities[1] || "Sedang",
+              duration: durations[1] || 15,
               type: types[0] || "Jalan cepat",
             };
             const totalMinutes = currentSel.freq * currentSel.duration;
 
             return (
-              <div className="rounded-[24px] p-4 space-y-4 bg-white border border-black/[0.08] shadow-sm">
-                <div className="space-y-1">
-                  {b.overline && b.overline.trim() !== "" && (
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#ff6422] block">
-                      {b.overline}
-                    </span>
-                  )}
-                  {b.title && (
-                    <h4 className="font-extrabold text-base text-[#141414]">
-                      {b.title}
-                    </h4>
-                  )}
-                  {b.subtitle && (
-                    <p className="text-xs text-zinc-500 leading-relaxed">
-                      {b.subtitle}
-                    </p>
-                  )}
+              <div
+                className={
+                  isInsideContainer
+                    ? "p-3.5 rounded-[18px] mp-card-sub space-y-2.5"
+                    : "rounded-[24px] p-4.5 mp-card space-y-3"
+                }
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold mp-text-main">
+                    {b.title || b.overline || "Simulasi FITT"}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold mp-pill-orange">
+                    {totalMinutes} mnt/mgg
+                  </span>
                 </div>
 
-                <div className="py-2 text-center">
-                  <div className="text-5xl font-black font-mono tracking-tighter text-[#141414]">
-                    {currentSel.freq}x
-                  </div>
-                  <p className="text-[11px] font-semibold text-zinc-500 mt-1">
-                    Komitmen {currentSel.freq} sesi/minggu · Total{" "}
-                    <strong className="text-[#ff6422]">
-                      {totalMinutes} menit
-                    </strong>
-                  </p>
+                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                  {freqs.map((fVal) => (
+                    <button
+                      key={fVal}
+                      type="button"
+                      onClick={() =>
+                        setPreviewFittSelection({
+                          ...previewFittSelection,
+                          [b.id]: { ...currentSel, freq: fVal },
+                        })
+                      }
+                      className={`py-2 rounded-full font-semibold cursor-pointer ${
+                        currentSel.freq === fVal
+                          ? "mp-pill-azure"
+                          : "mp-card mp-text-sub"
+                      }`}
+                    >
+                      {fVal}x/Mgg
+                    </button>
+                  ))}
                 </div>
 
-                <div className="space-y-3 text-xs">
-                  <div>
-                    <span className="text-[11px] font-bold text-zinc-500 block mb-1.5">
-                      Frekuensi per minggu
-                    </span>
-                    <div className="flex gap-1.5 p-1.5 rounded-full bg-[#f4f3ef]">
-                      {freqs.map((fVal) => (
-                        <button
-                          key={fVal}
-                          type="button"
-                          onClick={() =>
-                            setPreviewFittSelection({
-                              ...previewFittSelection,
-                              [b.id]: { ...currentSel, freq: fVal },
-                            })
-                          }
-                          className={`flex-1 py-2 rounded-full font-extrabold cursor-pointer transition-all ${
-                            currentSel.freq === fVal
-                              ? "sandow-blue-badge"
-                              : "text-zinc-500 hover:text-black"
-                          }`}
-                        >
-                          {fVal}x
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-[11px] font-bold text-zinc-500 block mb-1.5">
-                      Intensitas Aktivitas
-                    </span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {intensities.map((iVal) => (
-                        <button
-                          key={iVal}
-                          type="button"
-                          onClick={() =>
-                            setPreviewFittSelection({
-                              ...previewFittSelection,
-                              [b.id]: { ...currentSel, intensity: iVal },
-                            })
-                          }
-                          className={`py-2 px-2 font-bold cursor-pointer ${
-                            currentSel.intensity === iVal
-                              ? "sandow-option-card-active"
-                              : "sandow-option-card"
-                          }`}
-                        >
-                          {iVal}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-[11px] font-bold text-zinc-500 block mb-1.5">
-                      Durasi Sesi Inti (Menit)
-                    </span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {durations.map((dVal) => (
-                        <button
-                          key={dVal}
-                          type="button"
-                          onClick={() =>
-                            setPreviewFittSelection({
-                              ...previewFittSelection,
-                              [b.id]: { ...currentSel, duration: dVal },
-                            })
-                          }
-                          className={`py-2 px-2 font-mono font-extrabold cursor-pointer ${
-                            currentSel.duration === dVal
-                              ? "sandow-option-card-active text-[#ff6422]"
-                              : "sandow-option-card"
-                          }`}
-                        >
-                          {dVal}m
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-[11px] font-bold text-zinc-500 block mb-1.5">
-                      Target Aktivitas (Type)
-                    </span>
-                    <div className="space-y-1.5">
-                      {types.map((tVal) => (
-                        <button
-                          key={tVal}
-                          type="button"
-                          onClick={() =>
-                            setPreviewFittSelection({
-                              ...previewFittSelection,
-                              [b.id]: { ...currentSel, type: tVal },
-                            })
-                          }
-                          className={`w-full py-2.5 px-3.5 font-bold text-left cursor-pointer flex items-center justify-between ${
-                            currentSel.type === tVal
-                              ? "sandow-option-card-active"
-                              : "sandow-option-card"
-                          }`}
-                        >
-                          <span>{tVal}</span>
-                          <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                              currentSel.type === tVal
-                                ? "border-[#ff6422] bg-[#ff6422] text-white"
-                                : "border-zinc-400"
-                            }`}
-                          >
-                            {currentSel.type === tVal && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                            )}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                  {intensities.map((iVal) => (
+                    <button
+                      key={iVal}
+                      type="button"
+                      onClick={() =>
+                        setPreviewFittSelection({
+                          ...previewFittSelection,
+                          [b.id]: { ...currentSel, intensity: iVal },
+                        })
+                      }
+                      className={`py-2 rounded-full font-semibold cursor-pointer ${
+                        currentSel.intensity === iVal
+                          ? "mp-pill-orange"
+                          : "mp-card mp-text-sub"
+                      }`}
+                    >
+                      {iVal}
+                    </button>
+                  ))}
                 </div>
 
-                <div className="p-4 rounded-2xl bg-[#141414] text-white space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-mono uppercase text-zinc-400">
-                      RINGKASAN RANCANGAN FITT
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#ff6422] text-[10px] font-mono font-bold">
-                      {totalMinutes} Menit/Mgg
-                    </span>
-                  </div>
-                  <p className="text-xs text-white/90 pt-1">
-                    <strong>{currentSel.type}</strong> · Intensitas{" "}
-                    <strong>{currentSel.intensity}</strong> ·{" "}
-                    <strong>{currentSel.duration} menit</strong> ×{" "}
-                    {currentSel.freq} sesi.
-                  </p>
-                  {b.fittDisclaimer && b.fittDisclaimer.trim() !== "" && (
-                    <p className="text-[10px] text-zinc-400 leading-relaxed pt-1">
-                      {b.fittDisclaimer}
-                    </p>
-                  )}
+                <div className="flex flex-wrap gap-1.5">
+                  {durations.map((dVal) => (
+                    <button
+                      key={dVal}
+                      type="button"
+                      onClick={() =>
+                        setPreviewFittSelection({
+                          ...previewFittSelection,
+                          [b.id]: { ...currentSel, duration: dVal },
+                        })
+                      }
+                      className={`px-3 py-1 rounded-full text-[10.5px] font-mono font-semibold cursor-pointer ${
+                        currentSel.duration === dVal
+                          ? "mp-tag-azure"
+                          : "mp-card mp-text-sub"
+                      }`}
+                    >
+                      {dVal} mnt
+                    </button>
+                  ))}
+                </div>
+
+                <div className="p-3 rounded-[14px] mp-card text-[11.5px] leading-snug">
+                  <strong className="mp-text-orange block">
+                    Rancangan ({currentSel.freq} sesi/minggu):
+                  </strong>
+                  <span className="mp-text-body">
+                    Aktivitas {currentSel.type.toLowerCase()}, intensitas{" "}
+                    {currentSel.intensity.toLowerCase()}, selama{" "}
+                    {currentSel.duration} menit/sesi.
+                  </span>
                 </div>
               </div>
             );
           })()}
 
-        {b.type === "reflection" && (
-          <div className="p-4 rounded-[24px] space-y-3 bg-[#141414] text-white shadow-md">
-            {(b.headingCode?.trim() || b.title?.trim()) && (
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold font-mono uppercase tracking-wider text-[#ff6422]">
-                  {b.headingCode && b.headingCode.trim() !== ""
-                    ? `${b.headingCode}. `
-                    : ""}
-                  {b.title}
-                </span>
-              </div>
-            )}
-            <p className="text-xs sm:text-sm font-bold leading-relaxed text-white">
-              {b.reflectionPrompt ||
-                triggerQuestion ||
-                "Pertanyaan refleksi pemahaman akan tampil di sini..."}
-            </p>
-            {b.reflectionGuide && b.reflectionGuide.trim() !== "" && (
-              <div className="p-3 rounded-2xl bg-white/10 text-[11px] text-zinc-200 leading-relaxed">
-                {b.reflectionGuide}
-              </div>
-            )}
-            <div className="p-2.5 pl-3.5 rounded-full bg-white text-zinc-500 text-xs flex items-center justify-between">
-              <span className="truncate">Ketik analisis refleksimu...</span>
-              <span className="w-7 h-7 rounded-full sandow-orange-badge flex items-center justify-center shrink-0">
-                <ArrowUpRight size={14} />
-              </span>
-            </div>
-          </div>
-        )}
-
+        {/* 13. GRAFIK PROGRESI (`tempo_simulator`) */}
         {b.type === "tempo_simulator" && (
-          <div className="rounded-[24px] p-4 space-y-3 bg-white border border-black/[0.08]">
-            {b.simulatorTitle && (
-              <h4 className="font-extrabold text-sm text-[#141414]">
-                {b.simulatorTitle}
-              </h4>
-            )}
-            {(() => {
-              const methods = b.tempoMethods || [];
-              const mIdx = previewTempoTab[b.id] || 0;
-              const currentMethod = methods[mIdx] || methods[0];
-              const sIdx = previewTempoStep[b.id] || 0;
-              if (!currentMethod) return null;
-              const currentStep =
-                currentMethod.steps[sIdx] || currentMethod.steps[0];
-              return (
-                <>
-                  {methods.length > 1 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {methods.map((m, idx) => (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() => {
-                            setPreviewTempoTab({
-                              ...previewTempoTab,
-                              [b.id]: idx,
-                            });
-                            setPreviewTempoStep({
-                              ...previewTempoStep,
-                              [b.id]: 0,
-                            });
-                          }}
-                          className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
-                            idx === mIdx
-                              ? "bg-[#141414] text-white"
-                              : "bg-[#f4f3ef] text-[#141414]"
-                          }`}
-                        >
-                          {m.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="p-3.5 rounded-2xl bg-[#f7f6f2]">
+          <div
+            className={
+              isInsideContainer
+                ? "space-y-2"
+                : "rounded-[24px] p-4.5 mp-card space-y-2.5"
+            }
+          >
+            {!isInsideContainer &&
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode,
+                b.simulatorTitle || b.title,
+                isNodeCollapsed,
+                "orange"
+              )}
+            {(!isNodeCollapsed || isInsideContainer) && (
+              <>
+                {(() => {
+                  const currentMethod = b.tempoMethods?.[0];
+                  if (!currentMethod) return null;
+                  const sIdx = previewTempoStep[b.id] || 0;
+                  return (
                     <div
-                      className="grid gap-2 items-end h-24 pt-2"
+                      className="grid gap-2 items-end h-28 pt-2.5 px-2.5 rounded-[16px] mp-card-sub"
                       style={{
                         gridTemplateColumns: `repeat(${Math.max(
                           1,
@@ -4827,7 +5333,7 @@ export default function MateriPage() {
                       {currentMethod.steps.map((st, stepI) => {
                         const isCurrent = stepI === sIdx;
                         const heightPct =
-                          st.level === 3 ? 100 : st.level === 2 ? 62 : 35;
+                          st.level === 3 ? 95 : st.level === 2 ? 68 : 42;
                         return (
                           <button
                             key={stepI}
@@ -4838,281 +5344,566 @@ export default function MateriPage() {
                                 [b.id]: stepI,
                               })
                             }
-                            className="flex flex-col items-center justify-end h-full gap-1.5 cursor-pointer"
+                            className="flex flex-col items-center justify-end h-full gap-1.5 cursor-pointer pb-1.5"
                           >
-                            <div className="w-full max-w-[34px] flex-1 rounded-xl flex items-end p-0.5 bg-white">
+                            <div className="w-5 flex-1 rounded-[10px] flex items-end mp-track-bg overflow-hidden">
                               <div
-                                className={`w-full rounded-lg transition-all duration-300 ${
-                                  isCurrent ? "bg-[#ff6422]" : "bg-[#141414]"
+                                className={`w-full rounded-[10px] ${
+                                  isCurrent ? "mp-pill-orange" : "bg-[#FF6B00]/30"
                                 }`}
                                 style={{ height: `${heightPct}%` }}
                               />
                             </div>
-                            <span className="text-[10px] font-bold text-center leading-tight truncate w-full">
+                            <span
+                              className={`text-[9.5px] font-mono font-semibold truncate w-full text-center ${
+                                isCurrent ? "mp-text-orange" : "mp-text-muted"
+                              }`}
+                            >
                               {st.label}
                             </span>
                           </button>
                         );
                       })}
                     </div>
-                    <div className="mt-3 pt-2.5 border-t border-black/[0.06] flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#141414]">
-                        {currentStep?.label || "-"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPreviewTempoStep({
-                            ...previewTempoStep,
-                            [b.id]:
-                              (sIdx + 1) %
-                              Math.max(1, currentMethod.steps.length),
-                          })
-                        }
-                        className="px-3.5 py-1 rounded-full text-xs font-bold cursor-pointer sandow-dark-pill-btn"
-                      >
-                        Lanjut &rarr;
-                      </button>
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
-            {b.simulatorFootnote && b.simulatorFootnote.trim() !== "" && (
-              <p className="text-[11px] text-zinc-500">{b.simulatorFootnote}</p>
+                  );
+                })()}
+                {b.simulatorFootnote && b.simulatorFootnote.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-footnote`}
+                    className="text-[11px] italic mp-text-muted"
+                  >
+                    {b.simulatorFootnote}
+                  </p>
+                )}
+              </>
             )}
           </div>
         )}
 
-        {b.type === "video" && (
-          <div className="space-y-2">
-            {b.videoUrl ? (
-              renderYouTubeAttachmentPreview(
-                b.videoUrl,
-                b.title || "",
-                b.value || b.videoButtonLabel || "",
-                b.id
-              )
-            ) : (
-              <div className="p-3.5 rounded-2xl bg-white border border-black/[0.08] text-xs text-zinc-500">
-                Tempel tautan YouTube pada blok video untuk menampilkan pemutar.
+        {/* 14. AKTIVITAS PEMBELAJARAN A/B (`learning_activity`) */}
+        {b.type === "learning_activity" && (
+          <div
+            className={
+              isInsideContainer
+                ? "space-y-2.5"
+                : "rounded-[24px] p-4.5 mp-card space-y-3"
+            }
+          >
+            {!isInsideContainer &&
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode,
+                b.title,
+                isNodeCollapsed,
+                "azure"
+              )}
+            {(!isNodeCollapsed || isInsideContainer) && (
+              <div className="space-y-2.5">
+                {b.activityOptionAText &&
+                  b.activityOptionAText.trim() !== "" && (
+                    <div
+                      id={`preview-node-${b.id}-subnode-optA`}
+                      className="p-3.5 rounded-r-[16px] rounded-l-[6px] text-[12.2px] mp-callout-kesimpulan"
+                    >
+                      {b.activityOptionATitle?.trim() && (
+                        <strong className="text-[10.5px] uppercase mp-text-azure block">
+                          {b.activityOptionATitle}
+                        </strong>
+                      )}
+                      <p
+                        className={`leading-[1.58] mt-1 whitespace-pre-line mp-text-main ${paragraphAlignClass}`}
+                      >
+                        {b.activityOptionAText}
+                      </p>
+                    </div>
+                  )}
+                {b.activityOptionBText &&
+                  b.activityOptionBText.trim() !== "" && (
+                    <div
+                      id={`preview-node-${b.id}-subnode-optB`}
+                      className="p-3.5 rounded-r-[16px] rounded-l-[6px] text-[12.2px] mp-callout-pemantik"
+                    >
+                      {b.activityOptionBTitle?.trim() && (
+                        <strong className="text-[10.5px] uppercase block mp-text-orange">
+                          {b.activityOptionBTitle}
+                        </strong>
+                      )}
+                      <p
+                        className={`leading-[1.58] mt-1 whitespace-pre-line mp-text-main ${paragraphAlignClass}`}
+                      >
+                        {b.activityOptionBText}
+                      </p>
+                    </div>
+                  )}
+                {b.activityNote && b.activityNote.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-note`}
+                    className="text-[11px] italic mp-text-muted"
+                  >
+                    {b.activityNote}
+                  </p>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {b.type === "callout" && (b.title?.trim() || b.value?.trim()) && (
-          <div className="p-3.5 rounded-2xl border bg-[#fff6f1] border-[#ffd8c4] space-y-1">
-            {b.title && (
-              <h4 className="font-extrabold text-xs text-[#c2410c]">
-                {b.title}
-              </h4>
+        {/* 15. REFLEKSI PEMAHAMAN (`reflection`) — Adaptif Light/Dark */}
+        {b.type === "reflection" && (
+          <div className="rounded-[24px] p-4.5 space-y-3 mp-hero-adaptive">
+            {renderChapterCardHeader(
+              b.id,
+              b.headingCode,
+              b.title,
+              isNodeCollapsed,
+              "orange"
             )}
-            {b.value && (
-              <p className="text-xs leading-relaxed text-[#141414] whitespace-pre-line">
-                {b.value}
-              </p>
+
+            {!isNodeCollapsed && (
+              <div className="pt-3 mp-divider-t space-y-3">
+                {(b.reflectionPrompt?.trim() || triggerQuestion?.trim()) && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-prompt`}
+                    className="text-[13px] font-medium leading-[1.6] mp-text-main"
+                  >
+                    {b.reflectionPrompt || triggerQuestion}
+                  </p>
+                )}
+
+                {b.reflectionGuide && b.reflectionGuide.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-guide`}
+                    className="p-3 rounded-[14px] mp-card-sub text-[11.8px] leading-[1.54]"
+                  >
+                    {b.reflectionGuideLabel?.trim() && (
+                      <strong className="mp-text-orange block mb-0.5 text-[10.5px] uppercase">
+                        {b.reflectionGuideLabel}
+                      </strong>
+                    )}
+                    <span className="mp-text-sub">{b.reflectionGuide}</span>
+                  </div>
+                )}
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!simulatedReflectionInput.trim()) {
+                      triggerDynamicIsland(
+                        "Jawaban Refleksi Kosong",
+                        "Ketik contoh jawaban refleksi terlebih dahulu.",
+                        "info"
+                      );
+                      return;
+                    }
+                    setSimulatedReflectionSent(true);
+                    triggerDynamicIsland(
+                      "Contoh Refleksi Terkirim",
+                      "Jawaban siswa nantinya akan masuk ke Ruang Koreksi Guru.",
+                      "success"
+                    );
+                  }}
+                  className="pl-3.5 pr-1.5 py-1.5 rounded-full mp-card-sub text-[12px] flex items-center justify-between gap-2"
+                >
+                  <input
+                    type="text"
+                    value={simulatedReflectionInput}
+                    onChange={(e) => {
+                      setSimulatedReflectionInput(e.target.value);
+                      setSimulatedReflectionSent(false);
+                    }}
+                    placeholder="Ketik jawaban refleksi Anda..."
+                    className="flex-1 bg-transparent outline-none text-[12px] mp-text-main"
+                  />
+                  <button
+                    type="submit"
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer mp-pill-orange"
+                    title="Uji Kirim Jawaban"
+                  >
+                    {simulatedReflectionSent ? (
+                      <Check size={13} />
+                    ) : (
+                      <Send size={12} />
+                    )}
+                  </button>
+                </form>
+              </div>
             )}
           </div>
         )}
 
+        {/* 16. ASESMEN FORMATIF (`quiz`) — Tombol Periksa Jawaban Rapi di Dalam Kartu */}
         {b.type === "quiz" && (
-          <div className="p-4 rounded-[24px] space-y-3 bg-white border border-black/[0.08]">
-            {b.title && (
-              <h4 className="font-extrabold text-xs uppercase text-[#ff6422] tracking-wider">
-                {b.title}
-              </h4>
+          <div className="rounded-[24px] p-4.5 mp-card">
+            {renderChapterCardHeader(
+              b.id,
+              b.headingCode,
+              b.title,
+              isNodeCollapsed,
+              "azure"
             )}
-            {b.question && (
-              <p className="text-xs sm:text-sm font-extrabold text-[#141414] leading-relaxed">
-                {b.question}
-              </p>
-            )}
-            <div className="space-y-2">
-              {(b.options || []).map((opt) => {
-                const chosen = previewQuizSelected[b.id] === opt.key;
-                const isCorrect = opt.key === b.correctOption;
-                return (
+
+            {!isNodeCollapsed && (
+              <div className="mt-3 pt-3 mp-divider-t space-y-3">
+                {b.question && b.question.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-question`}
+                    className="text-[12.8px] font-medium leading-[1.6] mp-text-main"
+                  >
+                    {b.question}
+                  </p>
+                )}
+
+                <div className="space-y-2">
+                  {(b.options || []).map((opt) => {
+                    const chosen = previewQuizSelected[b.id] === opt.key;
+                    const isChecked = Boolean(previewQuizChecked[b.id]);
+                    const isCorrect = opt.key === b.correctOption;
+
+                    return (
+                      <button
+                        key={opt.key}
+                        id={`preview-node-${b.id}-subnode-opt-${opt.key}`}
+                        type="button"
+                        onClick={() => {
+                          setPreviewQuizSelected({
+                            ...previewQuizSelected,
+                            [b.id]: opt.key,
+                          });
+                          setPreviewQuizChecked({
+                            ...previewQuizChecked,
+                            [b.id]: false,
+                          });
+                        }}
+                        className={`w-full text-left px-3.5 py-2.5 rounded-[14px] text-[12px] cursor-pointer flex items-center justify-between gap-2 transition-colors ${
+                          chosen
+                            ? isChecked
+                              ? isCorrect
+                                ? "mp-tag-emerald font-semibold"
+                                : "mp-tag-rose font-semibold"
+                              : "mp-tag-orange font-semibold"
+                            : "mp-card-sub mp-text-body"
+                        }`}
+                      >
+                        <span className="leading-snug">
+                          <strong className="font-mono mr-1.5">
+                            {opt.key}.
+                          </strong>
+                          {opt.text}
+                        </span>
+                        {chosen && <Check size={13} className="shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
                   <button
-                    key={opt.key}
                     type="button"
                     onClick={() =>
-                      setPreviewQuizSelected({
-                        ...previewQuizSelected,
-                        [b.id]: opt.key,
+                      setPreviewQuizChecked({
+                        ...previewQuizChecked,
+                        [b.id]: true,
                       })
                     }
-                    className={`w-full text-left px-3.5 py-2.5 text-xs font-semibold transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                      chosen
-                        ? isCorrect
-                          ? "bg-[#ecfdf5] border-2 border-[#10b981] rounded-2xl text-[#065f46] font-bold"
-                          : "sandow-option-card-active font-bold"
-                        : "sandow-option-card"
-                    }`}
+                    className="px-4 py-2 rounded-full text-[11.5px] font-semibold cursor-pointer mp-pill-orange"
                   >
-                    <span>
-                      <strong className="font-mono mr-1.5">{opt.key}.</strong>
-                      {opt.text || `Opsi ${opt.key}`}
-                    </span>
-                    <span className="w-4 h-4 rounded-full border border-current shrink-0 flex items-center justify-center">
-                      {chosen && (
-                        <span className="w-2 h-2 rounded-full bg-current" />
-                      )}
-                    </span>
+                    Periksa Jawaban
                   </button>
-                );
-              })}
-            </div>
-            {previewQuizSelected[b.id] && b.explanation && (
-              <div className="p-3 rounded-2xl text-xs bg-[#141414] text-white">
-                <strong className="text-[#ff6422]">
-                  Kunci ({b.correctOption}):
-                </strong>{" "}
-                {b.explanation}
+                  {previewQuizChecked[b.id] && (
+                    <span className="px-2.5 py-1 text-[10.5px] font-mono font-semibold mp-tag-emerald">
+                      Kunci: {b.correctOption}
+                    </span>
+                  )}
+                </div>
+
+                {previewQuizChecked[b.id] &&
+                  b.explanation &&
+                  b.explanation.trim() !== "" && (
+                    <div
+                      id={`preview-node-${b.id}-subnode-explanation`}
+                      className="p-3 rounded-[14px] text-[11.8px] leading-[1.56] mp-card-sub mp-text-body"
+                    >
+                      {b.explanation}
+                    </div>
+                  )}
               </div>
             )}
           </div>
         )}
 
+        {/* 17. GLOSARIUM (`glossary`) — Baris Bersih dengan Hairline Divider (Tanpa Kotak Dalam) */}
         {b.type === "glossary" && (
-          <div className="p-4 rounded-[24px] bg-white border border-black/[0.08] space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {b.headingCode && b.headingCode.trim() !== "" && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#141414] text-white font-mono text-xs font-extrabold">
-                    {b.headingCode}
-                  </span>
-                )}
-                {b.title && (
-                  <h4 className="font-extrabold text-sm text-[#141414]">
-                    {b.title}
-                  </h4>
-                )}
-              </div>
-              <span className="text-xs font-mono font-bold text-zinc-500">
+          <div className="rounded-[24px] p-4.5 mp-card">
+            {renderChapterCardHeader(
+              b.id,
+              b.headingCode,
+              b.title,
+              isNodeCollapsed,
+              "azure",
+              <span className="px-2 py-0.5 text-[9.5px] font-mono font-semibold mp-tag-orange">
                 {(b.glossaryItems || []).length} Istilah
               </span>
-            </div>
-            <div className="relative">
-              <Search
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400"
-              />
-              <input
-                type="text"
-                value={glossarySearch[b.id] || ""}
-                onChange={(e) =>
-                  setGlossarySearch({
-                    ...glossarySearch,
-                    [b.id]: e.target.value,
-                  })
-                }
-                placeholder="Cari istilah..."
-                className="w-full pl-9 pr-3 py-2.5 rounded-full bg-[#f4f3ef] text-xs outline-none"
-              />
-            </div>
-            <div
-              className={`grid gap-2 ${
-                isTablet768 ? "grid-cols-2" : "grid-cols-1"
-              }`}
-            >
-              {(b.glossaryItems || [])
-                .filter((gi) => {
-                  const q = (glossarySearch[b.id] || "").toLowerCase();
-                  if (!q) return true;
-                  return (
-                    gi.term.toLowerCase().includes(q) ||
-                    gi.definition.toLowerCase().includes(q)
-                  );
-                })
-                .map((gi, gIdx) => (
+            )}
+            {!isNodeCollapsed && (
+              <div className="mt-3 pt-1 mp-divider-t mp-divide-y">
+                {(b.glossaryItems || [])
+                  .filter((gi) => gi.term?.trim() || gi.definition?.trim())
+                  .map((gi, gIdx) => (
+                    <div
+                      key={gIdx}
+                      id={`preview-node-${b.id}-subnode-term-${gIdx}`}
+                      className="py-2.5 text-[12.2px] leading-[1.54]"
+                    >
+                      <strong className="font-semibold block mp-text-orange">
+                        {gi.term}
+                      </strong>
+                      <span className="mp-text-body">{gi.definition}</span>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 18. KOTAK LIPAT (`collapsible`) */}
+        {b.type === "collapsible" && (
+          <div
+            className={
+              isInsideContainer
+                ? "space-y-2"
+                : "rounded-[24px] p-4.5 mp-card space-y-2.5"
+            }
+          >
+            {renderChapterCardHeader(
+              b.id,
+              b.headingCode,
+              b.title,
+              isNodeCollapsed,
+              "orange"
+            )}
+            {!isNodeCollapsed && (
+              <div className="pt-2 mp-divider-t mp-divide-y">
+                {(b.collapsibleItems || []).map((ci, cIdx) => (
                   <div
-                    key={gIdx}
-                    className="p-3 materi-block-glossary-card space-y-0.5"
+                    key={cIdx}
+                    id={`preview-node-${b.id}-subnode-item-${cIdx}`}
+                    className="py-2 text-[12.2px]"
                   >
-                    <span className="text-xs font-extrabold text-[#141414] block">
-                      {gi.term}
-                    </span>
-                    <p className="text-xs text-zinc-600 leading-relaxed">
-                      {gi.definition}
-                    </p>
+                    {ci.label && (
+                      <strong className="font-semibold block mp-text-main">
+                        {ci.label}
+                      </strong>
+                    )}
+                    {ci.text && (
+                      <span className="leading-[1.54] block mt-0.5 mp-text-body">
+                        {ci.text}
+                      </span>
+                    )}
                   </div>
                 ))}
-            </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 19. VIDEO PEMBELAJARAN (`video`) */}
+        {b.type === "video" && b.videoUrl && (
+          <div>
+            {renderYouTubeAttachmentPreview(
+              b.videoUrl,
+              b.title || "",
+              b.value || "",
+              b.id
+            )}
           </div>
         )}
       </div>
     );
   };
 
-  // RENDER BINGKAI UTAMA MOBILE PREVIEW (HEADER DIKUNCI DI DALAM LENGKUNGAN BEZEL HP AGAR TIDAK PERNAH BOCOR KELUAR)
+  // ==========================================================================
+  // 9. BINGKAI UTAMA SIMULATOR HP (1:1 DENGAN FLUTTER TERBARU + BOTTOM DOCK)
+  // ==========================================================================
   const renderStudioLivePreview = () => {
     const viewportClass =
-      previewViewport === 320
-        ? "materi-viewport-320"
-        : previewViewport === 375
-        ? "materi-viewport-375"
-        : previewViewport === 425
+      previewViewport === 440
+        ? "materi-viewport-promax"
+        : previewViewport === 393
         ? "materi-viewport-425"
+        : previewViewport === 320
+        ? "materi-viewport-320"
         : "materi-viewport-768";
 
     const totalAllCount = countTotalBlocksRecursive(contentBlocks);
-    const chapterCount = contentBlocks.filter(
-      (b) => b.type === "section_container"
-    ).length;
+    const chapterCount = Math.max(
+      1,
+      contentBlocks.filter((b) => b.type === "section_container").length
+    );
+
+    const handlePhoneScroll = (e: React.UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight);
+      const pct = Math.min(
+        100,
+        Math.max(0, Math.round((el.scrollTop / maxScroll) * 100))
+      );
+      setPhoneScrollPct(pct);
+    };
+
+    const pjokCategories = ["Semua", "Kebugaran", "TKJI", "Teknik", "FITT"];
+
+    const phoneFilteredMaterials = materials.filter((mat) => {
+      const titleLow = String(mat.unit_name || "").toLowerCase();
+      if (phoneBrowseSearch.trim()) {
+        if (!titleLow.includes(phoneBrowseSearch.toLowerCase())) return false;
+      }
+      if (phoneBrowseCategory === "Semua") return true;
+      if (phoneBrowseCategory === "Kebugaran")
+        return (
+          titleLow.includes("kebugaran") ||
+          titleLow.includes("daya tahan") ||
+          titleLow.includes("konsep")
+        );
+      if (phoneBrowseCategory === "TKJI")
+        return (
+          titleLow.includes("tkji") ||
+          titleLow.includes("imt") ||
+          titleLow.includes("ukur") ||
+          titleLow.includes("analisis")
+        );
+      if (phoneBrowseCategory === "Teknik")
+        return (
+          titleLow.includes("kekuatan") ||
+          titleLow.includes("kelenturan") ||
+          titleLow.includes("gerak") ||
+          titleLow.includes("keterampilan")
+        );
+      if (phoneBrowseCategory === "FITT")
+        return (
+          titleLow.includes("fitt") ||
+          titleLow.includes("strategi") ||
+          titleLow.includes("program")
+        );
+      return true;
+    });
+
+    const videoCategories = Array.from(
+      new Set([
+        "Semua",
+        ...practiceVideos
+          .map((v) => String(v.category || "").trim())
+          .filter(Boolean),
+      ])
+    );
+
+    const phoneFilteredVideos = practiceVideos.filter((v) => {
+      if (phoneVideoCategory === "Semua") return true;
+      return String(v.category || "").trim() === phoneVideoCategory;
+    });
+
+    const granularFilterTabs: {
+      key: GranularPreviewFilter;
+      label: string;
+    }[] = [
+      { key: "all", label: `Semua (${contentBlocks.length})` },
+      { key: "text", label: "Teks" },
+      { key: "table", label: "Tabel" },
+      { key: "image", label: "Gambar" },
+      { key: "formula", label: "Rumus" },
+      { key: "procedure", label: "Prosedur" },
+      { key: "case_fitt", label: "Kasus" },
+      { key: "evaluation", label: "Refleksi & Soal" },
+      { key: "glossary", label: "Glosarium" },
+    ];
+
+    const hasAnyClosedChapters = Object.keys(previewCollapsedNodes).length > 0;
 
     return (
-      <div className="w-full h-full flex flex-col rounded-[2rem] overflow-hidden edufit-card-primary shadow-xl border border-hairline">
-        <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-hairline edufit-card-secondary shrink-0">
-          <div className="flex items-center gap-1.5">
+      <div className="w-full h-full flex flex-col rounded-[26px] overflow-hidden edufit-card-primary shadow-xl border border-hairline">
+        {/* TOP BAR KENDALI SIMULATOR ADMIN */}
+        <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-hairline edufit-card-secondary shrink-0">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setPreviewStage("overview")}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer transition-all ${
+              className={`px-2.5 py-1 rounded-xl text-[10px] font-bold cursor-pointer ${
                 previewStage === "overview" ? "seg-btn-active" : "seg-btn-idle"
               }`}
             >
-              1. Menu
+              Pustaka ({materials.length})
             </button>
             <button
               type="button"
               onClick={() => setPreviewStage("detail")}
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer transition-all ${
+              className={`px-2.5 py-1 rounded-xl text-[10px] font-bold cursor-pointer ${
                 previewStage === "detail" ? "seg-btn-active" : "seg-btn-idle"
               }`}
             >
-              2. Isi Materi
-            </button>
-            <button
-              type="button"
-              onClick={() => setAutoSyncPreviewScroll(!autoSyncPreviewScroll)}
-              className={`px-2.5 py-1.5 rounded-xl text-[10px] font-mono font-bold cursor-pointer transition-all ${
-                autoSyncPreviewScroll
-                  ? "badge-tint-emerald"
-                  : "edufit-surface-subtle opacity-60"
-              }`}
-            >
-              {autoSyncPreviewScroll ? "Auto-Scroll: ON" : "Auto-Scroll: OFF"}
+              Isi Materi
             </button>
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl edufit-surface-subtle">
+          <div className="flex items-center gap-1 p-0.5 rounded-xl edufit-surface-subtle">
+            <button
+              type="button"
+              onClick={() => setPreviewPhoneDark(!previewPhoneDark)}
+              className={`px-2 py-1 rounded-lg text-[9.5px] font-bold flex items-center gap-1 cursor-pointer ${
+                !previewPhoneDark ? "seg-btn-active" : "seg-btn-idle"
+              }`}
+              title="Ubah Tema Layar HP (Light / Dark)"
+            >
+              {previewPhoneDark ? <Moon size={10} /> : <Sun size={10} />}
+              <span>{previewPhoneDark ? "Dark" : "Light"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setPreviewTextAlign(
+                  previewTextAlign === "left" ? "justify" : "left"
+                )
+              }
+              className={`px-2 py-1 rounded-lg text-[9.5px] font-bold flex items-center gap-1 cursor-pointer ${
+                previewTextAlign === "justify"
+                  ? "seg-btn-active"
+                  : "seg-btn-idle"
+              }`}
+            >
+              {previewTextAlign === "justify" ? (
+                <AlignJustify size={10} />
+              ) : (
+                <AlignLeft size={10} />
+              )}
+              <span>{previewTextAlign === "justify" ? "Justify" : "Kiri"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPreviewParagraphIndent(!previewParagraphIndent)}
+              className={`px-2 py-1 rounded-lg text-[9.5px] font-bold flex items-center gap-1 cursor-pointer ${
+                previewParagraphIndent ? "seg-btn-active" : "seg-btn-idle"
+              }`}
+            >
+              <Indent size={10} />
+              <span>Indent</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-0.5 p-0.5 rounded-xl edufit-surface-subtle">
             {(
               [
+                { w: 440, label: "Pro Max" },
+                { w: 393, label: "393" },
                 { w: 320, label: "320" },
-                { w: 375, label: "375" },
-                { w: 425, label: "425" },
-                { w: 768, label: "Penuh" },
+                { w: 768, label: "768" },
               ] as const
             ).map((bp) => (
               <button
                 key={bp.w}
                 type="button"
                 onClick={() => setPreviewViewport(bp.w)}
-                className={`py-1 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer transition-all ${
-                  previewViewport === bp.w
-                    ? "telemetry-bar-forest"
-                    : "seg-btn-idle"
+                className={`py-1 px-2 rounded-lg text-[9px] font-bold font-mono cursor-pointer ${
+                  previewViewport === bp.w ? "seg-btn-active" : "seg-btn-idle"
                 }`}
               >
                 {bp.label}
@@ -5121,216 +5912,704 @@ export default function MateriPage() {
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-hidden flex items-center justify-center p-3 materi-device-stage">
+        {/* PANGGUNG LAYAR HP (1:1 FLUTTER MOBILE TERBARU) */}
+        <div
+          style={{ padding: "8px" }}
+          className="flex-1 min-h-0 overflow-hidden flex items-stretch justify-center materi-device-stage relative"
+        >
           <div
-            className={`materi-device-viewport ${viewportClass} h-full max-h-full flex flex-col overflow-hidden isolate relative`}
+            style={{ height: "100%", maxHeight: "100%" }}
+            className={`materi-device-viewport ${viewportClass} edufit-mobile-preview ${
+              !previewPhoneDark ? "is-light" : ""
+            } h-full max-h-full flex flex-col overflow-hidden isolate relative mp-canvas-surface`}
           >
-            {previewStage === "overview" ? (
-              <div className="materi-phone-screen flex-1 min-h-0 overflow-y-auto pb-8 px-4 pt-4 space-y-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-[11px] font-semibold text-zinc-500">
-                      Siap belajar hari ini
-                    </p>
-                    <h2 className="text-lg font-black tracking-tight text-[#141414]">
-                      Halo, Siswa Kelas {activeGrade}!
-                    </h2>
-                  </div>
-                  <div className="w-9 h-9 rounded-full bg-white border border-black/[0.08] flex items-center justify-center shadow-2xs">
-                    <Search size={15} />
-                  </div>
-                </div>
+            {/* STATUS BAR BERSIH (TANPA DYNAMIC ISLAND DUPLIKAT) */}
+            <div className="shrink-0 w-full px-5 pt-2.5 pb-1 flex items-center justify-between z-20 select-none mp-bar">
+              <span className="text-[11px] font-semibold font-mono tracking-tight mp-text-main">
+                16.15
+              </span>
+              <div className="flex items-center gap-1.5 mp-text-main opacity-80">
+                <Signal size={11} strokeWidth={2.2} />
+                <Wifi size={11} strokeWidth={2.2} />
+                <BatteryCharging size={13} strokeWidth={2.2} />
+              </div>
+            </div>
 
+            {/* LAYAR 1: PUSTAKA MATERI (SELARAS DASHBOARD / PROFIL / RAPOR) */}
+            {previewStage === "overview" ? (
+              <>
                 <div
-                  onClick={() => setPreviewStage("detail")}
-                  className="relative rounded-[28px] overflow-hidden bg-[#141414] text-white h-52 cursor-pointer group shadow-lg"
+                  ref={previewScrollContainerRef}
+                  onScroll={handlePhoneScroll}
+                  className="materi-phone-screen flex-1 min-h-0 overflow-y-auto pb-6 px-4.5 pt-2 space-y-5"
                 >
-                  {imageUrl && (
-                    <img
-                      src={imageUrl}
-                      alt={unitName}
-                      className="w-full h-full object-cover opacity-65 group-hover:scale-105 transition-transform duration-500"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent p-5 flex flex-col justify-between">
+                  {/* Top Header (Identik dengan Profil & Pengaturan) */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="text-[20px] font-semibold tracking-tight leading-tight mp-text-main">
+                        Pustaka Materi
+                      </h2>
+                      <p className="text-[12px] font-light mp-text-muted mt-0.5">
+                        Kelas {activeGrade} · PJOK Fase{" "}
+                        {activeGrade === 10 ? "E" : "F"}
+                      </p>
+                    </div>
+                    <span className="px-3 py-1 text-[11px] font-semibold mp-tag-orange shrink-0">
+                      Fase {activeGrade === 10 ? "E" : "F"}
+                    </span>
+                  </div>
+
+                  {/* Hero Metrik Ringkas Langsung di Kanvas (Identik Dashboard & Rapor) */}
+                  <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="px-3 py-1 rounded-full text-[10px] font-bold bg-white/20 backdrop-blur-md text-white">
-                        Kelas {activeGrade} · Aktif
+                      <span className="text-[13px] mp-text-sub">
+                        Katalog Pembelajaran
+                      </span>
+                      <span className="text-[12px] font-medium mp-text-orange">
+                        {materials.length} Unit Aktif
                       </span>
                     </div>
-                    <div className="flex items-end justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="text-base font-extrabold text-white line-clamp-2 leading-snug">
-                          {unitName || "Judul Unit Pembelajaran"}
-                        </h3>
-                        <p className="text-[11px] text-zinc-300 mt-1 font-mono">
-                          ~{estimatedReadMinutes} mnt · {totalAllCount} Bagian
-                        </p>
-                      </div>
-                      <div className="w-11 h-11 rounded-full sandow-orange-badge flex items-center justify-center shrink-0">
-                        <Play size={16} fill="currentColor" />
-                      </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[44px] font-light font-mono tracking-tight leading-none mp-text-main">
+                        {materials.length}
+                      </span>
+                      <span className="text-[14px] font-light mp-text-sub">
+                        unit · {practiceVideos.length} video praktik
+                      </span>
+                    </div>
+
+                    {/* 2 Action Pills (Identik Materi | Rapor di Dashboard) */}
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setPhoneCatalogTab("units")}
+                        className={`h-11 rounded-full text-[12.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                          phoneCatalogTab === "units"
+                            ? "mp-pill-orange"
+                            : "mp-card mp-text-sub"
+                        }`}
+                      >
+                        <BookOpen size={14} />
+                        <span>Modul ({materials.length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPhoneCatalogTab("videos")}
+                        className={`h-11 rounded-full text-[12.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                          phoneCatalogTab === "videos"
+                            ? "mp-pill-azure"
+                            : "mp-card mp-text-sub"
+                        }`}
+                      >
+                        <Play size={14} />
+                        <span>Video ({practiceVideos.length})</span>
+                      </button>
                     </div>
                   </div>
+
+                  {phoneCatalogTab === "videos" ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                        {videoCategories.map((cat) => {
+                          const active = phoneVideoCategory === cat;
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => setPhoneVideoCategory(cat)}
+                              className={`px-3.5 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                                active
+                                  ? "mp-pill-azure"
+                                  : "mp-card mp-text-sub"
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {phoneFilteredVideos.length === 0 ? (
+                        <div className="rounded-[24px] p-6 text-center mp-card">
+                          <p className="text-xs mp-text-sub">
+                            Belum ada video panduan pada kategori ini.
+                          </p>
+                        </div>
+                      ) : (
+                        phoneFilteredVideos.map((v) => (
+                          <div
+                            key={v.id}
+                            className="rounded-[24px] p-4.5 space-y-2.5 mp-card"
+                          >
+                            <span className="inline-block px-2.5 py-0.5 text-[10px] font-semibold mp-tag-azure">
+                              {v.category || "Umum"} ·{" "}
+                              {v.duration_label || "3-5 Menit"}
+                            </span>
+                            <h4 className="text-[14px] font-semibold leading-snug mp-text-main">
+                              {v.title}
+                            </h4>
+                            {v.technique_steps && (
+                              <p className="text-[12px] leading-relaxed mp-text-body line-clamp-3">
+                                {v.technique_steps}
+                              </p>
+                            )}
+                            <div className="grid grid-cols-2 gap-2 pt-1">
+                              {v.video_url && (
+                                <a
+                                  href={v.video_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="py-2 rounded-full text-[11.5px] font-semibold flex items-center justify-center gap-1.5 mp-card-sub mp-text-main"
+                                >
+                                  <Play size={11} className="mp-text-azure" />
+                                  Tonton
+                                </a>
+                              )}
+                              <span
+                                className={`py-2 rounded-full text-[11.5px] font-semibold flex items-center justify-center gap-1.5 mp-pill-orange ${
+                                  !v.video_url ? "col-span-2" : ""
+                                }`}
+                              >
+                                <Check size={11} /> Catat Jurnal
+                              </span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {/* Bilah Pencarian & Filter Kategori Ramping */}
+                      <div className="space-y-2.5">
+                        <div className="px-4 py-2.5 rounded-full flex items-center gap-2.5 mp-input-box">
+                          <Search size={14} className="mp-text-muted shrink-0" />
+                          <input
+                            type="text"
+                            value={phoneBrowseSearch}
+                            onChange={(e) =>
+                              setPhoneBrowseSearch(e.target.value)
+                            }
+                            placeholder={`Cari unit Kelas ${activeGrade}...`}
+                            className="flex-1 bg-transparent text-[12.2px] outline-none mp-text-main"
+                          />
+                          {phoneBrowseSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setPhoneBrowseSearch("")}
+                              className="mp-text-muted cursor-pointer"
+                            >
+                              <X size={13} />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                          {pjokCategories.map((cat) => {
+                            const active = phoneBrowseCategory === cat;
+                            return (
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setPhoneBrowseCategory(cat)}
+                                className={`px-3.5 py-1.5 rounded-full text-[11px] font-medium whitespace-nowrap cursor-pointer transition-all ${
+                                  active
+                                    ? "mp-pill-orange font-semibold"
+                                    : "mp-card mp-text-sub"
+                                }`}
+                              >
+                                {cat === "TKJI" ? "TKJI & IMT" : cat}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Daftar Unit Bersih dalam 1 Kartu Putih Terpadu (Identik Profil & Pengaturan) */}
+                      <div className="rounded-[26px] p-4.5 mp-card space-y-2">
+                        <div className="flex items-center justify-between pb-1">
+                          <span className="text-[14.5px] font-semibold mp-text-main">
+                            Daftar Unit ({phoneFilteredMaterials.length})
+                          </span>
+                          {phoneBrowseCategory !== "Semua" && (
+                            <button
+                              type="button"
+                              onClick={() => setPhoneBrowseCategory("Semua")}
+                              className="text-[11px] font-semibold mp-text-orange cursor-pointer"
+                            >
+                              Semua
+                            </button>
+                          )}
+                        </div>
+
+                        {phoneFilteredMaterials.length === 0 ? (
+                          <p className="py-6 text-center text-xs mp-text-muted">
+                            Tidak ada unit materi yang cocok.
+                          </p>
+                        ) : (
+                          <div className="mp-divide-y">
+                            {phoneFilteredMaterials.map((mat, mIdx) => {
+                              const isSelected =
+                                activePreviewMaterialInList?.id === mat.id;
+                              const cached = parsedMaterialsCache[mat.id] || {
+                                totalParts: 4,
+                                chapters: 2,
+                              };
+                              const readCnt =
+                                completedProgressByMaterialMap[mat.id] || 0;
+
+                              return (
+                                <div
+                                  key={mat.id}
+                                  onClick={() =>
+                                    handleSelectMaterialForLivePreview(
+                                      mat,
+                                      true
+                                    )
+                                  }
+                                  className="py-3.5 flex items-center gap-3 cursor-pointer group"
+                                >
+                                  <div
+                                    className={`w-12 h-12 rounded-[15px] flex items-center justify-center font-mono font-semibold text-xs overflow-hidden relative shrink-0 ${
+                                      isSelected
+                                        ? "mp-pill-orange"
+                                        : "mp-tag-orange"
+                                    }`}
+                                  >
+                                    {isValidMobileImageUrl(mat.image_url) && (
+                                      <img
+                                        src={mat.image_url}
+                                        alt={mat.unit_name}
+                                        onError={(e) => {
+                                          (
+                                            e.currentTarget as HTMLImageElement
+                                          ).style.display = "none";
+                                        }}
+                                        className="w-full h-full object-cover absolute inset-0"
+                                      />
+                                    )}
+                                    <span>U{mIdx + 1}</span>
+                                  </div>
+
+                                  <div className="min-w-0 flex-1">
+                                    <h4 className="text-[13px] font-semibold leading-snug line-clamp-2 mp-text-main">
+                                      {mat.unit_name}
+                                    </h4>
+                                    <p className="text-[11px] mp-text-muted mt-0.5 truncate">
+                                      {cached.chapters} Bab ·{" "}
+                                      {cached.totalParts} Bagian · {readCnt}{" "}
+                                      Siswa
+                                    </p>
+                                  </div>
+
+                                  <ChevronRight
+                                    size={16}
+                                    className="mp-text-muted shrink-0 group-hover:translate-x-0.5 transition-transform"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
-              </div>
+
+                {/* BOTTOM NAVIGATION BAR 1:1 MOBILE EDUFIT (Beranda | Belajar | Latihan | Profil) */}
+                <div className="shrink-0 w-full px-3 pt-2 pb-2.5 rounded-t-[22px] mp-bottom-nav grid grid-cols-4 items-center text-center select-none">
+                  {[
+                    { label: "Beranda", icon: Home, active: false },
+                    { label: "Belajar", icon: BookOpen, active: true },
+                    { label: "Latihan", icon: Dumbbell, active: false },
+                    { label: "Profil", icon: User, active: false },
+                  ].map((nav) => {
+                    const NavIcon = nav.icon;
+                    return (
+                      <div
+                        key={nav.label}
+                        className="flex flex-col items-center gap-0.5"
+                      >
+                        <div
+                          className={`w-11 h-7 rounded-full flex items-center justify-center ${
+                            nav.active
+                              ? "mp-bottom-nav-pill"
+                              : "mp-text-muted"
+                          }`}
+                        >
+                          <NavIcon size={16} strokeWidth={2} />
+                        </div>
+                        <span
+                          className={`text-[10px] font-medium ${
+                            nav.active
+                              ? "mp-bottom-nav-active-label font-semibold"
+                              : "mp-text-muted"
+                          }`}
+                        >
+                          {nav.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
             ) : (
+              /* LAYAR 2: RUANG BACA CLEAN EDITORIAL (1 BARIS HEADER + 1 GARIS PROGRES) */
               <>
-                {/* HEADER ATAS TETAP DI DALAM BEZEL HP (TIDAK BOCOR KELUAR SUDUT LENGKUNG) */}
-                <div className="shrink-0 w-full bg-[#f7f6f2] px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-2 border-b border-black/[0.06] z-20">
+                <div className="shrink-0 w-full px-4 pt-1 pb-2.5 flex items-center gap-2.5 z-20 mp-bar">
                   <button
                     type="button"
                     onClick={() => setPreviewStage("overview")}
-                    className="w-8 h-8 rounded-full bg-white border border-black/[0.08] text-[#141414] flex items-center justify-center cursor-pointer shrink-0 shadow-2xs"
+                    className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 mp-circle-btn"
+                    title="Kembali ke Pustaka"
                   >
-                    <ChevronLeft size={16} />
+                    <ChevronLeft size={17} />
                   </button>
-                  <span className="text-xs font-extrabold text-[#141414] truncate px-1 flex-1 text-center">
-                    {unitName || "Modul Pembelajaran"}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-full bg-[#141414] text-white text-[10px] font-mono font-bold shrink-0">
-                    K{activeGrade}
-                  </span>
+
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[13.5px] font-semibold truncate block mp-text-main leading-tight">
+                      {unitName || "Isi Materi"}
+                    </span>
+                    <span className="text-[10.8px] mp-text-muted block mt-0.5 truncate">
+                      Kelas {activeGrade} · {phoneScrollPct}% dibaca
+                      {previewSectionFilter !== "all"
+                        ? ` · Filter aktif`
+                        : ""}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhoneIslandExpanded(!phoneIslandExpanded)
+                    }
+                    className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 ${
+                      phoneIslandExpanded
+                        ? "mp-pill-orange"
+                        : "mp-circle-btn"
+                    }`}
+                    title="Pengaturan Baca & Lompat Bab"
+                  >
+                    {phoneIslandExpanded ? (
+                      <X size={15} />
+                    ) : (
+                      <Sliders size={15} />
+                    )}
+                  </button>
                 </div>
 
-                {/* KONTAINER SCROLL ISI MATERI DI BAWAH HEADER */}
+                {/* Single Clean 2.5px Progress Line */}
+                <div className="shrink-0 w-full h-[2.5px] mp-track-bg">
+                  <div
+                    className="h-full bg-[#FF6B00] transition-all duration-150"
+                    style={{ width: `${Math.max(4, phoneScrollPct)}%` }}
+                  />
+                </div>
+
+                {/* Popover Pengaturan Baca, Filter, & Lompat Bab (Terbuka hanya saat diklik) */}
+                {phoneIslandExpanded && (
+                  <div className="mx-4 mt-2.5 mb-1 p-4 rounded-[22px] mp-card shadow-xl z-30 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-semibold mp-text-main">
+                        Pengaturan Baca &amp; Navigasi
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (hasAnyClosedChapters) {
+                            setPreviewCollapsedNodes({});
+                          } else {
+                            const map: Record<string, boolean> = {};
+                            contentBlocks.forEach((b) => {
+                              map[b.id] = true;
+                            });
+                            setPreviewCollapsedNodes(map);
+                          }
+                        }}
+                        className="text-[11px] font-semibold mp-text-orange cursor-pointer"
+                      >
+                        {hasAnyClosedChapters
+                          ? "Buka Semua Bab"
+                          : "Lipat Semua Bab"}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewTextAlign(
+                            previewTextAlign === "left" ? "justify" : "left"
+                          )
+                        }
+                        className={`flex-1 py-2 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                          previewTextAlign === "justify"
+                            ? "mp-pill-azure"
+                            : "mp-card-sub mp-text-sub"
+                        }`}
+                      >
+                        {previewTextAlign === "justify" ? (
+                          <AlignJustify size={12} />
+                        ) : (
+                          <AlignLeft size={12} />
+                        )}
+                        <span>
+                          {previewTextAlign === "justify"
+                            ? "Rata Kiri-Kanan"
+                            : "Rata Kiri"}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewParagraphIndent(!previewParagraphIndent)
+                        }
+                        className={`flex-1 py-2 rounded-full text-[11px] font-semibold cursor-pointer ${
+                          previewParagraphIndent
+                            ? "mp-pill-azure"
+                            : "mp-card-sub mp-text-sub"
+                        }`}
+                      >
+                        Indentasi: {previewParagraphIndent ? "Aktif" : "Mati"}
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider mp-text-muted block">
+                        Lompat Bab ({contentBlocks.length})
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {contentBlocks.map((blk, bIdx) => (
+                          <button
+                            key={blk.id}
+                            type="button"
+                            onClick={() => {
+                              setPhoneIslandExpanded(false);
+                              setPreviewSectionFilter("all");
+                              scrollPreviewToBlock(
+                                blk.id,
+                                undefined,
+                                false,
+                                blk.headingCode || `#${bIdx + 1}`
+                              );
+                            }}
+                            className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold font-mono cursor-pointer ${
+                              activeFocusedBlockId === blk.id
+                                ? "mp-pill-orange"
+                                : "mp-card-sub mp-text-main"
+                            }`}
+                          >
+                            {blk.headingCode || `#${bIdx + 1}`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider mp-text-muted block">
+                        Filter Konten
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {granularFilterTabs.map((tab) => (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            onClick={() => {
+                              setPreviewSectionFilter(tab.key);
+                              setPhoneIslandExpanded(false);
+                            }}
+                            className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold cursor-pointer ${
+                              previewSectionFilter === tab.key
+                                ? "mp-pill-orange"
+                                : "mp-card-sub mp-text-sub"
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Konten Bacaan Editorial */}
                 <div
                   ref={previewScrollContainerRef}
+                  onScroll={handlePhoneScroll}
                   className="materi-phone-screen flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-10"
                 >
                   <div
                     className={`${
-                      isCompact320 ? "px-2.5" : "px-3.5"
-                    } pt-3 space-y-3.5`}
+                      isCompact320 ? "px-3" : "px-4"
+                    } pt-3.5 space-y-3.5`}
                   >
-                    <div className="rounded-[24px] overflow-hidden bg-[#141414] text-white shadow-md">
-                      <div className="relative h-36 w-full bg-zinc-900">
-                        {imageUrl ? (
+                    {/* Hero Unit Adaptif (Putih Bersih di Light Mode, Obsidian di Dark Mode) */}
+                    <div
+                      id="preview-node-hero-cover"
+                      className="rounded-[24px] overflow-hidden mp-hero-adaptive"
+                    >
+                      {isValidMobileImageUrl(imageUrl) && (
+                        <div className="relative h-40 w-full mp-card-sub">
                           <img
                             src={imageUrl}
                             alt="Sampul"
-                            className="w-full h-full object-cover opacity-80"
+                            onError={(e) => {
+                              (
+                                e.currentTarget as HTMLImageElement
+                              ).style.display = "none";
+                            }}
+                            className="w-full h-full object-cover"
                           />
-                        ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center text-center p-4">
-                            <AlertCircle
-                              size={20}
-                              className="text-[#ff6422] mb-1"
-                            />
-                            <p className="text-xs font-bold text-white">
-                              Sampul Unit Belum Diisi
-                            </p>
-                          </div>
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent" />
-                      </div>
-                      <div className="p-4 pt-1 space-y-3">
-                        <h2 className="text-sm sm:text-base font-extrabold leading-snug text-white">
+                        </div>
+                      )}
+
+                      <div className="p-4.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 text-[10px] font-semibold mp-tag-orange">
+                            Fase {activeGrade === 10 ? "E" : "F"} · Kelas{" "}
+                            {activeGrade}
+                          </span>
+                          <span className="text-[11px] font-mono mp-text-muted">
+                            ~{estimatedReadMinutes} mnt baca
+                          </span>
+                        </div>
+                        <h2 className="text-[16px] font-semibold leading-snug tracking-tight mp-text-main">
                           {unitName || "Judul Unit Pembelajaran"}
                         </h2>
-                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-center">
-                          <div>
-                            <div className="flex justify-center text-[#ff6422] mb-0.5">
-                              <Flame size={13} fill="currentColor" />
-                            </div>
-                            <div className="text-sm font-black font-mono">
-                              {totalAllCount}
-                            </div>
-                            <div className="text-[10px] text-zinc-400">
-                              Bagian
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex justify-center text-[#2563eb] mb-0.5">
-                              <Target size={13} />
-                            </div>
-                            <div className="text-sm font-black font-mono">
-                              {Math.max(1, chapterCount)}
-                            </div>
-                            <div className="text-[10px] text-zinc-400">
-                              Bab Utama
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex justify-center text-rose-500 mb-0.5">
-                              <Heart size={13} fill="currentColor" />
-                            </div>
-                            <div className="text-sm font-black font-mono">
-                              ~{estimatedReadMinutes}m
-                            </div>
-                            <div className="text-[10px] text-zinc-400">
-                              Durasi Baca
-                            </div>
-                          </div>
-                        </div>
+                        <p className="text-[11.5px] mp-text-sub">
+                          {chapterCount} Bab Utama · {totalAllCount} Bagian
+                          Materi
+                        </p>
                       </div>
                     </div>
 
-                    {/* FILTER PILLS */}
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-                      {[
-                        { k: "all", l: `Semua (${contentBlocks.length})` },
-                        { k: "materi", l: "Konsep & Bab" },
-                        { k: "media", l: "Prosedur & Tabel" },
-                        { k: "interaktif", l: "Rumus & Evaluasi" },
-                      ].map((tab) => (
+                    {previewSectionFilter !== "all" && (
+                      <div className="flex items-center justify-between px-3.5 py-2 rounded-full mp-tag-orange text-[11px] font-semibold">
+                        <span>
+                          Filter:{" "}
+                          {granularFilterTabs.find(
+                            (t) => t.key === previewSectionFilter
+                          )?.label || previewSectionFilter}
+                        </span>
                         <button
-                          key={tab.k}
                           type="button"
-                          onClick={() => setPreviewSectionFilter(tab.k as any)}
-                          className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap cursor-pointer transition-all ${
-                            previewSectionFilter === tab.k
-                              ? "materi-pill-orange-active"
-                              : "materi-pill-idle"
-                          }`}
+                          onClick={() => setPreviewSectionFilter("all")}
+                          className="underline cursor-pointer"
                         >
-                          {tab.l}
+                          Reset
                         </button>
-                      ))}
-                    </div>
+                      </div>
+                    )}
 
-                    {mediaUrl && (
+                    {mediaUrl && previewSectionFilter === "all" && (
                       <div>
                         {renderYouTubeAttachmentPreview(
                           mediaUrl,
                           "Video Pengantar Unit",
-                          "Tautan video pengantar pembelajaran",
+                          "",
                           "intro_hero_video"
                         )}
                       </div>
                     )}
 
-                    {/* DAFTAR BLOK MATERI */}
-                    <div className="space-y-3.5 pb-4">
-                      {filteredPreviewBlocks.map((b, idx) =>
-                        renderPreviewBlockNode(b, idx, false)
-                      )}
-                    </div>
+                    {filteredPreviewBlocks.length === 0 ? (
+                      <div className="rounded-[24px] p-6 text-center space-y-2.5 mp-card">
+                        <p className="text-xs font-medium mp-text-main">
+                          Belum ada bagian pada filter ini.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewSectionFilter("all")}
+                          className="px-4 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer mp-pill-orange"
+                        >
+                          Tampilkan Semua
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3.5 pb-4">
+                        {filteredPreviewBlocks.map((b, idx) =>
+                          renderPreviewBlockNode(b, idx, false)
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </>
             )}
           </div>
+
+          {/* TOMBOL GULIR MANUAL & AUTO-SCROLL */}
+          <div className="absolute right-3 bottom-5 z-40 flex flex-col items-center gap-1.5 p-1.5 rounded-full bg-[#18181b]/90 text-white shadow-xl backdrop-blur-md border border-white/15">
+            <button
+              type="button"
+              onClick={() => handleManualPhoneScroll("top")}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              title="Ke Paling Atas"
+            >
+              <ChevronsUp size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleManualPhoneScroll("up")}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              title="Gulir Naik"
+            >
+              <ChevronUp size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoSyncPreviewScroll(!autoSyncPreviewScroll)}
+              className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer text-[8px] font-mono font-bold ${
+                autoSyncPreviewScroll
+                  ? "bg-gradient-to-br from-[#FF831F] to-[#FF6B00] text-white"
+                  : "bg-white/15 text-white/60"
+              }`}
+              title={
+                autoSyncPreviewScroll
+                  ? "Gulir Otomatis Aktif (Klik untuk Matikan)"
+                  : "Gulir Otomatis Mati (Klik untuk Aktifkan)"
+              }
+            >
+              AUTO
+            </button>
+            <button
+              type="button"
+              onClick={() => handleManualPhoneScroll("down")}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              title="Gulir Turun"
+            >
+              <ChevronDown size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleManualPhoneScroll("bottom")}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              title="Ke Paling Bawah"
+            >
+              <ChevronsDown size={14} />
+            </button>
+          </div>
         </div>
 
+        {/* LIGHTBOX PERBESAR GAMBAR */}
         <AnimatePresence>
           {zoomedImageUrl && (
             <div
               onClick={() => setZoomedImageUrl(null)}
-              className="fixed inset-0 z-[140] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out"
+              className="fixed inset-0 z-[140] bg-black/88 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out"
             >
               <div className="relative max-w-3xl w-full">
                 <button
                   type="button"
                   onClick={() => setZoomedImageUrl(null)}
-                  className="absolute -top-11 right-0 px-3 py-1.5 rounded-xl bg-white text-black text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  className="absolute -top-11 right-0 px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer bg-gradient-to-br from-[#FF831F] to-[#FF6B00] text-white shadow-lg"
                 >
                   <X size={14} /> Tutup Gambar
                 </button>
                 <img
                   src={zoomedImageUrl}
                   alt="Perbesar Gambar"
-                  className="w-full max-h-[82vh] object-contain rounded-2xl bg-white p-2"
+                  className="w-full max-h-[82vh] object-contain rounded-2xl bg-[#161619] p-2"
                 />
               </div>
             </div>
@@ -5340,4152 +6619,4242 @@ export default function MateriPage() {
     );
   };
 
-  // === AKHIR BAGIAN 2A (Lanjut Bagian 2B Penutup tepat di bawah baris ini) ===
+  // ==========================================================================
+  // 10. EDITOR UNIVERSAL BLOCK TREE (ADMIN COOL ARCHITECTURAL EMERALD)
+  // ==========================================================================
+  const renderPointStyleSelector = (
+    currentStyle: SubPointStyle | undefined,
+    onSelectStyle: (style: SubPointStyle) => void
+  ) => {
+    const activeStyle = currentStyle || "alpha_lower";
+    return (
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl edufit-surface-subtle">
+        <span className="text-[10px] font-bold uppercase opacity-60 px-2">
+          Penomoran:
+        </span>
+        {POINT_STYLE_OPTIONS.map((opt) => {
+          const active = activeStyle === opt.key;
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectStyle(opt.key);
+              }}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono cursor-pointer ${
+                active ? "seg-btn-active shadow-2xs" : "seg-btn-idle"
+              }`}
+              title={opt.label}
+            >
+              {opt.sample}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
 
-  // === AWAL BAGIAN 2B PENUTUP (Tempel tepat di bawah AKHIR BAGIAN 2A — SELESAI) ===
+  const renderBulkConverterBox = (
+    helperKey: string,
+    buttonText: string,
+    helperTitle: string,
+    placeholderText: string,
+    onApplyBulkText: (rawText: string) => void
+  ) => {
+    const isOpen = openBulkHelperKey === helperKey;
+    const bufferVal = bulkPasteBuffer[helperKey] || "";
 
-  const renderBlockFieldsEditor = (block: ContentBlock) => (
-    <div
-      onFocusCapture={() => scrollPreviewToBlock(block.id)}
-      onClick={() => scrollPreviewToBlock(block.id)}
-      className="space-y-4"
-    >
-      {/* 1. BLOK A: IDENTITAS & TUJUAN PEMBELAJARAN (CP/TP) */}
-      {block.type === "cp_tp" && (
-        <div className="space-y-3.5">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div>
-              <label className="text-xs font-bold uppercase opacity-65 block mb-1">
-                Kode Blok (Opsional)
-              </label>
-              <input
-                type="text"
-                value={block.headingCode ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { headingCode: e.target.value })
-                }
-                placeholder="A (Atau kosongkan)"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-              />
-            </div>
-            <div className="sm:col-span-3">
-              <label className="text-xs font-bold uppercase opacity-65 block mb-1">
-                Judul Blok Identitas (Bisa Dikosongkan)
-              </label>
-              <input
-                type="text"
-                value={block.title ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { title: e.target.value })
-                }
-                placeholder="Identitas dan Tujuan Pembelajaran"
-                className="w-full px-4 py-2.5 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-              />
-            </div>
-          </div>
+    return (
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpenBulkHelperKey(isOpen ? null : helperKey);
+          }}
+          className={`px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer ${
+            isOpen ? "btn-role-primary" : "badge-tint-role"
+          }`}
+        >
+          <ClipboardPaste size={12} />
+          <span>{isOpen ? `Tutup ${buttonText}` : buttonText}</span>
+        </button>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl edufit-surface-subtle space-y-1.5">
-              <input
-                type="text"
-                value={block.cpMainLabel ?? "1. Elemen CP Utama"}
-                onChange={(e) =>
-                  updateBlock(block.id, { cpMainLabel: e.target.value })
-                }
-                placeholder="Label (Kosongkan jika tidak perlu)"
-                className="w-full px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase outline-none edufit-card-primary"
-              />
-              <input
-                type="text"
-                value={block.cpMain ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { cpMain: e.target.value })
-                }
-                placeholder="Isi Elemen CP Utama (Kosongkan untuk menyembunyikan)"
-                className="w-full px-3 py-2 rounded-lg text-sm font-semibold outline-none edufit-card-primary"
-              />
-            </div>
-
-            <div className="p-3 rounded-xl edufit-surface-subtle space-y-1.5">
-              <input
-                type="text"
-                value={block.cpSupportLabel ?? "2. Elemen Pendukung"}
-                onChange={(e) =>
-                  updateBlock(block.id, { cpSupportLabel: e.target.value })
-                }
-                placeholder="Label (Kosongkan jika tidak perlu)"
-                className="w-full px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase outline-none edufit-card-primary"
-              />
-              <input
-                type="text"
-                value={block.cpSupport ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { cpSupport: e.target.value })
-                }
-                placeholder="Isi Elemen Pendukung (Kosongkan untuk menyembunyikan)"
-                className="w-full px-3 py-2 rounded-lg text-sm font-semibold outline-none edufit-card-primary"
-              />
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl edufit-surface-subtle space-y-1.5">
-            <input
-              type="text"
-              value={block.learningFocusLabel ?? "3. Fokus Pembelajaran"}
-              onChange={(e) =>
-                updateBlock(block.id, { learningFocusLabel: e.target.value })
-              }
-              placeholder="Label Fokus Pembelajaran (Bisa diubah/dikosongkan)"
-              className="w-full sm:w-72 px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase outline-none edufit-card-primary"
-            />
-            <textarea
-              rows={2}
-              value={block.learningFocus ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { learningFocus: e.target.value })
-              }
-              placeholder="Uraikan fokus pembelajaran unit ini (Kosongkan jika tidak diperlukan)..."
-              className="w-full p-3 rounded-lg text-sm leading-relaxed outline-none edufit-card-primary"
-            />
-          </div>
-
-          <div className="p-3.5 rounded-xl edufit-card-primary space-y-3 border border-emerald-500/30">
+        {isOpen && (
+          <div className="p-3.5 rounded-2xl border border-hairline edufit-card-secondary space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <input
-                type="text"
-                value={
-                  block.objectivesHeader ??
-                  "4. Tujuan Pembelajaran — Peserta didik diharapkan mampu:"
-                }
-                onChange={(e) =>
-                  updateBlock(block.id, { objectivesHeader: e.target.value })
-                }
-                placeholder="Judul Pengantar Tujuan Pembelajaran (Bisa dikosongkan)"
-                className="flex-1 px-3 py-1.5 rounded-lg text-xs font-bold outline-none edufit-surface-subtle"
-              />
+              <span className="text-[10px] font-bold uppercase text-role-accent">
+                {helperTitle}
+              </span>
               <button
                 type="button"
                 onClick={() => {
-                  const raw = bulkPasteBuffer[block.id] || "";
-                  const parsed = parseBulkListFromText(raw);
-                  if (parsed.length > 0) {
-                    updateBlock(block.id, {
-                      objectivesList: [
-                        ...(block.objectivesList || []).filter(Boolean),
-                        ...parsed,
-                      ],
-                    });
-                    setBulkPasteBuffer((prev) => ({ ...prev, [block.id]: "" }));
-                    toast.success(
-                      `Berhasil memuat ${parsed.length} tujuan pembelajaran!`
+                  if (!bufferVal.trim()) {
+                    triggerDynamicIsland(
+                      "Kotak Teks Kosong",
+                      "Tempelkan teks terlebih dahulu sebelum menerapkan.",
+                      "error"
                     );
+                    return;
                   }
+                  onApplyBulkText(bufferVal);
+                  setBulkPasteBuffer({
+                    ...bulkPasteBuffer,
+                    [helperKey]: "",
+                  });
+                  setOpenBulkHelperKey(null);
                 }}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer btn-forest-emerald flex items-center gap-1"
+                className="px-3.5 py-1.5 rounded-xl text-[10px] font-bold uppercase cursor-pointer btn-role-primary"
               >
-                <ClipboardPaste size={12} /> Impor dari Word
+                Terapkan Sekarang
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              value={bufferVal}
+              onChange={(e) =>
+                setBulkPasteBuffer({
+                  ...bulkPasteBuffer,
+                  [helperKey]: e.target.value,
+                })
+              }
+              placeholder={placeholderText}
+              className="w-full p-2.5 rounded-xl text-xs font-mono leading-relaxed outline-none edufit-card-primary"
+            />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderUniversalInsertPicker = (
+    pickerId: string,
+    buttonLabel: string,
+    onSelect: (item: (typeof UNIVERSAL_INSERT_CATALOG)[number]) => void
+  ) => {
+    const isOpen = openUniversalPickerId === pickerId;
+    return (
+      <div className="space-y-2 pt-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {UNIVERSAL_INSERT_CATALOG.slice(0, 8).map((item) => {
+            const IconComp = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect(item);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 cursor-pointer transition-transform hover:scale-[1.02] ${item.badgeClass}`}
+              >
+                <IconComp size={12} />
+                <span>{item.shortLabel}</span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpenUniversalPickerId(isOpen ? null : pickerId);
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1 cursor-pointer ${
+              isOpen ? "btn-role-primary" : "edufit-card-primary !rounded-xl"
+            }`}
+          >
+            <Plus size={12} />
+            <span>{isOpen ? "Tutup Pilihan" : buttonLabel}</span>
+          </button>
+        </div>
+
+        {isOpen && (
+          <div className="p-3 rounded-2xl border border-hairline edufit-card-secondary grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {UNIVERSAL_INSERT_CATALOG.map((item) => {
+              const IconComp = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(item);
+                  }}
+                  className="p-2.5 rounded-xl text-left flex items-center gap-2 text-[11px] font-bold cursor-pointer edufit-card-primary !rounded-xl hover:opacity-85"
+                >
+                  <IconComp size={13} className="text-role-accent shrink-0" />
+                  <span className="truncate">
+                    {item.shortLabel.replace("+ ", "")}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderUnifiedBlockHeaderInputs = (
+    block: ContentBlock,
+    codeLabel = "Kode / Nomor (Opsional)",
+    codePlaceholder = "B / 1 / K",
+    titleLabel = "Judul Bagian (Opsional)",
+    titlePlaceholder = "Ketik judul bagian...",
+    useTableTitleField = false
+  ) => {
+    const currentCode =
+      block.type === "procedure"
+        ? block.headingCode ?? block.procCode ?? ""
+        : block.headingCode ?? "";
+    const currentTitle = useTableTitleField
+      ? block.tableTitle ?? block.title ?? ""
+      : block.type === "tempo_simulator"
+      ? block.simulatorTitle ?? block.title ?? ""
+      : block.title ?? "";
+
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3">
+        <div className="sm:col-span-3">
+          <label className="text-[10px] font-bold uppercase opacity-60 block mb-1">
+            {codeLabel}
+          </label>
+          <input
+            type="text"
+            value={currentCode}
+            onFocus={() =>
+              scrollPreviewToBlock(
+                block.id,
+                block.id,
+                false,
+                getBlockSummaryPreview(block)
+              )
+            }
+            onChange={(e) => {
+              const val = e.target.value;
+              if (block.type === "procedure") {
+                updateBlock(
+                  block.id,
+                  { headingCode: val, procCode: val },
+                  val || "Prosedur"
+                );
+              } else {
+                updateBlock(
+                  block.id,
+                  { headingCode: val },
+                  val || getBlockTypeMeta(block.type).zoneLabel
+                );
+              }
+            }}
+            placeholder={codePlaceholder}
+            className="w-full p-2.5 rounded-xl text-xs font-bold font-mono text-center outline-none edufit-surface-subtle"
+          />
+        </div>
+        <div className="sm:col-span-9">
+          <label className="text-[10px] font-bold uppercase opacity-60 block mb-1">
+            {titleLabel}
+          </label>
+          <input
+            type="text"
+            value={currentTitle}
+            onFocus={() =>
+              scrollPreviewToBlock(
+                block.id,
+                block.id,
+                false,
+                getBlockSummaryPreview(block)
+              )
+            }
+            onChange={(e) => {
+              const val = e.target.value;
+              if (useTableTitleField) {
+                updateBlock(
+                  block.id,
+                  { tableTitle: val, title: val },
+                  val || "Tabel Data"
+                );
+              } else if (block.type === "tempo_simulator") {
+                updateBlock(
+                  block.id,
+                  { simulatorTitle: val, title: val },
+                  val || "Grafik"
+                );
+              } else {
+                updateBlock(
+                  block.id,
+                  { title: val },
+                  val || getBlockTypeMeta(block.type).zoneLabel
+                );
+              }
+            }}
+            placeholder={titlePlaceholder}
+            className="w-full p-2.5 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+          />
+        </div>
+      </div>
+    );
+  };
+
+  function renderBlockFieldsEditor(
+    block: ContentBlock,
+    idx: number,
+    isChildBlock = false
+  ) {
+    return (
+      <div
+        onClick={(e) => {
+          e.stopPropagation();
+          scrollPreviewToBlock(
+            block.id,
+            block.id,
+            false,
+            getBlockSummaryPreview(block)
+          );
+        }}
+        className="space-y-4 pt-3 border-t border-hairline"
+      >
+        {/* 1. IDENTITAS & TUJUAN PEMBELAJARAN (`cp_tp`) */}
+        {block.type === "cp_tp" && (
+          <div className="space-y-3.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Huruf",
+              "A",
+              "Judul Identitas",
+              "Identitas dan Tujuan Pembelajaran"
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 rounded-2xl space-y-1.5 edufit-surface-subtle">
+                <input
+                  type="text"
+                  value={block.cpMainLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-cpmain`,
+                      block.id,
+                      false,
+                      "CP Utama"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { cpMainLabel: e.target.value },
+                      "CP Utama",
+                      `${block.id}-subnode-cpmain`
+                    )
+                  }
+                  placeholder="Judul Label 1..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none"
+                />
+                <input
+                  type="text"
+                  value={block.cpMain ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-cpmain`,
+                      block.id,
+                      false,
+                      "CP Utama"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { cpMain: e.target.value },
+                      "CP Utama",
+                      `${block.id}-subnode-cpmain`
+                    )
+                  }
+                  placeholder="Isi Elemen CP Utama..."
+                  className="w-full p-2 rounded-xl text-xs font-bold outline-none edufit-card-primary !rounded-xl"
+                />
+              </div>
+              <div className="p-3 rounded-2xl space-y-1.5 edufit-surface-subtle">
+                <input
+                  type="text"
+                  value={block.cpSupportLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-cpsupport`,
+                      block.id,
+                      false,
+                      "CP Pendukung"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { cpSupportLabel: e.target.value },
+                      "CP Pendukung",
+                      `${block.id}-subnode-cpsupport`
+                    )
+                  }
+                  placeholder="Judul Label 2..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-sky-accent outline-none"
+                />
+                <input
+                  type="text"
+                  value={block.cpSupport ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-cpsupport`,
+                      block.id,
+                      false,
+                      "CP Pendukung"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { cpSupport: e.target.value },
+                      "CP Pendukung",
+                      `${block.id}-subnode-cpsupport`
+                    )
+                  }
+                  placeholder="Isi Elemen Pendukung..."
+                  className="w-full p-2 rounded-xl text-xs font-bold outline-none edufit-card-primary !rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl space-y-1.5 edufit-surface-subtle">
+              <input
+                type="text"
+                value={block.learningFocusLabel ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-focus`,
+                    block.id,
+                    false,
+                    "Fokus Pembelajaran"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { learningFocusLabel: e.target.value },
+                    "Fokus Pembelajaran",
+                    `${block.id}-subnode-focus`
+                  )
+                }
+                placeholder="Judul Fokus Pembelajaran..."
+                className="w-full bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none"
+              />
+              <textarea
+                rows={2}
+                value={block.learningFocus ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-focus`,
+                    block.id,
+                    false,
+                    "Fokus Pembelajaran"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { learningFocus: e.target.value },
+                    "Fokus Pembelajaran",
+                    `${block.id}-subnode-focus`
+                  )
+                }
+                placeholder="Isi fokus pembelajaran unit ini..."
+                className="w-full p-2.5 rounded-xl text-xs outline-none edufit-card-primary !rounded-xl"
+              />
+            </div>
+
+            <div className="p-3.5 rounded-2xl space-y-2.5 edufit-surface-subtle">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="text"
+                  value={block.objectivesHeader ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-objheader`,
+                      block.id,
+                      false,
+                      "Tujuan Pembelajaran"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { objectivesHeader: e.target.value },
+                      "Tujuan Pembelajaran",
+                      `${block.id}-subnode-objheader`
+                    )
+                  }
+                  placeholder="Kalimat Pengantar Tujuan Pembelajaran..."
+                  className="flex-1 bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none min-w-[180px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = (block.objectivesList || []).length;
+                    updateBlock(
+                      block.id,
+                      {
+                        objectivesList: [...(block.objectivesList || []), ""],
+                      },
+                      `Tujuan #${nextIdx + 1}`,
+                      `${block.id}-subnode-obj-${nextIdx}`
+                    );
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-[10px] font-bold cursor-pointer btn-role-primary shrink-0"
+                >
+                  + Tambah Tujuan
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {renderPointStyleSelector(block.objectivesStyle, (st) =>
+                  updateBlock(
+                    block.id,
+                    { objectivesStyle: st },
+                    "Tujuan Pembelajaran",
+                    `${block.id}-subnode-objheader`
+                  )
+                )}
+                {renderBulkConverterBox(
+                  `tp_bulk_${block.id}`,
+                  "Tempel Poin",
+                  "Tempel Daftar Tujuan Pembelajaran dari Word/PDF (1 Baris = 1 Poin):",
+                  "a. Menjelaskan pengertian kebugaran jasmani...\nb. Membedakan komponen kebugaran...",
+                  (raw) => {
+                    const pts = parseTextToStringPoints(raw);
+                    if (pts.length > 0) {
+                      updateBlock(
+                        block.id,
+                        { objectivesList: pts },
+                        "Tujuan Pembelajaran",
+                        `${block.id}-subnode-obj-0`
+                      );
+                      triggerDynamicIsland(
+                        "Tujuan Pembelajaran Dibuat",
+                        `${pts.length} butir tujuan berhasil dimasukkan.`,
+                        "success"
+                      );
+                    }
+                  }
+                )}
+              </div>
+
+              {(block.objectivesList || []).map((obj, oIdx) => {
+                const badgeTxt = formatPointBadge(
+                  block.objectivesStyle || "alpha_lower",
+                  oIdx
+                );
+                return (
+                  <div key={oIdx} className="flex items-center gap-2">
+                    {badgeTxt !== "" && (
+                      <span className="w-7 h-7 rounded-xl text-xs font-bold font-mono flex items-center justify-center shrink-0 telemetry-bar-primary">
+                        {badgeTxt}
+                      </span>
+                    )}
+                    <input
+                      type="text"
+                      value={obj}
+                      onFocus={() =>
+                        scrollPreviewToBlock(
+                          `${block.id}-subnode-obj-${oIdx}`,
+                          block.id,
+                          false,
+                          `Tujuan ${badgeTxt || oIdx + 1}`
+                        )
+                      }
+                      onChange={(e) => {
+                        const next = [...(block.objectivesList || [])];
+                        next[oIdx] = e.target.value;
+                        updateBlock(
+                          block.id,
+                          { objectivesList: next },
+                          `Tujuan ${badgeTxt || oIdx + 1}`,
+                          `${block.id}-subnode-obj-${oIdx}`
+                        );
+                      }}
+                      placeholder={`Butir Tujuan Pembelajaran #${oIdx + 1}...`}
+                      className="flex-1 p-2 rounded-xl text-xs outline-none edufit-card-primary !rounded-xl"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateBlock(block.id, {
+                          objectivesList: (block.objectivesList || []).filter(
+                            (_, i) => i !== oIdx
+                          ),
+                        })
+                      }
+                      className="p-1.5 rounded-lg text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })}
+
+              <input
+                type="text"
+                value={block.operationalNote ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-note`,
+                    block.id,
+                    false,
+                    "Catatan Kurikulum"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { operationalNote: e.target.value },
+                    "Catatan Kurikulum",
+                    `${block.id}-subnode-note`
+                  )
+                }
+                placeholder="Catatan kaki tambahan (Opsional)..."
+                className="w-full p-2 rounded-xl text-[11px] italic outline-none edufit-card-primary !rounded-xl"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 2. BAB UTAMA (`section_container`) & SUB-BAB (`topic_section`) */}
+        {(block.type === "section_container" ||
+          block.type === "topic_section") && (
+          <div className="space-y-4">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              block.type === "section_container" ? "Kode Bab" : "Nomor Sub-Bab",
+              block.type === "section_container" ? "B / C / D" : "1 / 2 / 3",
+              block.type === "section_container"
+                ? "Judul Bab Materi"
+                : "Judul Sub-Bab Pembahasan",
+              block.type === "section_container"
+                ? "Contoh: Pengertian dan Tujuan Analisis Kebugaran"
+                : "Contoh: Tujuan Analisis Kondisi Kebugaran Awal"
+            )}
+
+            {block.type === "section_container" && (
+              <input
+                type="text"
+                value={block.sectionSummary ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-summary`,
+                    block.id,
+                    false,
+                    "Ringkasan Bab"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { sectionSummary: e.target.value },
+                    "Ringkasan Bab",
+                    `${block.id}-subnode-summary`
+                  )
+                }
+                placeholder="Ringkasan singkat bab (Opsional)..."
+                className="w-full p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle"
+              />
+            )}
+
+            <div className="space-y-3 pt-1">
+              {(block.children || []).map((child, cIdx) => {
+                const childMeta = getBlockTypeMeta(child.type);
+                const isChildCollapsed = Boolean(collapsedBlocks[child.id]);
+
+                return (
+                  <div
+                    key={child.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      scrollPreviewToBlock(
+                        child.id,
+                        block.id,
+                        false,
+                        getBlockSummaryPreview(child)
+                      );
+                    }}
+                    className={`p-3.5 sm:p-4 rounded-2xl edufit-card-secondary border-l-4 border-l-[var(--role-accent)] space-y-3 ${
+                      activeFocusedBlockId === child.id
+                        ? "bento-showcase-selected"
+                        : ""
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleEditorCollapse(child.id);
+                          scrollPreviewToBlock(
+                            child.id,
+                            block.id,
+                            false,
+                            getBlockSummaryPreview(child)
+                          );
+                        }}
+                        className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                      >
+                        <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-mono font-bold telemetry-bar-primary shrink-0">
+                          {child.headingCode && child.headingCode.trim() !== ""
+                            ? child.headingCode
+                            : `${cIdx + 1}`}
+                        </span>
+                        <span className="text-xs font-bold truncate">
+                          {getBlockSummaryPreview(child)} ({childMeta.badge})
+                        </span>
+                      </button>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moveChildInContainer(block.id, cIdx, "up")
+                          }
+                          disabled={cIdx === 0}
+                          className="p-1.5 rounded-lg edufit-card-primary !rounded-lg disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moveChildInContainer(block.id, cIdx, "down")
+                          }
+                          disabled={cIdx === (block.children || []).length - 1}
+                          className="p-1.5 rounded-lg edufit-card-primary !rounded-lg disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowDown size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            duplicateChildInContainer(block.id, cIdx)
+                          }
+                          className="p-1.5 rounded-lg edufit-card-primary !rounded-lg cursor-pointer"
+                        >
+                          <Copy size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeChildFromContainer(block.id, child.id)
+                          }
+                          className="p-1.5 rounded-lg badge-tint-rose cursor-pointer"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleEditorCollapse(child.id);
+                          }}
+                          className="p-1.5 rounded-lg edufit-card-primary !rounded-lg cursor-pointer"
+                        >
+                          {isChildCollapsed ? (
+                            <ChevronDown size={13} />
+                          ) : (
+                            <ChevronUp size={13} />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {!isChildCollapsed &&
+                      renderBlockFieldsEditor(child, cIdx, true)}
+                  </div>
+                );
+              })}
+
+              <div className="p-3 rounded-2xl border border-dashed border-hairline edufit-card-primary !rounded-2xl">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-role-accent block mb-1.5">
+                  + Tambahkan Isi ke Dalam{" "}
+                  {block.type === "section_container" ? "Bab" : "Sub-Bab"}{" "}
+                  {block.headingCode || ""}:
+                </span>
+                {renderUniversalInsertPicker(
+                  `cont_${block.id}`,
+                  "Semua Komponen",
+                  (item) => handleUniversalInsertToContainer(block.id, item)
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3. PARAGRAF BACAAN (`paragraph`) */}
+        {block.type === "paragraph" && (
+          <div className="space-y-2.5">
+            <input
+              type="text"
+              value={block.title ?? ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-title`,
+                  block.id,
+                  false,
+                  block.title || "Subjudul Paragraf"
+                )
+              }
+              onChange={(e) =>
+                updateBlock(
+                  block.id,
+                  { title: e.target.value },
+                  e.target.value || "Subjudul Paragraf",
+                  `${block.id}-subnode-title`
+                )
+              }
+              placeholder="Subjudul Paragraf (Opsional)..."
+              className="w-full p-2.5 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+            />
+            <textarea
+              rows={4}
+              value={block.value ?? ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-body`,
+                  block.id,
+                  false,
+                  "Isi Paragraf"
+                )
+              }
+              onChange={(e) =>
+                updateBlock(
+                  block.id,
+                  { value: e.target.value },
+                  "Isi Paragraf",
+                  `${block.id}-subnode-body`
+                )
+              }
+              placeholder="Ketik isi paragraf bacaan di sini (pisahkan antar-paragraf dengan Enter)..."
+              className="w-full p-3 rounded-xl text-xs leading-relaxed outline-none edufit-surface-subtle"
+            />
+          </div>
+        )}
+
+        {/* 4. DAFTAR POIN & RANGKUMAN TERPADU (`list`) */}
+        {block.type === "list" &&
+          (() => {
+            const normList = ensureUnifiedListBlock(block);
+            const sps = normList.subPoints || [];
+
+            return (
+              <div className="space-y-3">
+                {renderUnifiedBlockHeaderInputs(
+                  block,
+                  "Kode Bagian",
+                  "K / 1",
+                  "Judul Daftar Poin / Rangkuman",
+                  "Contoh: Rangkuman / Tujuan Analisis"
+                )}
+
+                <input
+                  type="text"
+                  value={normList.introText ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-intro`,
+                      block.id,
+                      false,
+                      "Pengantar Poin"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { introText: e.target.value },
+                      "Pengantar Poin",
+                      `${block.id}-subnode-intro`
+                    )
+                  }
+                  placeholder="Kalimat pengantar di atas daftar poin (Opsional)..."
+                  className="w-full p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {renderPointStyleSelector(
+                    normList.subPointStyle,
+                    (newStyle) => {
+                      const updatedSps = sps.map((spItem, spI) => ({
+                        ...spItem,
+                        code: formatPointBadge(newStyle, spI),
+                      }));
+                      updateBlock(block.id, {
+                        listStyle: newStyle,
+                        subPointStyle: newStyle,
+                        subPoints: updatedSps,
+                      });
+                    }
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {renderBulkConverterBox(
+                      `list_bulk_${block.id}`,
+                      "Tempel Poin",
+                      "Tempel Baris Teks dari Word/PDF (1 Baris = 1 Poin):",
+                      "a. Mengetahui gambaran kemampuan fisik sebelum latihan.\nb. Mengidentifikasi kemampuan yang relatif baik.",
+                      (raw) => {
+                        const parsedItems = parseTextToSubPointItems(
+                          raw,
+                          normList.subPointStyle || "alpha_lower"
+                        );
+                        if (parsedItems.length > 0) {
+                          updateBlock(
+                            block.id,
+                            { subPoints: parsedItems },
+                            "Daftar Poin",
+                            parsedItems[0].id
+                          );
+                          triggerDynamicIsland(
+                            "Daftar Poin Dibuat",
+                            `${parsedItems.length} butir poin berhasil disusun.`,
+                            "success"
+                          );
+                        }
+                      }
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextSp: SubPointItem = {
+                          id: generateId(),
+                          code: formatPointBadge(
+                            normList.subPointStyle || "alpha_lower",
+                            sps.length
+                          ),
+                          title: "",
+                          text: "",
+                          extraParagraph: "",
+                          nestedPointStyle: "paren_number",
+                          nestedPoints: [],
+                          attachedBlocks: [],
+                        };
+                        updateBlock(
+                          block.id,
+                          { subPoints: [...sps, nextSp] },
+                          `Poin ${nextSp.code}`,
+                          nextSp.id
+                        );
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl text-[10px] font-bold cursor-pointer btn-role-primary"
+                    >
+                      + Tambah Poin
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {sps.map((sp, spIdx) => {
+                    const isSpDetailOpen = Boolean(collapsedBlocks[sp.id]);
+                    return (
+                      <div
+                        key={sp.id || spIdx}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          scrollPreviewToBlock(
+                            sp.id,
+                            block.id,
+                            false,
+                            `Poin ${sp.code || spIdx + 1}`
+                          );
+                        }}
+                        className="p-3 rounded-2xl edufit-surface-subtle space-y-2"
+                      >
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={sp.code ?? ""}
+                            onFocus={() =>
+                              scrollPreviewToBlock(
+                                sp.id,
+                                block.id,
+                                false,
+                                `Poin ${sp.code || spIdx + 1}`
+                              )
+                            }
+                            onChange={(e) => {
+                              const nextSps = [...sps];
+                              nextSps[spIdx] = { ...sp, code: e.target.value };
+                              updateBlock(
+                                block.id,
+                                { subPoints: nextSps },
+                                `Poin ${e.target.value}`,
+                                sp.id
+                              );
+                            }}
+                            placeholder="No"
+                            className="w-11 p-1.5 rounded-lg text-xs font-mono font-bold text-center outline-none edufit-card-primary !rounded-lg"
+                          />
+                          <input
+                            type="text"
+                            value={sp.title ?? ""}
+                            onFocus={() =>
+                              scrollPreviewToBlock(
+                                sp.id,
+                                block.id,
+                                false,
+                                sp.title || `Poin ${sp.code || spIdx + 1}`
+                              )
+                            }
+                            onChange={(e) => {
+                              const nextSps = [...sps];
+                              nextSps[spIdx] = { ...sp, title: e.target.value };
+                              updateBlock(
+                                block.id,
+                                { subPoints: nextSps },
+                                e.target.value || `Poin ${sp.code}`,
+                                sp.id
+                              );
+                            }}
+                            placeholder="Subjudul (Opsional)..."
+                            className="w-32 sm:w-36 p-1.5 rounded-lg text-xs font-bold outline-none edufit-card-primary !rounded-lg"
+                          />
+                          <input
+                            type="text"
+                            value={sp.text ?? ""}
+                            onFocus={() =>
+                              scrollPreviewToBlock(
+                                sp.id,
+                                block.id,
+                                false,
+                                `Poin ${sp.code || spIdx + 1}`
+                              )
+                            }
+                            onChange={(e) => {
+                              const nextSps = [...sps];
+                              nextSps[spIdx] = { ...sp, text: e.target.value };
+                              updateBlock(
+                                block.id,
+                                { subPoints: nextSps },
+                                `Poin ${sp.code || spIdx + 1}`,
+                                sp.id
+                              );
+                            }}
+                            placeholder={`Isi butir poin #${spIdx + 1}...`}
+                            className="flex-1 min-w-[140px] p-1.5 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                          />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleEditorCollapse(sp.id);
+                              scrollPreviewToBlock(
+                                sp.id,
+                                block.id,
+                                false,
+                                `Rincian Poin ${sp.code || spIdx + 1}`
+                              );
+                            }}
+                            className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold cursor-pointer ${
+                              isSpDetailOpen
+                                ? "btn-role-primary"
+                                : "edufit-card-primary !rounded-lg"
+                            }`}
+                          >
+                            {isSpDetailOpen ? "Tutup" : "+ Rincian"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextSps = sps.filter(
+                                (_, idxSp) => idxSp !== spIdx
+                              );
+                              updateBlock(block.id, { subPoints: nextSps });
+                            }}
+                            className="p-1 text-rose-500 cursor-pointer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+
+                        {isSpDetailOpen && (
+                          <div className="p-3 rounded-xl edufit-card-primary !rounded-xl space-y-2.5 border border-hairline">
+                            <input
+                              type="text"
+                              value={sp.extraParagraph ?? ""}
+                              onFocus={() =>
+                                scrollPreviewToBlock(
+                                  `${sp.id}-subnode-extra`,
+                                  sp.id,
+                                  false,
+                                  `Keterangan Poin ${sp.code || ""}`
+                                )
+                              }
+                              onChange={(e) => {
+                                const nextSps = [...sps];
+                                nextSps[spIdx] = {
+                                  ...sp,
+                                  extraParagraph: e.target.value,
+                                };
+                                updateBlock(
+                                  block.id,
+                                  { subPoints: nextSps },
+                                  `Keterangan Poin ${sp.code || ""}`,
+                                  `${sp.id}-subnode-extra`
+                                );
+                              }}
+                              placeholder="Kalimat keterangan tambahan di bawah poin ini (opsional)..."
+                              className="w-full p-2 rounded-lg text-xs outline-none edufit-surface-subtle"
+                            />
+
+                            <div className="space-y-1.5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[10px] font-bold uppercase opacity-70">
+                                  Sub-Poin di Dalam Poin {sp.code || ""}:
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {renderPointStyleSelector(
+                                    sp.nestedPointStyle || "paren_number",
+                                    (nStyle) => {
+                                      const nextNested = (
+                                        sp.nestedPoints || []
+                                      ).map((npItem, npI) => ({
+                                        ...npItem,
+                                        code: formatPointBadge(nStyle, npI),
+                                      }));
+                                      const nextSps = [...sps];
+                                      nextSps[spIdx] = {
+                                        ...sp,
+                                        nestedPointStyle: nStyle,
+                                        nestedPoints: nextNested,
+                                      };
+                                      updateBlock(
+                                        block.id,
+                                        { subPoints: nextSps },
+                                        `Sub-Poin ${sp.code || ""}`,
+                                        sp.id
+                                      );
+                                    }
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const currentNested =
+                                        sp.nestedPoints || [];
+                                      const style =
+                                        sp.nestedPointStyle || "paren_number";
+                                      const newNpId = generateId();
+                                      const nextNested = [
+                                        ...currentNested,
+                                        {
+                                          id: newNpId,
+                                          code: formatPointBadge(
+                                            style,
+                                            currentNested.length
+                                          ),
+                                          title: "",
+                                          text: "",
+                                        },
+                                      ];
+                                      const nextSps = [...sps];
+                                      nextSps[spIdx] = {
+                                        ...sp,
+                                        nestedPoints: nextNested,
+                                      };
+                                      updateBlock(
+                                        block.id,
+                                        { subPoints: nextSps },
+                                        "Sub-Poin Baru",
+                                        newNpId
+                                      );
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold btn-role-primary cursor-pointer"
+                                  >
+                                    + Sub-Poin
+                                  </button>
+                                </div>
+                              </div>
+
+                              {(sp.nestedPoints || []).map((np, npIdx) => (
+                                <div
+                                  key={np.id || npIdx}
+                                  className="flex items-center gap-1.5"
+                                >
+                                  <input
+                                    type="text"
+                                    value={np.code ?? ""}
+                                    onFocus={() =>
+                                      scrollPreviewToBlock(
+                                        np.id,
+                                        sp.id,
+                                        false,
+                                        `Sub-Poin ${np.code || npIdx + 1}`
+                                      )
+                                    }
+                                    onChange={(e) => {
+                                      const nextNested = [
+                                        ...(sp.nestedPoints || []),
+                                      ];
+                                      nextNested[npIdx] = {
+                                        ...np,
+                                        code: e.target.value,
+                                      };
+                                      const nextSps = [...sps];
+                                      nextSps[spIdx] = {
+                                        ...sp,
+                                        nestedPoints: nextNested,
+                                      };
+                                      updateBlock(
+                                        block.id,
+                                        { subPoints: nextSps },
+                                        `Sub-Poin ${e.target.value}`,
+                                        np.id
+                                      );
+                                    }}
+                                    className="w-10 p-1.5 rounded-lg text-[11px] font-mono font-bold text-center outline-none edufit-surface-subtle"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={np.title ?? ""}
+                                    onFocus={() =>
+                                      scrollPreviewToBlock(
+                                        np.id,
+                                        sp.id,
+                                        false,
+                                        np.title ||
+                                          `Sub-Poin ${np.code || npIdx + 1}`
+                                      )
+                                    }
+                                    onChange={(e) => {
+                                      const nextNested = [
+                                        ...(sp.nestedPoints || []),
+                                      ];
+                                      nextNested[npIdx] = {
+                                        ...np,
+                                        title: e.target.value,
+                                      };
+                                      const nextSps = [...sps];
+                                      nextSps[spIdx] = {
+                                        ...sp,
+                                        nestedPoints: nextNested,
+                                      };
+                                      updateBlock(
+                                        block.id,
+                                        { subPoints: nextSps },
+                                        e.target.value || "Sub-Poin",
+                                        np.id
+                                      );
+                                    }}
+                                    placeholder="Subjudul..."
+                                    className="w-28 p-1.5 rounded-lg text-[11px] font-bold outline-none edufit-surface-subtle"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={np.text ?? ""}
+                                    onFocus={() =>
+                                      scrollPreviewToBlock(
+                                        np.id,
+                                        sp.id,
+                                        false,
+                                        `Sub-Poin ${np.code || npIdx + 1}`
+                                      )
+                                    }
+                                    onChange={(e) => {
+                                      const nextNested = [
+                                        ...(sp.nestedPoints || []),
+                                      ];
+                                      nextNested[npIdx] = {
+                                        ...np,
+                                        text: e.target.value,
+                                      };
+                                      const nextSps = [...sps];
+                                      nextSps[spIdx] = {
+                                        ...sp,
+                                        nestedPoints: nextNested,
+                                      };
+                                      updateBlock(
+                                        block.id,
+                                        { subPoints: nextSps },
+                                        `Sub-Poin ${np.code || npIdx + 1}`,
+                                        np.id
+                                      );
+                                    }}
+                                    placeholder="Isi sub-poin..."
+                                    className="flex-1 p-1.5 rounded-lg text-[11px] outline-none edufit-surface-subtle"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextNested = (
+                                        sp.nestedPoints || []
+                                      ).filter((_, i) => i !== npIdx);
+                                      const nextSps = [...sps];
+                                      nextSps[spIdx] = {
+                                        ...sp,
+                                        nestedPoints: nextNested,
+                                      };
+                                      updateBlock(
+                                        block.id,
+                                        { subPoints: nextSps },
+                                        "Sub-Poin",
+                                        sp.id
+                                      );
+                                    }}
+                                    className="p-1 text-rose-500 cursor-pointer"
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+
+                            {renderCleanImageUploader(
+                              `sp_img_${sp.id}`,
+                              sp.imageUrl,
+                              (newUrl) => {
+                                const nextSps = [...sps];
+                                nextSps[spIdx] = { ...sp, imageUrl: newUrl };
+                                updateBlock(
+                                  block.id,
+                                  { subPoints: nextSps },
+                                  "Gambar Poin",
+                                  `${sp.id}-subnode-img`
+                                );
+                              },
+                              (file) =>
+                                handleSubPointImageUpload(block, sp.id, file),
+                              uploadingBlockId === `${block.id}_${sp.id}`,
+                              `Gambar Khusus Poin ${sp.code || ""}`
+                            )}
+
+                            {Array.isArray(sp.attachedBlocks) &&
+                              sp.attachedBlocks.length > 0 && (
+                                <div className="space-y-2 pt-2 border-t border-hairline">
+                                  {sp.attachedBlocks.map((attBlk, attIdx) => (
+                                    <div
+                                      key={attBlk.id}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        scrollPreviewToBlock(
+                                          attBlk.id,
+                                          sp.id,
+                                          false,
+                                          getBlockSummaryPreview(attBlk)
+                                        );
+                                      }}
+                                      className="p-3 rounded-xl edufit-surface-subtle space-y-2"
+                                    >
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-[10px] font-bold text-role-accent">
+                                          Sisipan Poin {sp.code || ""} #
+                                          {attIdx + 1} ·{" "}
+                                          {getBlockTypeMeta(attBlk.type).badge}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const nextSps = [...sps];
+                                            nextSps[spIdx] = {
+                                              ...sp,
+                                              attachedBlocks: (
+                                                sp.attachedBlocks || []
+                                              ).filter(
+                                                (ab) => ab.id !== attBlk.id
+                                              ),
+                                            };
+                                            updateBlock(block.id, {
+                                              subPoints: nextSps,
+                                            });
+                                          }}
+                                          className="p-1 text-rose-500 cursor-pointer"
+                                        >
+                                          <Trash2 size={12} />
+                                        </button>
+                                      </div>
+                                      {renderBlockFieldsEditor(
+                                        attBlk,
+                                        attIdx,
+                                        true
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                            <div className="pt-1">
+                              <span className="text-[9.5px] font-bold uppercase opacity-65 block mb-1">
+                                + Sisipkan Tabel / Rumus / Catatan di Bawah Poin{" "}
+                                {sp.code || ""}:
+                              </span>
+                              {renderUniversalInsertPicker(
+                                `sp_att_${sp.id}`,
+                                "Semua Komponen",
+                                (item) =>
+                                  handleUniversalInsertToPointItem(
+                                    block,
+                                    sp.id,
+                                    item
+                                  )
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <input
+                  type="text"
+                  value={normList.listFooterNote ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-footer`,
+                      block.id,
+                      false,
+                      "Inti Pembelajaran"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { listFooterNote: e.target.value },
+                      "Inti Pembelajaran",
+                      `${block.id}-subnode-footer`
+                    )
+                  }
+                  placeholder="Kalimat penutup / Inti Pembelajaran di bawah daftar poin (Opsional)..."
+                  className="w-full p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle"
+                />
+              </div>
+            );
+          })()}
+
+        {/* 5. KOTAK SOROTAN 4 TIPE (`callout`) */}
+        {block.type === "callout" &&
+          (() => {
+            const normCall = ensureUnifiedCalloutBlock(block);
+            const pts = normCall.highlightPoints || [];
+
+            return (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { k: "pemantik", l: "Pemantik" },
+                      { k: "tips", l: "Tips EduFit" },
+                      { k: "peringatan", l: "Catatan Penting" },
+                      { k: "kesimpulan", l: "Kesimpulan" },
+                    ] as const
+                  ).map((ht) => (
+                    <button
+                      key={ht.k}
+                      type="button"
+                      onClick={() =>
+                        updateBlock(
+                          block.id,
+                          {
+                            highlightType: ht.k,
+                            highlightCustomLabel: ht.l,
+                            title: ht.l,
+                          },
+                          ht.l,
+                          `${block.id}-subnode-label`
+                        )
+                      }
+                      className={`py-2 px-2.5 rounded-xl text-[10.5px] font-bold cursor-pointer ${
+                        (normCall.highlightType || "pemantik") === ht.k
+                          ? "seg-btn-active"
+                          : "edufit-surface-subtle"
+                      }`}
+                    >
+                      {ht.l}
+                    </button>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  value={normCall.highlightCustomLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-label`,
+                      block.id,
+                      false,
+                      normCall.highlightCustomLabel || "Judul Kotak"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      {
+                        highlightCustomLabel: e.target.value,
+                        title: e.target.value,
+                      },
+                      e.target.value || "Judul Kotak",
+                      `${block.id}-subnode-label`
+                    )
+                  }
+                  placeholder="Judul Lencana Kotak (Opsional)..."
+                  className="w-full p-2.5 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+                />
+
+                <textarea
+                  rows={2}
+                  value={normCall.value ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-body`,
+                      block.id,
+                      false,
+                      "Isi Kotak Catatan"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      {
+                        value: e.target.value,
+                        conclusionText: e.target.value,
+                      },
+                      "Isi Kotak Catatan",
+                      `${block.id}-subnode-body`
+                    )
+                  }
+                  placeholder="Isi kalimat utama di dalam kotak..."
+                  className="w-full p-2.5 rounded-xl text-xs leading-relaxed outline-none edufit-surface-subtle"
+                />
+
+                <div className="p-3 rounded-2xl edufit-surface-subtle space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase opacity-70">
+                      Daftar Poin di Dalam Kotak ({pts.length}):
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {renderPointStyleSelector(
+                        normCall.highlightPointStyle || "bullet",
+                        (st) =>
+                          updateBlock(block.id, { highlightPointStyle: st })
+                      )}
+                      {renderBulkConverterBox(
+                        `call_bulk_${block.id}`,
+                        "Tempel Poin",
+                        "Tempel Poin Pemantik / Catatan dari Word/PDF:",
+                        "• Mengapa hasil tes kebugaran perlu dianalisis?\n• Apakah dua siswa dengan skor sama harus latihan sama?",
+                        (raw) => {
+                          const parsed = parseTextToStringPoints(raw);
+                          if (parsed.length > 0) {
+                            updateBlock(
+                              block.id,
+                              { highlightPoints: parsed },
+                              "Poin Kotak",
+                              `${block.id}-subnode-pt-0`
+                            );
+                            triggerDynamicIsland(
+                              "Poin Kotak Ditambahkan",
+                              `${parsed.length} poin dimasukkan ke dalam kotak.`,
+                              "success"
+                            );
+                          }
+                        }
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateBlock(
+                            block.id,
+                            { highlightPoints: [...pts, ""] },
+                            `Poin Kotak #${pts.length + 1}`,
+                            `${block.id}-subnode-pt-${pts.length}`
+                          )
+                        }
+                        className="px-3 py-1 rounded-xl text-[10px] font-bold cursor-pointer btn-role-primary"
+                      >
+                        + Poin
+                      </button>
+                    </div>
+                  </div>
+
+                  {pts.map((ptItem, pIdx) => (
+                    <div key={pIdx} className="flex items-center gap-2">
+                      <span className="w-6 text-center font-mono text-xs font-bold opacity-65">
+                        {formatPointBadge(
+                          normCall.highlightPointStyle || "bullet",
+                          pIdx
+                        )}
+                      </span>
+                      <input
+                        type="text"
+                        value={ptItem}
+                        onFocus={() =>
+                          scrollPreviewToBlock(
+                            `${block.id}-subnode-pt-${pIdx}`,
+                            block.id,
+                            false,
+                            `Poin Kotak #${pIdx + 1}`
+                          )
+                        }
+                        onChange={(e) => {
+                          const next = [...pts];
+                          next[pIdx] = e.target.value;
+                          updateBlock(
+                            block.id,
+                            { highlightPoints: next },
+                            `Poin Kotak #${pIdx + 1}`,
+                            `${block.id}-subnode-pt-${pIdx}`
+                          );
+                        }}
+                        placeholder={`Isi poin #${pIdx + 1}...`}
+                        className="flex-1 p-2 rounded-xl text-xs outline-none edufit-card-primary !rounded-xl"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateBlock(block.id, {
+                            highlightPoints: pts.filter((_, i) => i !== pIdx),
+                          })
+                        }
+                        className="p-1 text-rose-500 cursor-pointer"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  value={normCall.highlightFooterText ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-footer`,
+                      block.id,
+                      false,
+                      "Kalimat Lanjutan"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { highlightFooterText: e.target.value },
+                      "Kalimat Lanjutan",
+                      `${block.id}-subnode-footer`
+                    )
+                  }
+                  placeholder="Kalimat pengantar lanjutan di bawah kotak (Opsional)..."
+                  className="w-full p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle"
+                />
+              </div>
+            );
+          })()}
+
+        {/* 6. GAMBAR / POSTER INFOGRAFIS (`figure`) */}
+        {block.type === "figure" && (
+          <div className="space-y-2.5">
+            <input
+              type="text"
+              value={block.title ?? ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-title`,
+                  block.id,
+                  false,
+                  block.title || "Judul Gambar"
+                )
+              }
+              onChange={(e) =>
+                updateBlock(
+                  block.id,
+                  { title: e.target.value },
+                  e.target.value || "Judul Gambar",
+                  `${block.id}-subnode-title`
+                )
+              }
+              placeholder="Judul Gambar (Opsional)..."
+              className="w-full p-2.5 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+            />
+
+            {renderCleanImageUploader(
+              `fig_${block.id}`,
+              block.imageUrl,
+              (newUrl) => updateBlock(block.id, { imageUrl: newUrl }),
+              (file) => handleBlockFigureUpload(block.id, file),
+              uploadingBlockId === block.id,
+              "Unggah Gambar / Poster Infografis"
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={block.caption ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-caption`,
+                    block.id,
+                    false,
+                    "Keterangan Gambar"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { caption: e.target.value },
+                    "Keterangan Gambar",
+                    `${block.id}-subnode-caption`
+                  )
+                }
+                placeholder="Keterangan gambar (opsional)..."
+                className="p-2 rounded-xl text-xs outline-none edufit-surface-subtle"
+              />
+              <input
+                type="text"
+                value={block.imageSource ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-caption`,
+                    block.id,
+                    false,
+                    "Sumber Gambar"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { imageSource: e.target.value },
+                    "Sumber Gambar",
+                    `${block.id}-subnode-caption`
+                  )
+                }
+                placeholder="Sumber gambar (opsional)..."
+                className="p-2 rounded-xl text-xs outline-none edufit-surface-subtle"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={block.conclusionText ?? ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-conclusion`,
+                  block.id,
+                  false,
+                  "Penjelasan Gambar"
+                )
+              }
+              onChange={(e) =>
+                updateBlock(
+                  block.id,
+                  { conclusionText: e.target.value },
+                  "Penjelasan Gambar",
+                  `${block.id}-subnode-conclusion`
+                )
+              }
+              placeholder="Paragraf penjelasan setelah gambar (opsional)..."
+              className="w-full p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle"
+            />
+          </div>
+        )}
+
+        {/* 7. VIDEO PEMBELAJARAN YOUTUBE */}
+        {block.type === "video" && (
+          <div className="space-y-2.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "V",
+              "Judul Video",
+              "Contoh: Video Demonstrasi Lari 60 Meter"
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={block.videoUrl ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(block.id, block.id, false, "Video")
+                }
+                onChange={(e) =>
+                  updateBlock(block.id, { videoUrl: e.target.value }, "Video")
+                }
+                placeholder="https://www.youtube.com/watch?v=..."
+                className="p-2.5 rounded-xl text-xs font-mono outline-none edufit-surface-subtle"
+              />
+              <input
+                type="text"
+                value={block.value ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(block.id, block.id, false, "Video")
+                }
+                onChange={(e) =>
+                  updateBlock(block.id, { value: e.target.value }, "Video")
+                }
+                placeholder="Keterangan singkat video (opsional)..."
+                className="p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 8. TABEL DATA & NORMA (`table` — TEMA EMERALD ADMIN & MULTI-TAB VARIAN) */}
+        {block.type === "table" &&
+          (() => {
+            const variants = block.tableVariants || [];
+            const activeVarIdx = Math.min(
+              Math.max(0, previewSelectedVariant[block.id] || 0),
+              Math.max(0, variants.length - 1)
+            );
+            const currentVar = variants[activeVarIdx] || variants[0];
+
+            return (
+              <div className="space-y-3.5">
+                {renderUnifiedBlockHeaderInputs(
+                  block,
+                  "Kode / Nomor",
+                  "2 / E",
+                  "Judul Tabel",
+                  "Contoh: Norma Penilaian TKJI Usia 16–19 Tahun",
+                  true
+                )}
+
+                {/* Kendali Tab Varian (Putra/Putri) + Tempel Tabel */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {variants.map((v, vIdx) => (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() =>
+                          setPreviewSelectedVariant({
+                            ...previewSelectedVariant,
+                            [block.id]: vIdx,
+                          })
+                        }
+                        className={`px-3 py-1.5 rounded-xl text-[10px] font-bold cursor-pointer ${
+                          activeVarIdx === vIdx
+                            ? "seg-btn-active"
+                            : "edufit-surface-subtle"
+                        }`}
+                      >
+                        {v.label || `Tab ${vIdx + 1}`}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const newVar: TableVariant = {
+                          id: generateId(),
+                          label:
+                            variants.length === 1
+                              ? "Putri"
+                              : `Tab ${variants.length + 1}`,
+                          headers: currentVar
+                            ? [...currentVar.headers]
+                            : ["Kolom 1", "Kolom 2"],
+                          rows: [
+                            Array(currentVar?.headers.length || 2).fill(""),
+                          ],
+                          summaryText: "",
+                          summaryBadge: "",
+                        };
+                        const nextVars = [...variants, newVar];
+                        updateBlock(block.id, {
+                          hasCategoryFilter: true,
+                          tableVariants: nextVars,
+                        });
+                        setPreviewSelectedVariant({
+                          ...previewSelectedVariant,
+                          [block.id]: nextVars.length - 1,
+                        });
+                      }}
+                      className="px-2.5 py-1.5 rounded-xl text-[10px] font-bold cursor-pointer badge-tint-role"
+                    >
+                      + Tab Varian
+                    </button>
+                  </div>
+
+                  {renderBulkConverterBox(
+                    `tbl_bulk_${block.id}`,
+                    "Tempel Tabel",
+                    "Tempel Teks Tabel dari Word/PDF (Pisahkan Kolom dengan Tab atau | ):",
+                    "Istilah | Pengertian | Contoh\nAktivitas Fisik | Gerakan tubuh oleh otot rangka | Berjalan, bersepeda",
+                    (raw) => {
+                      const parsed = parseBulkTableFromText(raw);
+                      if (!parsed) {
+                        triggerDynamicIsland(
+                          "Format Tabel Belum Valid",
+                          "Pastikan minimal 2 baris dan antar-kolom dipisahkan Tab atau tanda |.",
+                          "error"
+                        );
+                        return;
+                      }
+                      const nextVars = [...variants];
+                      if (nextVars.length === 0) {
+                        nextVars.push({
+                          id: generateId(),
+                          label: "Data 1",
+                          headers: parsed.headers,
+                          rows: parsed.rows,
+                        });
+                      } else {
+                        nextVars[activeVarIdx] = {
+                          ...nextVars[activeVarIdx],
+                          headers: parsed.headers,
+                          rows: parsed.rows,
+                        };
+                      }
+                      updateBlock(
+                        block.id,
+                        { tableVariants: nextVars },
+                        "Tabel Data",
+                        `${block.id}-subnode-row-0`
+                      );
+                      triggerDynamicIsland(
+                        "Tabel Berhasil Dibuat",
+                        `${parsed.rows.length} baris dan ${parsed.headers.length} kolom siap digunakan.`,
+                        "success"
+                      );
+                    }
+                  )}
+                </div>
+
+                {currentVar && (
+                  <div className="p-3 rounded-2xl edufit-surface-subtle space-y-2.5 overflow-x-auto no-scrollbar">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] font-bold uppercase opacity-65">
+                          Label Tab:
+                        </span>
+                        <input
+                          type="text"
+                          value={currentVar.label || ""}
+                          onChange={(e) => {
+                            const nextVars = [...variants];
+                            nextVars[activeVarIdx] = {
+                              ...currentVar,
+                              label: e.target.value,
+                            };
+                            updateBlock(block.id, { tableVariants: nextVars });
+                          }}
+                          className="w-28 px-2.5 py-1 rounded-lg text-xs font-bold outline-none edufit-card-primary !rounded-lg"
+                          placeholder="Putra / Tabel 1"
+                        />
+                        {variants.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextVars = variants.filter(
+                                (_, i) => i !== activeVarIdx
+                              );
+                              updateBlock(block.id, {
+                                hasCategoryFilter: nextVars.length > 1,
+                                tableVariants: nextVars,
+                              });
+                              setPreviewSelectedVariant({
+                                ...previewSelectedVariant,
+                                [block.id]: 0,
+                              });
+                            }}
+                            className="p-1 text-rose-500 cursor-pointer"
+                            title="Hapus Tab Varian Ini"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextVars = [...variants];
+                            const colLen = currentVar.headers.length;
+                            const nextRowIdx = currentVar.rows.length;
+                            nextVars[activeVarIdx] = {
+                              ...currentVar,
+                              rows: [...currentVar.rows, Array(colLen).fill("")],
+                            };
+                            updateBlock(
+                              block.id,
+                              { tableVariants: nextVars },
+                              `Baris Tabel #${nextRowIdx + 1}`,
+                              `${block.id}-subnode-row-${nextRowIdx}`
+                            );
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer btn-role-primary"
+                        >
+                          + Baris
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextVars = [...variants];
+                            nextVars[activeVarIdx] = {
+                              ...currentVar,
+                              headers: [
+                                ...currentVar.headers,
+                                `Kolom ${currentVar.headers.length + 1}`,
+                              ],
+                              rows: currentVar.rows.map((r) => [...r, ""]),
+                            };
+                            updateBlock(
+                              block.id,
+                              { tableVariants: nextVars },
+                              "Kolom Tabel",
+                              `${block.id}-subnode-headers`
+                            );
+                          }}
+                          className="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer edufit-card-primary !rounded-lg"
+                        >
+                          + Kolom
+                        </button>
+                      </div>
+                    </div>
+
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr>
+                          {currentVar.headers.map((h, hIdx) => (
+                            <th key={hIdx} className="p-1 min-w-[100px]">
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  value={h}
+                                  onFocus={() =>
+                                    scrollPreviewToBlock(
+                                      `${block.id}-subnode-headers`,
+                                      block.id,
+                                      false,
+                                      `Header Kolom ${hIdx + 1}`
+                                    )
+                                  }
+                                  onChange={(e) => {
+                                    const nextVars = [...variants];
+                                    const nextHeaders = [...currentVar.headers];
+                                    nextHeaders[hIdx] = e.target.value;
+                                    nextVars[activeVarIdx] = {
+                                      ...currentVar,
+                                      headers: nextHeaders,
+                                    };
+                                    updateBlock(
+                                      block.id,
+                                      { tableVariants: nextVars },
+                                      `Kolom ${e.target.value}`,
+                                      `${block.id}-subnode-headers`
+                                    );
+                                  }}
+                                  className="w-full p-1.5 rounded-lg font-bold bg-[var(--role-panel-bg)] text-[var(--role-panel-accent)] outline-none"
+                                />
+                                {currentVar.headers.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextVars = [...variants];
+                                      nextVars[activeVarIdx] = {
+                                        ...currentVar,
+                                        headers: currentVar.headers.filter(
+                                          (_, i) => i !== hIdx
+                                        ),
+                                        rows: currentVar.rows.map((r) =>
+                                          r.filter((_, i) => i !== hIdx)
+                                        ),
+                                      };
+                                      updateBlock(block.id, {
+                                        tableVariants: nextVars,
+                                      });
+                                    }}
+                                    className="p-1 text-rose-500 cursor-pointer"
+                                    title="Hapus Kolom"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                )}
+                              </div>
+                            </th>
+                          ))}
+                          <th className="w-7" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {currentVar.rows.map((row, rIdx) => (
+                          <tr key={rIdx}>
+                            {row.map((cell, cIdx) => (
+                              <td key={cIdx} className="p-1">
+                                <input
+                                  type="text"
+                                  value={cell}
+                                  onFocus={() =>
+                                    scrollPreviewToBlock(
+                                      `${block.id}-subnode-row-${rIdx}`,
+                                      block.id,
+                                      false,
+                                      `Baris Tabel #${rIdx + 1}`
+                                    )
+                                  }
+                                  onChange={(e) => {
+                                    const nextVars = [...variants];
+                                    const nextRows = currentVar.rows.map(
+                                      (r, ri) =>
+                                        ri === rIdx
+                                          ? r.map((c, ci) =>
+                                              ci === cIdx ? e.target.value : c
+                                            )
+                                          : r
+                                    );
+                                    nextVars[activeVarIdx] = {
+                                      ...currentVar,
+                                      rows: nextRows,
+                                    };
+                                    updateBlock(
+                                      block.id,
+                                      { tableVariants: nextVars },
+                                      `Baris Tabel #${rIdx + 1}`,
+                                      `${block.id}-subnode-row-${rIdx}`
+                                    );
+                                  }}
+                                  className="w-full p-1.5 rounded-lg outline-none edufit-card-primary !rounded-lg"
+                                />
+                              </td>
+                            ))}
+                            <td className="p-1 text-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextVars = [...variants];
+                                  nextVars[activeVarIdx] = {
+                                    ...currentVar,
+                                    rows: currentVar.rows.filter(
+                                      (_, i) => i !== rIdx
+                                    ),
+                                  };
+                                  updateBlock(block.id, {
+                                    tableVariants: nextVars,
+                                  });
+                                }}
+                                className="p-1 text-rose-500 cursor-pointer"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                      <input
+                        type="text"
+                        value={currentVar.summaryText ?? ""}
+                        onFocus={() =>
+                          scrollPreviewToBlock(
+                            `${block.id}-subnode-summary`,
+                            block.id,
+                            false,
+                            "Catatan Tabel"
+                          )
+                        }
+                        onChange={(e) => {
+                          const nextVars = [...variants];
+                          nextVars[activeVarIdx] = {
+                            ...currentVar,
+                            summaryText: e.target.value,
+                          };
+                          updateBlock(
+                            block.id,
+                            { tableVariants: nextVars },
+                            "Catatan Tabel",
+                            `${block.id}-subnode-summary`
+                          );
+                        }}
+                        placeholder="Catatan bawah tabel..."
+                        className="p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        value={currentVar.summaryBadge ?? ""}
+                        onFocus={() =>
+                          scrollPreviewToBlock(
+                            `${block.id}-subnode-summary`,
+                            block.id,
+                            false,
+                            "Label Tabel"
+                          )
+                        }
+                        onChange={(e) => {
+                          const nextVars = [...variants];
+                          nextVars[activeVarIdx] = {
+                            ...currentVar,
+                            summaryBadge: e.target.value,
+                          };
+                          updateBlock(
+                            block.id,
+                            { tableVariants: nextVars },
+                            "Label Tabel",
+                            `${block.id}-subnode-summary`
+                          );
+                        }}
+                        placeholder="Label kanan bawah..."
+                        className="p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                      />
+                      <input
+                        type="text"
+                        value={block.tableSource ?? ""}
+                        onFocus={() =>
+                          scrollPreviewToBlock(
+                            `${block.id}-subnode-source`,
+                            block.id,
+                            false,
+                            "Sumber Tabel"
+                          )
+                        }
+                        onChange={(e) =>
+                          updateBlock(
+                            block.id,
+                            { tableSource: e.target.value },
+                            "Sumber Tabel",
+                            `${block.id}-subnode-source`
+                          )
+                        }
+                        placeholder="Sumber tabel..."
+                        className="p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+        {/* 9. RUMUS & KALKULATOR OTOMATIS (`formula`) */}
+        {block.type === "formula" && (
+          <div className="space-y-3">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode / Nomor",
+              "4 / F",
+              "Judul Rumus / Kalkulator",
+              "Contoh: Menghitung Skor Total TKJI / Rumus IMT"
+            )}
+
+            <div className="flex flex-wrap gap-1.5 p-1 rounded-2xl edufit-surface-subtle">
+              {(
+                [
+                  { k: "fraction", l: "Rumus Pecahan" },
+                  { k: "linear", l: "Rumus 1 Baris" },
+                  { k: "imt_calc", l: "Kalkulator IMT" },
+                  { k: "tkji_calc", l: "Simulasi Skor TKJI" },
+                ] as const
+              ).map((fm) => (
+                <button
+                  key={fm.k}
+                  type="button"
+                  onClick={() =>
+                    updateBlock(
+                      block.id,
+                      { formulaMode: fm.k as any },
+                      fm.l,
+                      `${block.id}-subnode-expr`
+                    )
+                  }
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                    (block.formulaMode || "fraction") === fm.k
+                      ? "seg-btn-active"
+                      : "seg-btn-idle"
+                  }`}
+                >
+                  {fm.l}
+                </button>
+              ))}
+            </div>
+
+            {block.formulaMode === "linear" && (
+              <input
+                type="text"
+                value={block.formulaLinearExpr ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-expr`,
+                    block.id,
+                    false,
+                    "Rumus 1 Baris"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { formulaLinearExpr: e.target.value },
+                    "Rumus 1 Baris",
+                    `${block.id}-subnode-expr`
+                  )
+                }
+                placeholder="Contoh: Skor Total TKJI = N1 + N2 + N3 + N4 + N5"
+                className="w-full p-2.5 rounded-xl text-xs font-mono font-bold outline-none edufit-surface-subtle"
+              />
+            )}
+
+            {(block.formulaMode || "fraction") === "fraction" && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={block.formulaLeft ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-expr`,
+                      block.id,
+                      false,
+                      "Rumus Pecahan"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { formulaLeft: e.target.value },
+                      "Rumus Pecahan",
+                      `${block.id}-subnode-expr`
+                    )
+                  }
+                  placeholder="Sisi Kiri (IMT)"
+                  className="p-2.5 rounded-xl text-xs font-mono font-bold outline-none edufit-surface-subtle"
+                />
+                <input
+                  type="text"
+                  value={block.formulaNumerator ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-expr`,
+                      block.id,
+                      false,
+                      "Pembilang"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { formulaNumerator: e.target.value },
+                      "Pembilang",
+                      `${block.id}-subnode-expr`
+                    )
+                  }
+                  placeholder="Pembilang"
+                  className="p-2.5 rounded-xl text-xs font-mono font-bold outline-none edufit-surface-subtle"
+                />
+                <input
+                  type="text"
+                  value={block.formulaDenominator ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-expr`,
+                      block.id,
+                      false,
+                      "Penyebut"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { formulaDenominator: e.target.value },
+                      "Penyebut",
+                      `${block.id}-subnode-expr`
+                    )
+                  }
+                  placeholder="Penyebut"
+                  className="p-2.5 rounded-xl text-xs font-mono font-bold outline-none edufit-surface-subtle"
+                />
+              </div>
+            )}
+
+            <div className="p-3 rounded-2xl edufit-surface-subtle space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  type="text"
+                  value={block.formulaCaseTitle ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-casetitle`,
+                      block.id,
+                      false,
+                      "Langkah Hitungan"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { formulaCaseTitle: e.target.value },
+                      "Langkah Hitungan",
+                      `${block.id}-subnode-casetitle`
+                    )
+                  }
+                  placeholder="Judul Langkah Hitungan (Opsional)..."
+                  className="flex-1 bg-transparent text-xs font-bold outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = (block.formulaSteps || []).length;
+                    updateBlock(
+                      block.id,
+                      {
+                        formulaSteps: [
+                          ...(block.formulaSteps || []),
+                          { label: `Langkah ${nextIdx + 1}`, expression: "" },
+                        ],
+                      },
+                      `Langkah ${nextIdx + 1}`,
+                      `${block.id}-subnode-step-${nextIdx}`
+                    );
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer btn-role-primary"
+                >
+                  + Langkah
+                </button>
+              </div>
+
+              {(block.formulaSteps || []).map((st, stIdx) => (
+                <div key={stIdx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={st.label}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-step-${stIdx}`,
+                        block.id,
+                        false,
+                        st.label || `Langkah ${stIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.formulaSteps || [])];
+                      next[stIdx] = { ...st, label: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { formulaSteps: next },
+                        e.target.value || `Langkah ${stIdx + 1}`,
+                        `${block.id}-subnode-step-${stIdx}`
+                      );
+                    }}
+                    placeholder="Nama Langkah..."
+                    className="w-32 sm:w-36 p-2 rounded-lg text-xs font-bold outline-none edufit-card-primary !rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    value={st.expression}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-step-${stIdx}`,
+                        block.id,
+                        false,
+                        st.label || `Langkah ${stIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.formulaSteps || [])];
+                      next[stIdx] = { ...st, expression: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { formulaSteps: next },
+                        st.label || `Langkah ${stIdx + 1}`,
+                        `${block.id}-subnode-step-${stIdx}`
+                      );
+                    }}
+                    placeholder="Isi Hitungan..."
+                    className="flex-1 p-2 rounded-lg text-xs font-mono outline-none edufit-card-primary !rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBlock(block.id, {
+                        formulaSteps: (block.formulaSteps || []).filter(
+                          (_, i) => i !== stIdx
+                        ),
+                      })
+                    }
+                    className="p-1 text-rose-500 cursor-pointer"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={block.formulaResultLabel ?? "Hasil Akhir:"}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-result`,
+                    block.id,
+                    false,
+                    "Hasil Akhir"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { formulaResultLabel: e.target.value },
+                    "Hasil Akhir",
+                    `${block.id}-subnode-result`
+                  )
+                }
+                placeholder="Label Hasil..."
+                className="p-2.5 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+              />
+              <input
+                type="text"
+                value={block.formulaResult ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-result`,
+                    block.id,
+                    false,
+                    "Hasil Akhir"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { formulaResult: e.target.value },
+                    "Hasil Akhir",
+                    `${block.id}-subnode-result`
+                  )
+                }
+                placeholder="Nilai Hasil..."
+                className="p-2.5 rounded-xl text-xs font-mono font-bold outline-none edufit-surface-subtle"
+              />
+              <input
+                type="text"
+                value={block.formulaCategoryBadge ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    block.id,
+                    block.id,
+                    false,
+                    "Status Kategori"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { formulaCategoryBadge: e.target.value },
+                    "Status Kategori",
+                    block.id
+                  )
+                }
+                placeholder="Lencana Kanan Atas..."
+                className="p-2.5 rounded-xl text-xs font-mono font-bold outline-none edufit-surface-subtle"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 10. PANDUAN GERAKAN / PROSEDUR TES TKJI (`procedure`) */}
+        {block.type === "procedure" && (
+          <div className="space-y-3">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Nomor / Kode",
+              "1 / a",
+              "Nama Gerakan / Prosedur Tes",
+              "Contoh: Tes Gantung Angkat Tubuh (Pull-Up)"
+            )}
+
+            {renderCleanImageUploader(
+              `proc_${block.id}`,
+              block.imageUrl,
+              (newUrl) =>
+                updateBlock(
+                  block.id,
+                  { imageUrl: newUrl },
+                  "Gambar Prosedur",
+                  `${block.id}-subnode-img`
+                ),
+              (file) => handleBlockFigureUpload(block.id, file),
+              uploadingBlockId === block.id,
+              "Unggah Gambar Ilustrasi Prosedur / Gerakan"
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="p-2.5 rounded-xl edufit-surface-subtle space-y-1">
+                <input
+                  type="text"
+                  value={block.procPurposeLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-purpose`,
+                      block.id,
+                      false,
+                      "Tujuan Prosedur"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procPurposeLabel: e.target.value },
+                      "Tujuan Prosedur",
+                      `${block.id}-subnode-purpose`
+                    )
+                  }
+                  placeholder="Judul Tujuan..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none"
+                />
+                <textarea
+                  rows={2}
+                  value={block.procPurpose ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-purpose`,
+                      block.id,
+                      false,
+                      "Tujuan Prosedur"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procPurpose: e.target.value },
+                      "Tujuan Prosedur",
+                      `${block.id}-subnode-purpose`
+                    )
+                  }
+                  placeholder="Isi tujuan gerakan / otot yang bekerja..."
+                  className="w-full p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl edufit-surface-subtle space-y-1">
+                <input
+                  type="text"
+                  value={block.procToolsLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-tools`,
+                      block.id,
+                      false,
+                      "Alat & Fasilitas"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procToolsLabel: e.target.value },
+                      "Alat & Fasilitas",
+                      `${block.id}-subnode-tools`
+                    )
+                  }
+                  placeholder="Judul Alat..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-sky-accent outline-none"
+                />
+                <textarea
+                  rows={2}
+                  value={block.procTools ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-tools`,
+                      block.id,
+                      false,
+                      "Alat & Fasilitas"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procTools: e.target.value },
+                      "Alat & Fasilitas",
+                      `${block.id}-subnode-tools`
+                    )
+                  }
+                  placeholder="Alat & fasilitas yang digunakan..."
+                  className="w-full p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl edufit-surface-subtle space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  type="text"
+                  value={block.procStepsHeader ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-stepsheader`,
+                      block.id,
+                      false,
+                      "Langkah Pelaksanaan"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procStepsHeader: e.target.value },
+                      "Langkah Pelaksanaan",
+                      `${block.id}-subnode-stepsheader`
+                    )
+                  }
+                  placeholder="Judul Langkah Pelaksanaan..."
+                  className="flex-1 bg-transparent text-xs font-bold outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = (block.procSteps || []).length;
+                    updateBlock(
+                      block.id,
+                      {
+                        procSteps: [
+                          ...(block.procSteps || []),
+                          { label: `${nextIdx + 1}. `, text: "" },
+                        ],
+                      },
+                      `Langkah ${nextIdx + 1}`,
+                      `${block.id}-subnode-step-${nextIdx}`
+                    );
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer btn-role-primary"
+                >
+                  + Langkah
+                </button>
+              </div>
+
+              {(block.procSteps || []).map((st, sIdx) => (
+                <div key={sIdx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={st.label}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-step-${sIdx}`,
+                        block.id,
+                        false,
+                        st.label || `Tahap ${sIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.procSteps || [])];
+                      next[sIdx] = { ...st, label: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { procSteps: next },
+                        e.target.value || `Tahap ${sIdx + 1}`,
+                        `${block.id}-subnode-step-${sIdx}`
+                      );
+                    }}
+                    placeholder="Tahap..."
+                    className="w-32 sm:w-36 p-2 rounded-lg text-xs font-bold outline-none edufit-card-primary !rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    value={st.text}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-step-${sIdx}`,
+                        block.id,
+                        false,
+                        st.label || `Tahap ${sIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.procSteps || [])];
+                      next[sIdx] = { ...st, text: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { procSteps: next },
+                        st.label || `Tahap ${sIdx + 1}`,
+                        `${block.id}-subnode-step-${sIdx}`
+                      );
+                    }}
+                    placeholder="Penjelasan pelaksanaan..."
+                    className="flex-1 p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBlock(block.id, {
+                        procSteps: (block.procSteps || []).filter(
+                          (_, i) => i !== sIdx
+                        ),
+                      })
+                    }
+                    className="p-1 text-rose-500 cursor-pointer"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="p-2.5 rounded-xl edufit-surface-subtle space-y-1">
+                <input
+                  type="text"
+                  value={block.procMistakesLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-mistakes`,
+                      block.id,
+                      false,
+                      "Kesalahan Umum"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procMistakesLabel: e.target.value },
+                      "Kesalahan Umum",
+                      `${block.id}-subnode-mistakes`
+                    )
+                  }
+                  placeholder="Judul Kesalahan..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-rose-500 outline-none"
+                />
+                <textarea
+                  rows={2}
+                  value={block.procMistakes ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-mistakes`,
+                      block.id,
+                      false,
+                      "Kesalahan Umum"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procMistakes: e.target.value },
+                      "Kesalahan Umum",
+                      `${block.id}-subnode-mistakes`
+                    )
+                  }
+                  placeholder="Kesalahan yang perlu dihindari..."
+                  className="w-full p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl edufit-surface-subtle space-y-1">
+                <input
+                  type="text"
+                  value={block.procVariationsLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-variations`,
+                      block.id,
+                      false,
+                      "Variasi Pemula"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procVariationsLabel: e.target.value },
+                      "Variasi Pemula",
+                      `${block.id}-subnode-variations`
+                    )
+                  }
+                  placeholder="Judul Variasi Pemula..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none"
+                />
+                <textarea
+                  rows={2}
+                  value={block.procBeginnerVariations ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-variations`,
+                      block.id,
+                      false,
+                      "Variasi Pemula"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { procBeginnerVariations: e.target.value },
+                      "Variasi Pemula",
+                      `${block.id}-subnode-variations`
+                    )
+                  }
+                  placeholder="Variasi untuk siswa pemula..."
+                  className="w-full p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 11. STUDI KASUS PERBANDINGAN (`case_study`) */}
+        {block.type === "case_study" && (
+          <div className="space-y-3">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "H / 1",
+              "Judul Studi Kasus",
+              "Contoh: Studi Kasus: Skor Sama, Kebutuhan Latihan Berbeda"
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={block.caseSubjectALabel ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-headers`,
+                    block.id,
+                    false,
+                    "Subjek Kasus 1"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { caseSubjectALabel: e.target.value },
+                    "Subjek Kasus 1",
+                    `${block.id}-subnode-headers`
+                  )
+                }
+                placeholder="Nama Kolom 1 (Siswa A)"
+                className="p-2 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+              />
+              <input
+                type="text"
+                value={block.caseSubjectBLabel ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-headers`,
+                    block.id,
+                    false,
+                    "Subjek Kasus 2"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { caseSubjectBLabel: e.target.value },
+                    "Subjek Kasus 2",
+                    `${block.id}-subnode-headers`
+                  )
+                }
+                placeholder="Nama Kolom 2 (Siswa B)"
+                className="p-2 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+              />
+            </div>
+
+            <div className="p-3 rounded-2xl edufit-surface-subtle space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase opacity-65">
+                  Baris Perbandingan Kasus:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = (block.caseRows || []).length;
+                    updateBlock(
+                      block.id,
+                      {
+                        caseRows: [
+                          ...(block.caseRows || []),
+                          { aspect: "", subjectA: "", subjectB: "" },
+                        ],
+                      },
+                      `Baris Kasus #${nextIdx + 1}`,
+                      `${block.id}-subnode-row-${nextIdx}`
+                    );
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer btn-role-primary"
+                >
+                  + Baris
+                </button>
+              </div>
+              {(block.caseRows || []).map((cr, crIdx) => (
+                <div
+                  key={crIdx}
+                  className="grid grid-cols-12 gap-1.5 items-center"
+                >
+                  <input
+                    type="text"
+                    value={cr.aspect}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-row-${crIdx}`,
+                        block.id,
+                        false,
+                        cr.aspect || `Baris Kasus #${crIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.caseRows || [])];
+                      next[crIdx] = { ...cr, aspect: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { caseRows: next },
+                        e.target.value || `Baris Kasus #${crIdx + 1}`,
+                        `${block.id}-subnode-row-${crIdx}`
+                      );
+                    }}
+                    placeholder="Aspek..."
+                    className="col-span-4 p-2 rounded-lg text-xs font-bold outline-none edufit-card-primary !rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    value={cr.subjectA}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-row-${crIdx}`,
+                        block.id,
+                        false,
+                        `Baris Kasus #${crIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.caseRows || [])];
+                      next[crIdx] = { ...cr, subjectA: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { caseRows: next },
+                        `Baris Kasus #${crIdx + 1}`,
+                        `${block.id}-subnode-row-${crIdx}`
+                      );
+                    }}
+                    placeholder="Kondisi 1..."
+                    className="col-span-4 p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    value={cr.subjectB}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-row-${crIdx}`,
+                        block.id,
+                        false,
+                        `Baris Kasus #${crIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.caseRows || [])];
+                      next[crIdx] = { ...cr, subjectB: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { caseRows: next },
+                        `Baris Kasus #${crIdx + 1}`,
+                        `${block.id}-subnode-row-${crIdx}`
+                      );
+                    }}
+                    placeholder="Kondisi 2..."
+                    className="col-span-3 p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBlock(block.id, {
+                        caseRows: (block.caseRows || []).filter(
+                          (_, i) => i !== crIdx
+                        ),
+                      })
+                    }
+                    className="col-span-1 p-1 text-rose-500 flex justify-center cursor-pointer"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-1.5">
+              <input
+                type="text"
+                value={block.caseKeyTakeawayLabel ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-takeaway`,
+                    block.id,
+                    false,
+                    "Kesimpulan Kasus"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { caseKeyTakeawayLabel: e.target.value },
+                    "Kesimpulan Kasus",
+                    `${block.id}-subnode-takeaway`
+                  )
+                }
+                placeholder="Judul Kesimpulan Studi Kasus..."
+                className="w-full p-2 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+              />
+              <textarea
+                rows={2}
+                value={block.caseKeyTakeaway ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-takeaway`,
+                    block.id,
+                    false,
+                    "Kesimpulan Kasus"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { caseKeyTakeaway: e.target.value },
+                    "Kesimpulan Kasus",
+                    `${block.id}-subnode-takeaway`
+                  )
+                }
+                placeholder="Isi kesimpulan studi kasus..."
+                className="w-full p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* 12. AKTIVITAS PEMBELAJARAN A/B (`learning_activity`) */}
+        {block.type === "learning_activity" && (
+          <div className="space-y-2.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "H / I",
+              "Judul Aktivitas Pembelajaran",
+              "Contoh: Aktivitas Pembelajaran EduFit"
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="p-2.5 rounded-xl edufit-surface-subtle space-y-1.5">
+                <input
+                  type="text"
+                  value={block.activityOptionATitle ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-optA`,
+                      block.id,
+                      false,
+                      "Pilihan A"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { activityOptionATitle: e.target.value },
+                      "Pilihan A",
+                      `${block.id}-subnode-optA`
+                    )
+                  }
+                  placeholder="Judul Pilihan A..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-sky-accent outline-none"
+                />
+                <textarea
+                  rows={2}
+                  value={block.activityOptionAText ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-optA`,
+                      block.id,
+                      false,
+                      "Pilihan A"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { activityOptionAText: e.target.value },
+                      "Pilihan A",
+                      `${block.id}-subnode-optA`
+                    )
+                  }
+                  placeholder="Instruksi kegiatan Pilihan A..."
+                  className="w-full p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-xl edufit-surface-subtle space-y-1.5">
+                <input
+                  type="text"
+                  value={block.activityOptionBTitle ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-optB`,
+                      block.id,
+                      false,
+                      "Pilihan B"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { activityOptionBTitle: e.target.value },
+                      "Pilihan B",
+                      `${block.id}-subnode-optB`
+                    )
+                  }
+                  placeholder="Judul Pilihan B..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none"
+                />
+                <textarea
+                  rows={2}
+                  value={block.activityOptionBText ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-optB`,
+                      block.id,
+                      false,
+                      "Pilihan B"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { activityOptionBText: e.target.value },
+                      "Pilihan B",
+                      `${block.id}-subnode-optB`
+                    )
+                  }
+                  placeholder="Instruksi kegiatan Pilihan B..."
+                  className="w-full p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                />
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={block.activityNote ?? ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-note`,
+                  block.id,
+                  false,
+                  "Catatan Aktivitas"
+                )
+              }
+              onChange={(e) =>
+                updateBlock(
+                  block.id,
+                  { activityNote: e.target.value },
+                  "Catatan Aktivitas",
+                  `${block.id}-subnode-note`
+                )
+              }
+              placeholder="Catatan tambahan aktivitas (Opsional)..."
+              className="w-full p-2 rounded-xl text-xs outline-none edufit-surface-subtle"
+            />
+          </div>
+        )}
+
+        {/* 13. SIMULASI FITT & GRAFIK PROGRESI */}
+        {block.type === "fitt_simulator" && (
+          <div className="space-y-2.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "I",
+              "Judul Simulasi FITT",
+              "Contoh: Simulasi Menyusun Strategi FITT"
+            )}
+          </div>
+        )}
+
+        {block.type === "tempo_simulator" && (
+          <div className="space-y-2.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "F",
+              "Judul Grafik Peningkatan",
+              "Contoh: Grafik Progresi Durasi Aktivitas (Minggu 1–4)"
+            )}
+            <input
+              type="text"
+              value={block.simulatorFootnote ?? ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-footnote`,
+                  block.id,
+                  false,
+                  "Catatan Grafik"
+                )
+              }
+              onChange={(e) =>
+                updateBlock(
+                  block.id,
+                  { simulatorFootnote: e.target.value },
+                  "Catatan Grafik",
+                  `${block.id}-subnode-footnote`
+                )
+              }
+              placeholder="Catatan bawah grafik (Opsional)..."
+              className="w-full p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle"
+            />
+          </div>
+        )}
+
+        {/* 14. KOTAK LIPAT (`collapsible`) */}
+        {block.type === "collapsible" && (
+          <div className="space-y-2.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "1",
+              "Judul Kotak Lipat",
+              "Contoh: Rincian Tahapan Pelaksanaan"
+            )}
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextIdx = (block.collapsibleItems || []).length;
+                  updateBlock(
+                    block.id,
+                    {
+                      collapsibleItems: [
+                        ...(block.collapsibleItems || []),
+                        { label: `Tahap ${nextIdx + 1}`, text: "" },
+                      ],
+                    },
+                    `Tahap ${nextIdx + 1}`,
+                    `${block.id}-subnode-item-${nextIdx}`
+                  );
+                }}
+                className="px-3 py-1.5 rounded-xl text-[10px] font-bold cursor-pointer btn-role-primary"
+              >
+                + Tambah Baris Lipat
+              </button>
+            </div>
+            {(block.collapsibleItems || []).map((ci, cIdx) => (
+              <div key={cIdx} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={ci.label}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-item-${cIdx}`,
+                      block.id,
+                      false,
+                      ci.label || `Tahap ${cIdx + 1}`
+                    )
+                  }
+                  onChange={(e) => {
+                    const next = [...(block.collapsibleItems || [])];
+                    next[cIdx] = { ...ci, label: e.target.value };
+                    updateBlock(
+                      block.id,
+                      { collapsibleItems: next },
+                      e.target.value || `Tahap ${cIdx + 1}`,
+                      `${block.id}-subnode-item-${cIdx}`
+                    );
+                  }}
+                  placeholder="Subjudul..."
+                  className="w-28 sm:w-32 p-2 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+                />
+                <input
+                  type="text"
+                  value={ci.text}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-item-${cIdx}`,
+                      block.id,
+                      false,
+                      ci.label || `Tahap ${cIdx + 1}`
+                    )
+                  }
+                  onChange={(e) => {
+                    const next = [...(block.collapsibleItems || [])];
+                    next[cIdx] = { ...ci, text: e.target.value };
+                    updateBlock(
+                      block.id,
+                      { collapsibleItems: next },
+                      ci.label || `Tahap ${cIdx + 1}`,
+                      `${block.id}-subnode-item-${cIdx}`
+                    );
+                  }}
+                  placeholder="Isi penjelasan..."
+                  className="flex-1 p-2 rounded-xl text-xs outline-none edufit-surface-subtle"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateBlock(block.id, {
+                      collapsibleItems: (block.collapsibleItems || []).filter(
+                        (_, i) => i !== cIdx
+                      ),
+                    })
+                  }
+                  className="p-1 text-rose-500 cursor-pointer"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* 15. REFLEKSI PEMAHAMAN (`reflection`) */}
+        {block.type === "reflection" && (
+          <div className="space-y-2.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "I / J",
+              "Judul Bagian Refleksi",
+              "Refleksi Pemahaman"
+            )}
+
+            <textarea
+              rows={2}
+              value={block.reflectionPrompt || triggerQuestion || ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-prompt`,
+                  block.id,
+                  false,
+                  "Pertanyaan Refleksi"
+                )
+              }
+              onChange={(e) => {
+                setTriggerQuestion(e.target.value);
+                updateBlock(
+                  block.id,
+                  { reflectionPrompt: e.target.value },
+                  "Pertanyaan Refleksi",
+                  `${block.id}-subnode-prompt`
+                );
+              }}
+              placeholder="Pertanyaan refleksi pemahaman untuk siswa..."
+              className="w-full p-3 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="p-2.5 rounded-xl edufit-surface-subtle space-y-1">
+                <input
+                  type="text"
+                  value={block.reflectionGuideLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-guide`,
+                      block.id,
+                      false,
+                      "Panduan Refleksi"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { reflectionGuideLabel: e.target.value },
+                      "Panduan Refleksi",
+                      `${block.id}-subnode-guide`
+                    )
+                  }
+                  placeholder="Judul Panduan..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none"
+                />
+                <textarea
+                  rows={2}
+                  value={block.reflectionGuide ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-guide`,
+                      block.id,
+                      false,
+                      "Panduan Refleksi"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { reflectionGuide: e.target.value },
+                      "Panduan Refleksi",
+                      `${block.id}-subnode-guide`
+                    )
+                  }
+                  placeholder="Panduan menjawab bagi siswa (Opsional)..."
+                  className="w-full p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                />
+              </div>
+              <div className="p-2.5 rounded-xl edufit-surface-subtle space-y-1">
+                <span className="text-[10px] font-bold uppercase text-sky-accent block">
+                  Acuan Kunci Jawaban untuk Guru:
+                </span>
+                <textarea
+                  rows={2}
+                  value={block.reflectionSampleAnswer ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      block.id,
+                      block.id,
+                      false,
+                      "Acuan Jawaban Guru"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { reflectionSampleAnswer: e.target.value },
+                      "Acuan Jawaban Guru",
+                      block.id
+                    )
+                  }
+                  placeholder="Contoh jawaban yang diharapkan..."
+                  className="w-full p-2 rounded-lg text-xs outline-none edufit-card-primary !rounded-lg"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 16. ASESMEN FORMATIF (`quiz`) */}
+        {block.type === "quiz" && (
+          <div className="space-y-2.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "J / K",
+              "Judul Latihan Soal",
+              "Asesmen Formatif"
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  const currOpts = block.options || [];
+                  const nextKey = String.fromCharCode(65 + currOpts.length);
+                  updateBlock(
+                    block.id,
+                    { options: [...currOpts, { key: nextKey, text: "" }] },
+                    `Opsi ${nextKey}`,
+                    `${block.id}-subnode-opt-${nextKey}`
+                  );
+                }}
+                className="py-1.5 px-3.5 rounded-xl text-[10.5px] font-bold cursor-pointer btn-role-primary"
+              >
+                + Tambah Opsi (
+                {String.fromCharCode(65 + (block.options || []).length)})
               </button>
             </div>
 
             <textarea
               rows={2}
-              value={bulkPasteBuffer[block.id] || ""}
-              onChange={(e) =>
-                setBulkPasteBuffer({
-                  ...bulkPasteBuffer,
-                  [block.id]: e.target.value,
-                })
+              value={block.question ?? ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-question`,
+                  block.id,
+                  false,
+                  "Pertanyaan Formatif"
+                )
               }
-              placeholder="Tempel beberapa baris tujuan pembelajaran dari Word di sini lalu klik 'Impor dari Word'..."
-              className="w-full p-2.5 rounded-lg text-xs outline-none edufit-surface-subtle resize-y"
+              onChange={(e) =>
+                updateBlock(
+                  block.id,
+                  { question: e.target.value },
+                  "Pertanyaan Formatif",
+                  `${block.id}-subnode-question`
+                )
+              }
+              placeholder="Pertanyaan soal pilihan ganda..."
+              className="w-full p-2.5 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
             />
-
-            <div className="space-y-2">
-              {(block.objectivesList || []).map((obj, oIdx) => (
-                <div key={oIdx} className="flex items-center gap-2">
-                  <span className="text-xs font-mono font-bold w-6 h-6 rounded-md flex items-center justify-center telemetry-bar-forest text-gold-accent shrink-0">
-                    {String.fromCharCode(97 + (oIdx % 26))}.
-                  </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {(block.options || []).map((opt, oIdx) => (
+                <div key={opt.key} className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBlock(
+                        block.id,
+                        { correctOption: opt.key },
+                        `Kunci: ${opt.key}`,
+                        `${block.id}-subnode-opt-${opt.key}`
+                      )
+                    }
+                    className={`w-7 h-7 rounded-lg font-mono text-xs font-bold cursor-pointer shrink-0 ${
+                      block.correctOption === opt.key
+                        ? "btn-role-primary"
+                        : "edufit-surface-subtle"
+                    }`}
+                    title="Klik untuk Jadikan Kunci Jawaban"
+                  >
+                    {opt.key}
+                  </button>
                   <input
                     type="text"
-                    value={obj}
+                    value={opt.text}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-opt-${opt.key}`,
+                        block.id,
+                        false,
+                        `Opsi ${opt.key}`
+                      )
+                    }
                     onChange={(e) => {
-                      const next = [...(block.objectivesList || [])];
-                      next[oIdx] = e.target.value;
-                      updateBlock(block.id, { objectivesList: next });
+                      const nextOpts = [...(block.options || [])];
+                      nextOpts[oIdx] = { ...opt, text: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { options: nextOpts },
+                        `Opsi ${opt.key}`,
+                        `${block.id}-subnode-opt-${opt.key}`
+                      );
                     }}
-                    placeholder={`Tujuan pembelajaran (${String.fromCharCode(
-                      97 + oIdx
-                    )})...`}
-                    className="flex-1 px-3.5 py-2 rounded-xl text-sm outline-none edufit-surface-subtle"
+                    placeholder={`Pilihan ${opt.key}...`}
+                    className="flex-1 p-2 rounded-xl text-xs outline-none edufit-surface-subtle"
+                  />
+                  {(block.options || []).length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const filtered = (block.options || [])
+                          .filter((_, i) => i !== oIdx)
+                          .map((item, idxNew) => ({
+                            ...item,
+                            key: String.fromCharCode(65 + idxNew),
+                          }));
+                        updateBlock(block.id, { options: filtered });
+                      }}
+                      className="p-1 text-rose-500 cursor-pointer"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={block.explanation ?? ""}
+              onFocus={() =>
+                scrollPreviewToBlock(
+                  `${block.id}-subnode-explanation`,
+                  block.id,
+                  false,
+                  "Pembahasan Soal"
+                )
+              }
+              onChange={(e) =>
+                updateBlock(
+                  block.id,
+                  { explanation: e.target.value },
+                  "Pembahasan Soal",
+                  `${block.id}-subnode-explanation`
+                )
+              }
+              placeholder="Penjelasan kunci jawaban (muncul saat siswa menekan Periksa Jawaban)..."
+              className="w-full p-2 rounded-xl text-xs outline-none edufit-surface-subtle"
+            />
+          </div>
+        )}
+
+        {/* 17. GLOSARIUM (`glossary`) */}
+        {block.type === "glossary" && (
+          <div className="space-y-2.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Bagian",
+              "L / O",
+              "Judul Glosarium",
+              "Glosarium"
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {renderBulkConverterBox(
+                `gloss_bulk_${block.id}`,
+                "Tempel Istilah",
+                "Tempel Daftar Glosarium dari Word/PDF (Istilah | Pengertian):",
+                "Kebugaran jasmani | Sekumpulan kemampuan fisik mendukung aktivitas\nKelenturan | Kemampuan sendi bergerak melalui rentang gerak tertentu",
+                (raw) => {
+                  const parsed = parseBulkGlossaryFromText(raw);
+                  if (parsed.length > 0) {
+                    updateBlock(
+                      block.id,
+                      { glossaryItems: parsed },
+                      "Glosarium",
+                      `${block.id}-subnode-term-0`
+                    );
+                    triggerDynamicIsland(
+                      "Glosarium Diperbarui",
+                      `${parsed.length} istilah berhasil disusun.`,
+                      "success"
+                    );
+                  }
+                }
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const nextIdx = (block.glossaryItems || []).length;
+                  updateBlock(
+                    block.id,
+                    {
+                      glossaryItems: [
+                        ...(block.glossaryItems || []),
+                        { term: "", definition: "" },
+                      ],
+                    },
+                    `Istilah #${nextIdx + 1}`,
+                    `${block.id}-subnode-term-${nextIdx}`
+                  );
+                }}
+                className="py-1.5 px-3.5 rounded-xl text-xs font-bold cursor-pointer btn-role-primary"
+              >
+                + Tambah Istilah
+              </button>
+            </div>
+
+            <div className="space-y-1.5 max-h-56 overflow-y-auto no-scrollbar">
+              {(block.glossaryItems || []).map((gi, gIdx) => (
+                <div
+                  key={gIdx}
+                  className="grid grid-cols-12 gap-2 items-center"
+                >
+                  <input
+                    type="text"
+                    value={gi.term}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-term-${gIdx}`,
+                        block.id,
+                        false,
+                        gi.term || `Istilah #${gIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.glossaryItems || [])];
+                      next[gIdx] = { ...gi, term: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { glossaryItems: next },
+                        e.target.value || `Istilah #${gIdx + 1}`,
+                        `${block.id}-subnode-term-${gIdx}`
+                      );
+                    }}
+                    placeholder="Istilah..."
+                    className="col-span-4 p-2 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+                  />
+                  <input
+                    type="text"
+                    value={gi.definition}
+                    onFocus={() =>
+                      scrollPreviewToBlock(
+                        `${block.id}-subnode-term-${gIdx}`,
+                        block.id,
+                        false,
+                        gi.term || `Istilah #${gIdx + 1}`
+                      )
+                    }
+                    onChange={(e) => {
+                      const next = [...(block.glossaryItems || [])];
+                      next[gIdx] = { ...gi, definition: e.target.value };
+                      updateBlock(
+                        block.id,
+                        { glossaryItems: next },
+                        gi.term || `Istilah #${gIdx + 1}`,
+                        `${block.id}-subnode-term-${gIdx}`
+                      );
+                    }}
+                    placeholder="Pengertian..."
+                    className="col-span-7 p-2 rounded-xl text-xs outline-none edufit-surface-subtle"
                   />
                   <button
                     type="button"
-                    onClick={() => {
-                      if (oIdx === 0) return;
-                      const next = [...(block.objectivesList || [])];
-                      const tmp = next[oIdx];
-                      next[oIdx] = next[oIdx - 1];
-                      next[oIdx - 1] = tmp;
-                      updateBlock(block.id, { objectivesList: next });
-                    }}
-                    disabled={oIdx === 0}
-                    className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer hover:bg-black/5"
-                    title="Geser Naik"
+                    onClick={() =>
+                      updateBlock(block.id, {
+                        glossaryItems: (block.glossaryItems || []).filter(
+                          (_, i) => i !== gIdx
+                        ),
+                      })
+                    }
+                    className="col-span-1 p-1.5 text-rose-500 flex justify-center cursor-pointer"
                   >
-                    <ArrowUp size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const list = block.objectivesList || [];
-                      if (oIdx >= list.length - 1) return;
-                      const next = [...list];
-                      const tmp = next[oIdx];
-                      next[oIdx] = next[oIdx + 1];
-                      next[oIdx + 1] = tmp;
-                      updateBlock(block.id, { objectivesList: next });
-                    }}
-                    disabled={oIdx >= (block.objectivesList?.length || 1) - 1}
-                    className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer hover:bg-black/5"
-                    title="Geser Turun"
-                  >
-                    <ArrowDown size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = (block.objectivesList || []).filter(
-                        (_, i) => i !== oIdx
-                      );
-                      updateBlock(block.id, { objectivesList: next });
-                    }}
-                    className="p-1.5 rounded-lg badge-tint-rose cursor-pointer"
-                    title="Hapus Tujuan"
-                  >
-                    <X size={13} />
+                    <Trash2 size={12} />
                   </button>
                 </div>
               ))}
-              <button
-                type="button"
-                onClick={() =>
-                  updateBlock(block.id, {
-                    objectivesList: [...(block.objectivesList || []), ""],
-                  })
-                }
-                className="text-xs font-bold flex items-center gap-1.5 cursor-pointer text-emerald-accent pt-1"
-              >
-                <Plus size={14} /> Tambah Baris Tujuan
-              </button>
             </div>
           </div>
+        )}
+      </div>
+    );
+  }
 
-          <div>
-            <label className="text-xs font-bold uppercase opacity-65 block mb-1">
-              Catatan Kaki / Keterangan Operasional (Kosongkan jika tidak perlu)
-            </label>
-            <input
-              type="text"
-              value={block.operationalNote ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { operationalNote: e.target.value })
-              }
-              placeholder="Cth: Tujuan tersebut merupakan rumusan operasional EduFit..."
-              className="w-full px-4 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-            />
+  const handleApplyStructuredDocumentImport = (
+    payload: DocumentImportAppliedPayload
+  ) => {
+    if (viewMode === "list") {
+      setEditingId(null);
+      setMediaUrl("");
+    }
+    if (payload.detectedGrade) {
+      setActiveGrade(payload.detectedGrade);
+    }
+    if (payload.unitName) {
+      setUnitName(payload.unitName);
+    }
+    if (payload.triggerQuestion) {
+      setTriggerQuestion(payload.triggerQuestion);
+    }
+    if (payload.coverImageUrl) {
+      setImageUrl(payload.coverImageUrl);
+    }
+
+    const normalized = ensureMandatoryReflectionBlock(
+      payload.blocks,
+      payload.triggerQuestion || triggerQuestion
+    );
+
+    setContentBlocks(normalized);
+    setCollapsedBlocks({});
+    setPreviewCollapsedNodes({});
+    setOpenUniversalPickerId(null);
+    setPreviewSectionFilter("all");
+    setPreviewStage("detail");
+    setViewMode("form");
+    setIsWordImporterOpen(false);
+
+    if (normalized[0]) {
+      scrollPreviewToBlock(
+        normalized[0].id,
+        undefined,
+        true,
+        payload.unitName.split("—")[0]?.trim() || "Hasil Impor"
+      );
+    }
+
+    triggerDynamicIsland(
+      `Dokumen ${payload.sourceFormat.toUpperCase()} Berhasil Diimpor`,
+      payload.uploadedImageCount > 0
+        ? `${normalized.length} bab/blok & ${payload.uploadedImageCount} gambar HTTPS siap direvisi di Editor.`
+        : `${normalized.length} bab/blok berhasil disusun otomatis. Silakan tinjau di pratinjau HP.`,
+      "success"
+    );
+  };
+
+  // ==========================================================================
+  // 11. VIEW 1: MODE PENYUSUNAN MATERI (EDITOR KIRI + LIVE PHONE KANAN)
+  // ==========================================================================
+  if (viewMode === "form") {
+    const activeGroup =
+      BLOCK_CATALOG_GROUPS.find((g) => g.groupId === activePickerGroup) ||
+      BLOCK_CATALOG_GROUPS[0];
+    const hasCollapsedAny = Object.values(collapsedBlocks).some(Boolean);
+
+    return (
+      <div className="edufit-admin-theme w-full pt-2 pb-20 relative">
+        <DynamicIsland
+          alert={islandAlert}
+          onDismiss={dismissDynamicIsland}
+          role="admin"
+        />
+
+        {/* BAR AKSI EDITOR */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 pb-5 mb-5 border-b border-hairline">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setPreviewStage("overview");
+                setViewMode("list");
+              }}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer edufit-card-primary !rounded-xl"
+            >
+              <ArrowLeft size={14} /> Daftar Materi
+            </button>
+            <span className="px-3.5 py-2 rounded-xl text-xs font-bold font-mono badge-tint-role">
+              Kelas {activeGrade} · {contentBlocks.length} Bab/Blok
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsWordImporterOpen(true)}
+              className="px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer badge-tint-role"
+            >
+              <FileText size={14} className="text-role-accent" /> Impor Word / PDF
+            </button>
+
+            <div className="flex p-1 rounded-xl edufit-surface-subtle">
+              {(
+                [
+                  { k: "split", l: "Split" },
+                  { k: "editor", l: "Editor" },
+                  { k: "preview", l: "HP" },
+                ] as const
+              ).map((ly) => (
+                <button
+                  key={ly.k}
+                  type="button"
+                  onClick={() => setWorkspaceLayout(ly.k)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                    workspaceLayout === ly.k ? "seg-btn-active" : "seg-btn-idle"
+                  }`}
+                >
+                  {ly.l}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleSubmit()}
+              disabled={isSubmitting}
+              className="px-5 py-2.5 text-xs font-bold uppercase tracking-wider cursor-pointer shadow-md disabled:opacity-50 btn-role-primary"
+            >
+              {isSubmitting ? "Menyimpan..." : "Simpan Materi"}
+            </button>
           </div>
         </div>
-      )}
 
-      {/* 2. SUB-TOPIK MATERI (MENU TAMBAH BISA DIBUKA-TUTUP & TIAP ELEMEN BISA DILIPAT) */}
-      {block.type === "topic_section" &&
-        (() => {
-          const segments = getNormalizedTopicSegments(block);
+        {/* BAR CONTOH PRESET PER JENJANG */}
+        <div className="mb-6 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 edufit-card-secondary">
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <Sparkles size={15} className="text-role-accent shrink-0" />
+            <span>Template Awal Kurikulum PJOK (Semua Teks Bisa Diubah):</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { g: 10, label: "Template Kelas 10" },
+                { g: 11, label: "Template Kelas 11" },
+                { g: 12, label: "Template Kelas 12" },
+              ] as const
+            ).map((pr) => (
+              <button
+                key={pr.g}
+                type="button"
+                onClick={() => applySingleClassPreset(pr.g)}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer edufit-card-primary !rounded-xl hover:opacity-85"
+              >
+                {pr.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
-          const addSegmentAt = (
-            type: TopicSegmentType,
-            insertIdx?: number,
-            embedBlockType?: BlockType
-          ) => {
-            const newId = generateId();
-            let newSeg: TopicSegment;
-            let focusTargetId = newId;
-
-            if (type === "embedded_block" && embedBlockType) {
-              const newEmbedded = createDefaultBlock(embedBlockType);
-              focusTargetId = newEmbedded.id;
-              newSeg = {
-                id: newId,
-                type: "embedded_block",
-                blockData: newEmbedded,
-              };
-            } else if (type === "paragraph") {
-              newSeg = { id: newId, type: "paragraph", text: "" };
-            } else if (type === "subpoints") {
-              const spId = generateId();
-              focusTargetId = spId;
-              newSeg = {
-                id: newId,
-                type: "subpoints",
-                subPointStyle: "alpha",
-                subPoints: [
-                  {
-                    id: spId,
-                    code: "a.",
-                    title: "",
-                    text: "",
-                    steps: [],
-                    attachedBlocks: [],
-                  },
-                ],
-              };
-            } else if (type === "image") {
-              newSeg = { id: newId, type: "image", imageUrl: "", caption: "" };
-            } else {
-              newSeg = {
-                id: newId,
-                type: "highlight",
-                highlightType: "tips",
-                highlightCustomLabel: "TIPS EDUFIT",
-                conclusionText: "",
-              };
-            }
-
-            const next = [...segments];
-            if (
-              typeof insertIdx === "number" &&
-              insertIdx >= 0 &&
-              insertIdx <= next.length
-            ) {
-              next.splice(insertIdx, 0, newSeg);
-            } else {
-              next.push(newSeg);
-            }
-            setOpenSegmentPickerKey(null);
-            updateTopicSegments(block, next, focusTargetId);
-          };
-
-          const updateSingleSegment = (
-            segIdx: number,
-            patch: Partial<TopicSegment>,
-            focusTargetId?: string
-          ) => {
-            const next = [...segments];
-            const targetSeg = next[segIdx];
-            next[segIdx] = { ...targetSeg, ...patch };
-            updateTopicSegments(
-              block,
-              next,
-              focusTargetId || targetSeg.blockData?.id || targetSeg.id
-            );
-          };
-
-          const moveSegment = (segIdx: number, dir: "up" | "down") => {
-            const targetIdx = dir === "up" ? segIdx - 1 : segIdx + 1;
-            if (targetIdx < 0 || targetIdx >= segments.length) return;
-            const next = [...segments];
-            const movedSeg = next[segIdx];
-            const focusId = movedSeg.blockData?.id || movedSeg.id;
-            const tmp = next[segIdx];
-            next[segIdx] = next[targetIdx];
-            next[targetIdx] = tmp;
-            updateTopicSegments(block, next, focusId);
-          };
-
-          const duplicateSegment = (segIdx: number) => {
-            const cloned: TopicSegment = JSON.parse(
-              JSON.stringify(segments[segIdx])
-            );
-            cloned.id = generateId();
-            let focusId = cloned.id;
-            if (cloned.blockData) {
-              cloned.blockData.id = generateId();
-              focusId = cloned.blockData.id;
-            }
-            if (Array.isArray(cloned.subPoints)) {
-              cloned.subPoints = cloned.subPoints.map((sp) => ({
-                ...sp,
-                id: generateId(),
-                attachedBlocks: Array.isArray(sp.attachedBlocks)
-                  ? sp.attachedBlocks.map((ab) => ({ ...ab, id: generateId() }))
-                  : [],
-              }));
-            }
-            const next = [...segments];
-            next.splice(segIdx + 1, 0, cloned);
-            updateTopicSegments(block, next, focusId);
-          };
-
-          const removeSegment = (segIdx: number) => {
-            const next = segments.filter((_, i) => i !== segIdx);
-            updateTopicSegments(block, next, block.id);
-          };
-
-          const addBlockInsideSubPoint = (
-            segIdx: number,
-            spIdx: number,
-            embedType: BlockType
-          ) => {
-            const newEmbedded = createDefaultBlock(embedType);
-            const targetSeg = segments[segIdx];
-            const nextSp = [...(targetSeg.subPoints || [])];
-            const currentAttached = [...(nextSp[spIdx].attachedBlocks || [])];
-            currentAttached.push(newEmbedded);
-            nextSp[spIdx] = { ...nextSp[spIdx], attachedBlocks: currentAttached };
-            setOpenSegmentPickerKey(null);
-            updateSingleSegment(segIdx, { subPoints: nextSp }, newEmbedded.id);
-          };
-
-          const moveBlockInsideSubPoint = (
-            segIdx: number,
-            spIdx: number,
-            attIdx: number,
-            dir: "up" | "down"
-          ) => {
-            const targetSeg = segments[segIdx];
-            const nextSp = [...(targetSeg.subPoints || [])];
-            const currentAttached = [...(nextSp[spIdx].attachedBlocks || [])];
-            const targetAttIdx = dir === "up" ? attIdx - 1 : attIdx + 1;
-            if (targetAttIdx < 0 || targetAttIdx >= currentAttached.length)
-              return;
-            const movedId = currentAttached[attIdx].id;
-            const tmp = currentAttached[attIdx];
-            currentAttached[attIdx] = currentAttached[targetAttIdx];
-            currentAttached[targetAttIdx] = tmp;
-            nextSp[spIdx] = { ...nextSp[spIdx], attachedBlocks: currentAttached };
-            updateSingleSegment(segIdx, { subPoints: nextSp }, movedId);
-          };
-
-          const removeBlockInsideSubPoint = (
-            segIdx: number,
-            spIdx: number,
-            attBlockId: string
-          ) => {
-            const targetSeg = segments[segIdx];
-            const nextSp = [...(targetSeg.subPoints || [])];
-            const currentAttached = (nextSp[spIdx].attachedBlocks || []).filter(
-              (ab) => ab.id !== attBlockId
-            );
-            nextSp[spIdx] = { ...nextSp[spIdx], attachedBlocks: currentAttached };
-            updateSingleSegment(
-              segIdx,
-              { subPoints: nextSp },
-              nextSp[spIdx].id
-            );
-          };
-
-          const renderCollapsibleAddSegmentToolbar = (
-            pickerKey: string,
-            insertAtIdx?: number,
-            buttonLabel = "+ Sisipkan Elemen / Blok di Sini"
-          ) => {
-            const isOpen = openSegmentPickerKey === pickerKey;
-            if (!isOpen) {
-              return (
-                <div className="flex justify-center py-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setOpenSegmentPickerKey(pickerKey)}
-                    className="px-3.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase opacity-55 hover:opacity-100 transition-opacity flex items-center gap-1 cursor-pointer edufit-surface-subtle border border-hairline"
-                  >
-                    <Plus size={11} /> {buttonLabel}
-                  </button>
-                </div>
-              );
-            }
-
-            return (
-              <div className="p-3.5 rounded-2xl edufit-card-secondary border border-emerald-500/40 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono font-bold uppercase text-emerald-accent">
-                    Pilih Elemen / Blok untuk Disisipkan (Menyatu di Kartu Ini)
+        {/* GRID EDITOR + FLOATING PHONE PREVIEW */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {workspaceLayout !== "preview" && (
+            <div
+              className={`${
+                workspaceLayout === "editor"
+                  ? "lg:col-span-12"
+                  : "lg:col-span-7"
+              } space-y-5 min-w-0`}
+            >
+              {/* KARTU IDENTITAS UNIT & SAMPUL */}
+              <div
+                ref={leftColumnTriggerRef}
+                onClick={() =>
+                  scrollPreviewToBlock(
+                    "hero-cover",
+                    undefined,
+                    true,
+                    "Sampul & Judul"
+                  )
+                }
+                className="p-5 sm:p-6 rounded-2xl space-y-4 edufit-card-primary"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-role-accent">
+                    Identitas &amp; Sampul Unit Materi
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setOpenSegmentPickerKey(null)}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold opacity-75 hover:opacity-100 cursor-pointer edufit-card-primary flex items-center gap-1"
-                  >
-                    <X size={13} /> Tutup
-                  </button>
+                  <div className="flex items-center gap-1 p-1 rounded-xl edufit-surface-subtle">
+                    {[10, 11, 12].map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveGrade(g);
+                        }}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold font-mono cursor-pointer ${
+                          activeGrade === g ? "seg-btn-active" : "seg-btn-idle"
+                        }`}
+                      >
+                        Kls {g}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-mono font-bold uppercase opacity-65 mr-1">
-                    Elemen Dasar:
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => addSegmentAt("paragraph", insertAtIdx)}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer edufit-card-primary hover:opacity-80"
-                  >
-                    + Paragraf
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => addSegmentAt("subpoints", insertAtIdx)}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer badge-tint-emerald"
-                  >
-                    + Daftar Sub-Poin (a, b, c)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => addSegmentAt("image", insertAtIdx)}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer badge-tint-sky"
-                  >
-                    + Gambar / Infografis
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => addSegmentAt("highlight", insertAtIdx)}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer badge-tint-amber"
-                  >
-                    + Kotak Pemantik / Tips
-                  </button>
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-wider opacity-60 block mb-1.5">
+                    Judul Unit Pembelajaran *
+                  </label>
+                  <input
+                    type="text"
+                    value={unitName}
+                    onChange={(e) => setUnitName(e.target.value)}
+                    placeholder="Contoh: Unit 1: Konsep Dasar Kebugaran Jasmani"
+                    className="w-full px-4 py-3 rounded-xl text-sm font-bold outline-none edufit-surface-subtle"
+                  />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-hairline">
-                  <span className="text-[10px] font-mono font-bold uppercase opacity-65 mr-1">
-                    Blok Lengkap:
+                {renderCleanImageUploader(
+                  "hero_cover_uploader",
+                  imageUrl,
+                  (newUrl) => setImageUrl(newUrl),
+                  (file) => handleHeroImageFile(file),
+                  isUploadingHero,
+                  "Unggah Sampul Unit Materi *"
+                )}
+
+                <div>
+                  <label className="text-[10px] font-bold uppercase tracking-wider opacity-60 block mb-1.5">
+                    Tautan Video Pengantar YouTube (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={mediaUrl}
+                    onChange={(e) => setMediaUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    className="w-full px-4 py-2.5 rounded-xl text-xs font-mono outline-none edufit-surface-subtle"
+                  />
+                </div>
+              </div>
+
+              {/* HEADER SUSUNAN BLOK */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-role-accent block">
+                    Susunan Universal Block Tree
                   </span>
-                  {TOPIC_EMBEDDABLE_BLOCKS.map((eb) => {
-                    const IconEB = eb.icon;
+                  <h3 className="text-xl sm:text-2xl font-light tracking-tight">
+                    Isi Modul ({contentBlocks.length} Bagian)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleCollapseAllBlocks(!hasCollapsedAny)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer edufit-surface-subtle"
+                >
+                  {hasCollapsedAny ? "Buka Semua Blok" : "Lipat Semua Blok"}
+                </button>
+              </div>
+
+              {/* DAFTAR ROOT BLOK */}
+              <div className="space-y-4">
+                {contentBlocks.map((block, idx) => {
+                  const meta = getBlockTypeMeta(block.type);
+                  const isCollapsed = Boolean(collapsedBlocks[block.id]);
+
+                  return (
+                    <div
+                      key={block.id}
+                      onClick={() =>
+                        scrollPreviewToBlock(
+                          block.id,
+                          block.id,
+                          false,
+                          getBlockSummaryPreview(block)
+                        )
+                      }
+                      className={`p-4 sm:p-5 rounded-2xl edufit-card-primary space-y-2 ${
+                        activeFocusedBlockId === block.id
+                          ? "bento-showcase-selected"
+                          : ""
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleEditorCollapse(block.id);
+                            scrollPreviewToBlock(
+                              block.id,
+                              block.id,
+                              false,
+                              getBlockSummaryPreview(block)
+                            );
+                          }}
+                          className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold telemetry-bar-primary shrink-0">
+                            {block.headingCode && block.headingCode.trim() !== ""
+                              ? block.headingCode
+                              : `#${idx + 1}`}
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-xs sm:text-sm font-bold block truncate">
+                              {getBlockSummaryPreview(block)}
+                            </span>
+                            <span className="text-[10px] font-mono uppercase opacity-55">
+                              {meta.label}
+                            </span>
+                          </div>
+                        </button>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              moveBlock(idx, "up");
+                            }}
+                            disabled={idx === 0}
+                            className="p-1.5 rounded-lg edufit-surface-subtle disabled:opacity-30 cursor-pointer"
+                            title="Geser Naik"
+                          >
+                            <ArrowUp size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              moveBlock(idx, "down");
+                            }}
+                            disabled={idx === contentBlocks.length - 1}
+                            className="p-1.5 rounded-lg edufit-surface-subtle disabled:opacity-30 cursor-pointer"
+                            title="Geser Turun"
+                          >
+                            <ArrowDown size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              duplicateBlock(idx);
+                            }}
+                            className="p-1.5 rounded-lg edufit-surface-subtle cursor-pointer"
+                            title="Duplikasi Blok"
+                          >
+                            <Copy size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeBlock(block.id);
+                            }}
+                            className="p-1.5 rounded-lg badge-tint-rose cursor-pointer"
+                            title="Hapus Blok"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleEditorCollapse(block.id);
+                            }}
+                            className="p-1.5 rounded-lg edufit-surface-subtle cursor-pointer"
+                            title={isCollapsed ? "Buka Blok" : "Lipat Blok"}
+                          >
+                            {isCollapsed ? (
+                              <ChevronDown size={14} />
+                            ) : (
+                              <ChevronUp size={14} />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {!isCollapsed &&
+                        renderBlockFieldsEditor(block, idx, false)}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* KATALOG TAMBAH BLOK BARU */}
+              <div className="p-5 sm:p-6 rounded-2xl space-y-4 edufit-card-secondary">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-role-accent block">
+                      Tambah Blok Baru ke Modul
+                    </span>
+                    <h4 className="text-lg font-semibold tracking-tight">
+                      Pilih Jenis Bagian Materi
+                    </h4>
+                  </div>
+                  <div className="flex flex-wrap gap-1 p-1 rounded-xl edufit-card-primary !rounded-xl">
+                    {BLOCK_CATALOG_GROUPS.map((grp) => (
+                      <button
+                        key={grp.groupId}
+                        type="button"
+                        onClick={() => setActivePickerGroup(grp.groupId)}
+                        className={`px-3 py-1.5 rounded-lg text-[10.5px] font-bold cursor-pointer ${
+                          activePickerGroup === grp.groupId
+                            ? "seg-btn-active"
+                            : "seg-btn-idle"
+                        }`}
+                      >
+                        {grp.groupLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {activeGroup.items.map((item) => {
+                    const IconComp = item.icon;
                     return (
                       <button
-                        key={eb.type}
+                        key={item.type}
                         type="button"
-                        onClick={() =>
-                          addSegmentAt("embedded_block", insertAtIdx, eb.type)
-                        }
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1 hover:scale-[1.02] transition-transform ${eb.badgeClass}`}
+                        onClick={() => addBlock(item.type)}
+                        className="p-3.5 rounded-2xl text-left flex items-start gap-3 transition-transform hover:-translate-y-0.5 cursor-pointer edufit-card-primary !rounded-2xl"
                       >
-                        <IconEB size={11} /> {eb.label}
+                        <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 badge-tint-role">
+                          <IconComp size={16} />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold block leading-snug">
+                            {item.label}
+                          </span>
+                          <span className="text-[10.5px] opacity-60 block mt-0.5 leading-snug">
+                            {item.shortDesc}
+                          </span>
+                        </div>
                       </button>
                     );
                   })}
                 </div>
               </div>
-            );
-          };
 
-          return (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="text-xs font-bold uppercase opacity-65 block mb-1">
-                    Kode Sub-Bab (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    value={block.headingCode ?? ""}
-                    onChange={(e) =>
-                      updateBlock(block.id, { headingCode: e.target.value })
-                    }
-                    placeholder="Kosong / 1 / 2 / B.1"
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label className="text-xs font-bold uppercase opacity-65 block mb-1">
-                    Judul Sub-Topik Materi (Bisa Dikosongkan)
-                  </label>
-                  <input
-                    type="text"
-                    value={block.title ?? ""}
-                    onChange={(e) =>
-                      updateBlock(block.id, { title: e.target.value })
-                    }
-                    placeholder="Ketik judul sub-topik materi..."
-                    className="w-full px-4 py-2.5 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2.5 pl-2 sm:pl-3 border-l-2 border-emerald-500/35">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono font-bold uppercase text-emerald-accent">
-                    ISI DI DALAM KARTU SUB-TOPIK INI ({segments.length} ELEMEN · MENYATU DI 1 KARTU HP)
-                  </span>
-                </div>
-
-                {segments.map((seg, segIdx) => {
-                  const embeddedMeta =
-                    seg.type === "embedded_block" && seg.blockData
-                      ? getBlockTypeMeta(seg.blockData.type)
-                      : null;
-                  const targetNodeId = seg.blockData?.id || seg.id;
-                  const isSegCollapsed = Boolean(collapsedSegments[seg.id]);
-
-                  return (
-                    <React.Fragment key={seg.id || segIdx}>
-                      <div
-                        onFocusCapture={(e) => {
-                          e.stopPropagation();
-                          scrollPreviewToBlock(targetNodeId, block.id);
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          scrollPreviewToBlock(targetNodeId, block.id);
-                        }}
-                        className="p-3.5 rounded-2xl edufit-card-primary border border-hairline space-y-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-hairline">
-                          <div
-                            onClick={() =>
-                              setCollapsedSegments((prev) => ({
-                                ...prev,
-                                [seg.id]: !prev[seg.id],
-                              }))
-                            }
-                            className="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1"
-                          >
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold telemetry-bar-forest text-gold-accent shrink-0">
-                              #{segIdx + 1}
-                            </span>
-                            <span className="text-xs font-bold uppercase tracking-wider truncate">
-                              {seg.type === "paragraph"
-                                ? `Paragraf Teks ${
-                                    seg.text
-                                      ? `— "${seg.text.slice(0, 35)}${
-                                          seg.text.length > 35 ? "..." : ""
-                                        }"`
-                                      : ""
-                                  }`
-                                : seg.type === "subpoints"
-                                ? `Daftar Sub-Poin (${
-                                    (seg.subPoints || []).length
-                                  } Poin)`
-                                : seg.type === "image"
-                                ? "Gambar / Infografis"
-                                : seg.type === "highlight"
-                                ? "Kotak Sorotan / Pemantik / Tips"
-                                : embeddedMeta
-                                ? `Blok ${embeddedMeta.label}`
-                                : "Blok Materi"}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setCollapsedSegments((prev) => ({
-                                  ...prev,
-                                  [seg.id]: !prev[seg.id],
-                                }))
-                              }
-                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer edufit-surface-subtle"
-                            >
-                              {isSegCollapsed ? "Buka" : "Lipat"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveSegment(segIdx, "up")}
-                              disabled={segIdx === 0}
-                              className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer edufit-surface-subtle"
-                              title="Geser ke Atas"
-                            >
-                              <ArrowUp size={12} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveSegment(segIdx, "down")}
-                              disabled={segIdx === segments.length - 1}
-                              className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer edufit-surface-subtle"
-                              title="Geser ke Bawah"
-                            >
-                              <ArrowDown size={12} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => duplicateSegment(segIdx)}
-                              className="p-1.5 rounded-lg cursor-pointer edufit-surface-subtle"
-                              title="Duplikat"
-                            >
-                              <Copy size={12} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeSegment(segIdx)}
-                              className="p-1.5 rounded-lg badge-tint-rose cursor-pointer"
-                              title="Hapus"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        </div>
-
-                        {!isSegCollapsed && (
-                          <>
-                            {seg.type === "paragraph" && (
-                              <textarea
-                                rows={3}
-                                value={seg.text ?? ""}
-                                onChange={(e) =>
-                                  updateSingleSegment(
-                                    segIdx,
-                                    { text: e.target.value },
-                                    seg.id
-                                  )
-                                }
-                                placeholder="Tuliskan paragraf penjelasan..."
-                                className="w-full p-3 rounded-xl text-sm leading-relaxed outline-none resize-y edufit-surface-subtle"
-                              />
-                            )}
-
-                            {seg.type === "image" && (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div className="flex flex-col gap-2">
-                                  <label className="cursor-pointer px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 btn-forest-emerald">
-                                    <UploadCloud size={15} />
-                                    <span>
-                                      {uploadingBlockId ===
-                                      `${block.id}_${seg.id}`
-                                        ? "Mengunggah..."
-                                        : "Unggah Gambar / Infografis"}
-                                    </span>
-                                    <input
-                                      type="file"
-                                      accept="image/*"
-                                      className="hidden"
-                                      onChange={(e) => {
-                                        handleTopicSegmentImageUpload(
-                                          block,
-                                          seg.id,
-                                          e.target.files?.[0]
-                                        );
-                                        e.target.value = "";
-                                      }}
-                                    />
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={seg.imageUrl ?? ""}
-                                    onChange={(e) =>
-                                      updateSingleSegment(
-                                        segIdx,
-                                        { imageUrl: e.target.value },
-                                        seg.id
-                                      )
-                                    }
-                                    placeholder="Atau tempel URL gambar..."
-                                    className="w-full px-3 py-2 rounded-xl text-xs font-mono outline-none edufit-surface-subtle"
-                                  />
-                                </div>
-                                <div className="flex flex-col justify-between gap-2">
-                                  <input
-                                    type="text"
-                                    value={seg.caption ?? ""}
-                                    onChange={(e) =>
-                                      updateSingleSegment(
-                                        segIdx,
-                                        { caption: e.target.value },
-                                        seg.id
-                                      )
-                                    }
-                                    placeholder="Keterangan / Sumber Gambar (Opsional)..."
-                                    className="w-full px-3 py-2 rounded-xl text-xs outline-none edufit-surface-subtle"
-                                  />
-                                  {seg.imageUrl && (
-                                    <div className="flex items-center justify-between px-3 py-1.5 rounded-xl edufit-surface-subtle text-[11px]">
-                                      <span className="truncate opacity-75">
-                                        Gambar terpasang
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          updateSingleSegment(
-                                            segIdx,
-                                            { imageUrl: "", caption: "" },
-                                            seg.id
-                                          )
-                                        }
-                                        className="text-rose-500 font-bold cursor-pointer"
-                                      >
-                                        Kosongkan Gambar
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                            )}
-
-                            {seg.type === "subpoints" && (
-                              <div className="space-y-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="text-[11px] font-mono opacity-75">
-                                    Format Kode Sub-Poin:
-                                  </span>
-                                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl edufit-surface-subtle">
-                                    {(
-                                      [
-                                        { k: "alpha", l: "a. b. c." },
-                                        { k: "number", l: "1. 2. 3." },
-                                        { k: "paren", l: "1) 2) 3)" },
-                                        { k: "bullet", l: "Poin •" },
-                                        { k: "none", l: "Tanpa Kode" },
-                                      ] as const
-                                    ).map((st) => (
-                                      <button
-                                        key={st.k}
-                                        type="button"
-                                        onClick={() => {
-                                          const updatedSp = (
-                                            seg.subPoints || []
-                                          ).map((sp, idx) => ({
-                                            ...sp,
-                                            code: formatSubPointLabel(
-                                              st.k,
-                                              idx
-                                            ),
-                                          }));
-                                          updateSingleSegment(
-                                            segIdx,
-                                            {
-                                              subPointStyle: st.k,
-                                              subPoints: updatedSp,
-                                            },
-                                            seg.id
-                                          );
-                                        }}
-                                        className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold cursor-pointer ${
-                                          (seg.subPointStyle || "alpha") ===
-                                          st.k
-                                            ? "seg-btn-active"
-                                            : "seg-btn-idle"
-                                        }`}
-                                      >
-                                        {st.l}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div className="space-y-3">
-                                  {(seg.subPoints || []).map((sp, spIdx) => {
-                                    const spPickerKey = `${block.id}_sp_picker_${sp.id}`;
-                                    const isSpPickerOpen =
-                                      openSegmentPickerKey === spPickerKey;
-
-                                    return (
-                                      <div
-                                        key={sp.id || spIdx}
-                                        onFocusCapture={(e) => {
-                                          e.stopPropagation();
-                                          scrollPreviewToBlock(sp.id, seg.id);
-                                        }}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          scrollPreviewToBlock(sp.id, seg.id);
-                                        }}
-                                        className="p-3.5 rounded-xl edufit-surface-subtle border border-hairline space-y-2.5"
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-                                            <input
-                                              type="text"
-                                              value={sp.code ?? ""}
-                                              onChange={(e) => {
-                                                const nextSp = [
-                                                  ...(seg.subPoints || []),
-                                                ];
-                                                nextSp[spIdx] = {
-                                                  ...nextSp[spIdx],
-                                                  code: e.target.value,
-                                                };
-                                                updateSingleSegment(
-                                                  segIdx,
-                                                  { subPoints: nextSp },
-                                                  sp.id
-                                                );
-                                              }}
-                                              placeholder="Kode"
-                                              className="w-16 px-2 py-1.5 rounded-lg font-mono text-xs font-bold text-center outline-none edufit-card-primary shrink-0"
-                                            />
-                                            <input
-                                              type="text"
-                                              value={sp.title}
-                                              onChange={(e) => {
-                                                const nextSp = [
-                                                  ...(seg.subPoints || []),
-                                                ];
-                                                nextSp[spIdx] = {
-                                                  ...nextSp[spIdx],
-                                                  title: e.target.value,
-                                                };
-                                                updateSingleSegment(
-                                                  segIdx,
-                                                  { subPoints: nextSp },
-                                                  sp.id
-                                                );
-                                              }}
-                                              placeholder="Judul Sub-Poin (Opsional)"
-                                              className="flex-1 px-3 py-1.5 rounded-lg text-xs font-bold outline-none edufit-card-primary"
-                                            />
-                                          </div>
-
-                                          <div className="flex items-center gap-1">
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                if (spIdx === 0) return;
-                                                const nextSp = [
-                                                  ...(seg.subPoints || []),
-                                                ];
-                                                const tmp = nextSp[spIdx];
-                                                nextSp[spIdx] =
-                                                  nextSp[spIdx - 1];
-                                                nextSp[spIdx - 1] = tmp;
-                                                updateSingleSegment(
-                                                  segIdx,
-                                                  { subPoints: nextSp },
-                                                  sp.id
-                                                );
-                                              }}
-                                              disabled={spIdx === 0}
-                                              className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer edufit-card-primary"
-                                            >
-                                              <ArrowUp size={12} />
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                const arr = seg.subPoints || [];
-                                                if (spIdx >= arr.length - 1)
-                                                  return;
-                                                const nextSp = [...arr];
-                                                const tmp = nextSp[spIdx];
-                                                nextSp[spIdx] =
-                                                  nextSp[spIdx + 1];
-                                                nextSp[spIdx + 1] = tmp;
-                                                updateSingleSegment(
-                                                  segIdx,
-                                                  { subPoints: nextSp },
-                                                  sp.id
-                                                );
-                                              }}
-                                              disabled={
-                                                spIdx >=
-                                                (seg.subPoints?.length || 1) - 1
-                                              }
-                                              className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer edufit-card-primary"
-                                            >
-                                              <ArrowDown size={12} />
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                const nextSp = [
-                                                  ...(seg.subPoints || []),
-                                                ];
-                                                nextSp[spIdx] = {
-                                                  ...nextSp[spIdx],
-                                                  steps: [
-                                                    ...(nextSp[spIdx].steps ||
-                                                      []),
-                                                    "",
-                                                  ],
-                                                };
-                                                updateSingleSegment(
-                                                  segIdx,
-                                                  { subPoints: nextSp },
-                                                  sp.id
-                                                );
-                                              }}
-                                              className="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer badge-tint-emerald"
-                                            >
-                                              + Rincian 1)
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                setOpenSegmentPickerKey(
-                                                  isSpPickerOpen
-                                                    ? null
-                                                    : spPickerKey
-                                                )
-                                              }
-                                              className="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer badge-tint-sky"
-                                            >
-                                              {isSpPickerOpen
-                                                ? "Tutup Pilihan"
-                                                : "+ Sisip Tabel/Blok"}
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                const nextSp = (
-                                                  seg.subPoints || []
-                                                ).filter((_, i) => i !== spIdx);
-                                                updateSingleSegment(
-                                                  segIdx,
-                                                  { subPoints: nextSp },
-                                                  seg.id
-                                                );
-                                              }}
-                                              className="p-1.5 rounded-lg badge-tint-rose cursor-pointer"
-                                            >
-                                              <X size={12} />
-                                            </button>
-                                          </div>
-                                        </div>
-
-                                        <textarea
-                                          rows={2}
-                                          value={sp.text}
-                                          onChange={(e) => {
-                                            const nextSp = [
-                                              ...(seg.subPoints || []),
-                                            ];
-                                            nextSp[spIdx] = {
-                                              ...nextSp[spIdx],
-                                              text: e.target.value,
-                                            };
-                                            updateSingleSegment(
-                                              segIdx,
-                                              { subPoints: nextSp },
-                                              sp.id
-                                            );
-                                          }}
-                                          placeholder="Penjelasan sub-poin..."
-                                          className="w-full p-2.5 rounded-lg text-xs outline-none edufit-card-primary resize-y"
-                                        />
-
-                                        {Array.isArray(sp.steps) &&
-                                          sp.steps.length > 0 && (
-                                            <div className="pl-3 border-l-2 border-emerald-500/40 space-y-1.5 pt-1">
-                                              {sp.steps.map((stVal, stIdx) => (
-                                                <div
-                                                  key={stIdx}
-                                                  className="flex items-center gap-2"
-                                                >
-                                                  <span className="text-xs font-mono font-bold w-6">
-                                                    {stIdx + 1})
-                                                  </span>
-                                                  <input
-                                                    type="text"
-                                                    value={stVal}
-                                                    onChange={(e) => {
-                                                      const nextSp = [
-                                                        ...(seg.subPoints || []),
-                                                      ];
-                                                      const nextSteps = [
-                                                        ...(nextSp[spIdx]
-                                                          .steps || []),
-                                                      ];
-                                                      nextSteps[stIdx] =
-                                                        e.target.value;
-                                                      nextSp[spIdx] = {
-                                                        ...nextSp[spIdx],
-                                                        steps: nextSteps,
-                                                      };
-                                                      updateSingleSegment(
-                                                        segIdx,
-                                                        { subPoints: nextSp },
-                                                        sp.id
-                                                      );
-                                                    }}
-                                                    placeholder={`Rincian ${
-                                                      stIdx + 1
-                                                    })...`}
-                                                    className="flex-1 px-3 py-1 rounded-lg text-xs outline-none edufit-card-primary"
-                                                  />
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                      const nextSp = [
-                                                        ...(seg.subPoints || []),
-                                                      ];
-                                                      nextSp[spIdx] = {
-                                                        ...nextSp[spIdx],
-                                                        steps: (
-                                                          nextSp[spIdx].steps ||
-                                                          []
-                                                        ).filter(
-                                                          (_, i) => i !== stIdx
-                                                        ),
-                                                      };
-                                                      updateSingleSegment(
-                                                        segIdx,
-                                                        { subPoints: nextSp },
-                                                        sp.id
-                                                      );
-                                                    }}
-                                                    className="p-1 rounded-lg badge-tint-rose cursor-pointer"
-                                                  >
-                                                    <X size={12} />
-                                                  </button>
-                                                </div>
-                                              ))}
-                                            </div>
-                                          )}
-
-                                        {isSpPickerOpen && (
-                                          <div className="p-2.5 rounded-xl edufit-card-primary border border-sky-500/40 space-y-1.5">
-                                            <div className="flex items-center justify-between">
-                                              <span className="text-[10px] font-mono font-bold uppercase text-sky-accent">
-                                                Pilih Blok untuk Poin{" "}
-                                                {sp.code || `#${spIdx + 1}`}:
-                                              </span>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  setOpenSegmentPickerKey(null)
-                                                }
-                                                className="text-[10px] font-bold opacity-70 hover:opacity-100 cursor-pointer flex items-center gap-0.5"
-                                              >
-                                                <X size={11} /> Tutup
-                                              </button>
-                                            </div>
-                                            <div className="flex flex-wrap items-center gap-1">
-                                              {TOPIC_EMBEDDABLE_BLOCKS.map(
-                                                (eb) => (
-                                                  <button
-                                                    key={eb.type}
-                                                    type="button"
-                                                    onClick={() =>
-                                                      addBlockInsideSubPoint(
-                                                        segIdx,
-                                                        spIdx,
-                                                        eb.type
-                                                      )
-                                                    }
-                                                    className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer hover:opacity-85 ${eb.badgeClass}`}
-                                                  >
-                                                    {eb.label}
-                                                  </button>
-                                                )
-                                              )}
-                                            </div>
-                                          </div>
-                                        )}
-
-                                        {Array.isArray(sp.attachedBlocks) &&
-                                          sp.attachedBlocks.length > 0 && (
-                                            <div className="pl-3 border-l-2 border-sky-500/40 space-y-2.5 pt-2">
-                                              {sp.attachedBlocks.map(
-                                                (attBlk, attIdx) => {
-                                                  const attMeta =
-                                                    getBlockTypeMeta(
-                                                      attBlk.type
-                                                    );
-                                                  return (
-                                                    <div
-                                                      key={attBlk.id}
-                                                      onFocusCapture={(e) => {
-                                                        e.stopPropagation();
-                                                        scrollPreviewToBlock(
-                                                          attBlk.id,
-                                                          sp.id
-                                                        );
-                                                      }}
-                                                      onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        scrollPreviewToBlock(
-                                                          attBlk.id,
-                                                          sp.id
-                                                        );
-                                                      }}
-                                                      className="p-3 rounded-xl edufit-card-primary border border-hairline space-y-2.5"
-                                                    >
-                                                      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-hairline">
-                                                        <span className="text-[10px] font-mono font-bold uppercase text-sky-accent">
-                                                          Blok di Poin{" "}
-                                                          {sp.code ||
-                                                            `#${spIdx + 1}`}
-                                                          : {attMeta.label}
-                                                        </span>
-                                                        <div className="flex items-center gap-1">
-                                                          <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                              moveBlockInsideSubPoint(
-                                                                segIdx,
-                                                                spIdx,
-                                                                attIdx,
-                                                                "up"
-                                                              )
-                                                            }
-                                                            disabled={
-                                                              attIdx === 0
-                                                            }
-                                                            className="p-1 rounded disabled:opacity-30 cursor-pointer edufit-surface-subtle"
-                                                          >
-                                                            <ArrowUp size={11} />
-                                                          </button>
-                                                          <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                              moveBlockInsideSubPoint(
-                                                                segIdx,
-                                                                spIdx,
-                                                                attIdx,
-                                                                "down"
-                                                              )
-                                                            }
-                                                            disabled={
-                                                              attIdx ===
-                                                              (sp.attachedBlocks
-                                                                ?.length || 1) -
-                                                                1
-                                                            }
-                                                            className="p-1 rounded disabled:opacity-30 cursor-pointer edufit-surface-subtle"
-                                                          >
-                                                            <ArrowDown
-                                                              size={11}
-                                                            />
-                                                          </button>
-                                                          <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                              removeBlockInsideSubPoint(
-                                                                segIdx,
-                                                                spIdx,
-                                                                attBlk.id
-                                                              )
-                                                            }
-                                                            className="p-1 rounded badge-tint-rose cursor-pointer"
-                                                          >
-                                                            <X size={11} />
-                                                          </button>
-                                                        </div>
-                                                      </div>
-                                                      {renderBlockFieldsEditor(
-                                                        attBlk
-                                                      )}
-                                                    </div>
-                                                  );
-                                                }
-                                              )}
-                                            </div>
-                                          )}
-                                      </div>
-                                    );
-                                  })}
-
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const nextIdx = (
-                                        seg.subPoints || []
-                                      ).length;
-                                      const newSpId = generateId();
-                                      const newSp: SubPointItem = {
-                                        id: newSpId,
-                                        code: formatSubPointLabel(
-                                          seg.subPointStyle || "alpha",
-                                          nextIdx
-                                        ),
-                                        title: "",
-                                        text: "",
-                                        steps: [],
-                                        attachedBlocks: [],
-                                      };
-                                      updateSingleSegment(
-                                        segIdx,
-                                        {
-                                          subPoints: [
-                                            ...(seg.subPoints || []),
-                                            newSp,
-                                          ],
-                                        },
-                                        newSpId
-                                      );
-                                    }}
-                                    className="text-xs font-bold flex items-center gap-1.5 cursor-pointer text-emerald-accent pt-1"
-                                  >
-                                    <Plus size={14} /> Tambah Baris Sub-Poin
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-
-                            {seg.type === "highlight" && (
-                              <div className="space-y-2">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex flex-wrap gap-1">
-                                    {(
-                                      [
-                                        {
-                                          k: "pemantik",
-                                          l: "Pemantik",
-                                          defLabel: "PERTANYAAN PEMANTIK",
-                                        },
-                                        {
-                                          k: "tips",
-                                          l: "Tips",
-                                          defLabel: "TIPS EDUFIT",
-                                        },
-                                        {
-                                          k: "kesimpulan",
-                                          l: "Kesimpulan",
-                                          defLabel: "KESIMPULAN MATERI",
-                                        },
-                                        {
-                                          k: "peringatan",
-                                          l: "Peringatan",
-                                          defLabel: "PERHATIAN KESELAMATAN",
-                                        },
-                                      ] as const
-                                    ).map((ht) => (
-                                      <button
-                                        key={ht.k}
-                                        type="button"
-                                        onClick={() =>
-                                          updateSingleSegment(
-                                            segIdx,
-                                            {
-                                              highlightType: ht.k,
-                                              highlightCustomLabel: ht.defLabel,
-                                            },
-                                            seg.id
-                                          )
-                                        }
-                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${
-                                          (seg.highlightType || "tips") === ht.k
-                                            ? "seg-btn-active"
-                                            : "edufit-surface-subtle"
-                                        }`}
-                                      >
-                                        {ht.l}
-                                      </button>
-                                    ))}
-                                  </div>
-                                  <input
-                                    type="text"
-                                    value={seg.highlightCustomLabel ?? ""}
-                                    onChange={(e) =>
-                                      updateSingleSegment(
-                                        segIdx,
-                                        {
-                                          highlightCustomLabel: e.target.value,
-                                        },
-                                        seg.id
-                                      )
-                                    }
-                                    placeholder="Label Atas (Bisa dikosongkan)"
-                                    className="w-56 px-3 py-1 rounded-lg text-[11px] font-mono font-bold outline-none edufit-surface-subtle"
-                                  />
-                                </div>
-                                <textarea
-                                  rows={2}
-                                  value={seg.conclusionText ?? ""}
-                                  onChange={(e) =>
-                                    updateSingleSegment(
-                                      segIdx,
-                                      { conclusionText: e.target.value },
-                                      seg.id
-                                    )
-                                  }
-                                  placeholder="Isi kotak sorotan..."
-                                  className="w-full p-2.5 rounded-xl text-xs font-semibold outline-none edufit-surface-subtle resize-y"
-                                />
-                              </div>
-                            )}
-
-                            {seg.type === "embedded_block" &&
-                              seg.blockData &&
-                              renderBlockFieldsEditor(seg.blockData)}
-                          </>
-                        )}
-                      </div>
-
-                      {renderCollapsibleAddSegmentToolbar(
-                        `${block.id}_seg_insert_${segIdx + 1}`,
-                        segIdx + 1,
-                        segIdx === segments.length - 1
-                          ? "Tambah Elemen / Tabel / Blok di Bawah Sub-Topik Ini"
-                          : "Sisip Elemen / Blok di Sini"
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-
-                {segments.length === 0 && (
-                  <div className="p-3 rounded-xl edufit-card-primary border border-dashed border-emerald-500/40">
-                    {renderCollapsibleAddSegmentToolbar(
-                      `${block.id}_seg_insert_0`,
-                      0,
-                      "Tambah Elemen Pertama di Sub-Topik Ini"
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })()}
-
-      {/* 3. HEADING & PARAGRAPH */}
-      {block.type === "heading" && (
-        <div className="flex gap-2.5">
-          <input
-            type="text"
-            value={block.headingCode ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { headingCode: e.target.value })
-            }
-            placeholder="Kode (Opsional)"
-            className="w-32 px-3.5 py-2.5 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-          />
-          <input
-            type="text"
-            value={block.title ?? block.value ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, {
-                title: e.target.value,
-                value: e.target.value,
-              })
-            }
-            placeholder="Ketik sub-judul pembahasan..."
-            className="flex-1 px-4 py-2.5 rounded-xl text-base font-bold outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "paragraph" && (
-        <textarea
-          value={block.value ?? ""}
-          onChange={(e) => updateBlock(block.id, { value: e.target.value })}
-          rows={4}
-          placeholder="Ketik paragraf penjelasan materi di sini..."
-          className="w-full p-4 rounded-2xl text-sm sm:text-base leading-relaxed outline-none resize-y edufit-card-primary"
-        />
-      )}
-
-      {/* 4. LIST / RANGKUMAN */}
-      {block.type === "list" && (
-        <div className="space-y-3.5">
-          <div className="p-3.5 rounded-2xl edufit-card-primary space-y-2 border border-emerald-500/30">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold font-mono uppercase tracking-wider text-emerald-accent flex items-center gap-1.5">
-                <ClipboardPaste size={14} /> Tempel Sekaligus dari Word
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const raw = bulkPasteBuffer[block.id] || "";
-                  const parsed = parseBulkListFromText(raw);
-                  if (parsed.length > 0) {
-                    updateBlock(block.id, {
-                      items: [
-                        ...(block.items || []).filter(Boolean),
-                        ...parsed,
-                      ],
-                    });
-                    setBulkPasteBuffer((prev) => ({ ...prev, [block.id]: "" }));
-                    toast.success(`Berhasil memuat ${parsed.length} butir!`);
-                  }
-                }}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer btn-forest-emerald"
-              >
-                Impor ke Daftar
-              </button>
-            </div>
-            <textarea
-              rows={2}
-              value={bulkPasteBuffer[block.id] || ""}
-              onChange={(e) =>
-                setBulkPasteBuffer({
-                  ...bulkPasteBuffer,
-                  [block.id]: e.target.value,
-                })
-              }
-              placeholder="Salin seluruh poin rangkuman dari Word lalu tempel di sini..."
-              className="w-full p-2.5 rounded-xl text-xs outline-none edufit-surface-subtle resize-y"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <input
-              type="text"
-              value={block.headingCode ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { headingCode: e.target.value })
-              }
-              placeholder="Kode (Opsional)"
-              className="w-28 px-3.5 py-2.5 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Judul daftar / rangkuman (Bisa dikosongkan)"
-              className="flex-1 px-4 py-2.5 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-            {["number", "bullet", "alpha"].map((st) => (
-              <button
-                key={st}
-                type="button"
-                onClick={() => updateBlock(block.id, { listStyle: st as any })}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer ${
-                  (block.listStyle || "number") === st
-                    ? "seg-btn-active"
-                    : "edufit-card-primary"
-                }`}
-              >
-                {st === "number"
-                  ? "1. Angka"
-                  : st === "bullet"
-                  ? "Poin •"
-                  : "a. Abjad"}
-              </button>
-            ))}
-          </div>
-
-          {(block.items || []).map((item, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span className="text-xs font-bold font-mono w-6 text-center">
-                {block.listStyle === "number"
-                  ? `${i + 1}.`
-                  : block.listStyle === "alpha"
-                  ? `${String.fromCharCode(97 + i)}.`
-                  : "•"}
-              </span>
-              <input
-                type="text"
-                value={item}
-                onChange={(e) => {
-                  const next = [...(block.items || [])];
-                  next[i] = e.target.value;
-                  updateBlock(block.id, { items: next });
-                }}
-                placeholder={`Butir ke-${i + 1}...`}
-                className="flex-1 px-3.5 py-2 rounded-xl text-sm outline-none edufit-card-primary"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  if (i === 0) return;
-                  const next = [...(block.items || [])];
-                  const tmp = next[i];
-                  next[i] = next[i - 1];
-                  next[i - 1] = tmp;
-                  updateBlock(block.id, { items: next });
-                }}
-                disabled={i === 0}
-                className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer edufit-card-primary"
-              >
-                <ArrowUp size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const arr = block.items || [];
-                  if (i >= arr.length - 1) return;
-                  const next = [...arr];
-                  const tmp = next[i];
-                  next[i] = next[i + 1];
-                  next[i + 1] = tmp;
-                  updateBlock(block.id, { items: next });
-                }}
-                disabled={i >= (block.items?.length || 1) - 1}
-                className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer edufit-card-primary"
-              >
-                <ArrowDown size={13} />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = (block.items || []).filter(
-                    (_, idx) => idx !== i
-                  );
-                  updateBlock(block.id, { items: next });
-                }}
-                className="p-1.5 rounded-xl badge-tint-rose cursor-pointer"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              updateBlock(block.id, { items: [...(block.items || []), ""] })
-            }
-            className="text-xs font-bold flex items-center gap-1.5 cursor-pointer text-emerald-accent"
-          >
-            <Plus size={14} /> Tambah Baris Poin
-          </button>
-        </div>
-      )}
-
-      {/* 5. COLLAPSIBLE & FIGURE */}
-      {block.type === "collapsible" && (
-        <div className="space-y-3">
-          <input
-            type="text"
-            value={block.title ?? ""}
-            onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-            placeholder="Judul Kotak Lipat (Accordion)..."
-            className="w-full px-4 py-2.5 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-          />
-          {(block.collapsibleItems || []).map((ci, cIdx) => (
-            <div key={cIdx} className="flex gap-2">
-              <input
-                type="text"
-                value={ci.label}
-                onChange={(e) => {
-                  const next = [...(block.collapsibleItems || [])];
-                  next[cIdx].label = e.target.value;
-                  updateBlock(block.id, { collapsibleItems: next });
-                }}
-                placeholder="Sub-judul..."
-                className="w-40 px-3 py-2 rounded-xl text-xs font-bold outline-none edufit-card-primary"
-              />
-              <input
-                type="text"
-                value={ci.text}
-                onChange={(e) => {
-                  const next = [...(block.collapsibleItems || [])];
-                  next[cIdx].text = e.target.value;
-                  updateBlock(block.id, { collapsibleItems: next });
-                }}
-                placeholder="Isi rincian..."
-                className="flex-1 px-3 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  updateBlock(block.id, {
-                    collapsibleItems: (block.collapsibleItems || []).filter(
-                      (_, i) => i !== cIdx
-                    ),
-                  })
-                }
-                className="p-2 rounded-xl badge-tint-rose cursor-pointer"
-              >
-                <X size={13} />
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              updateBlock(block.id, {
-                collapsibleItems: [
-                  ...(block.collapsibleItems || []),
-                  { label: "", text: "" },
-                ],
-              })
-            }
-            className="text-xs font-bold flex items-center gap-1 cursor-pointer text-emerald-accent"
-          >
-            <Plus size={13} /> Tambah Item Rincian
-          </button>
-        </div>
-      )}
-
-      {block.type === "figure" && (
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <input
-              type="text"
-              value={block.overline ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { overline: e.target.value })
-              }
-              placeholder="Label Atas (Kosongkan jika tidak perlu)"
-              className="px-3.5 py-2 rounded-xl text-xs font-mono font-bold outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Judul Gambar (Kosongkan jika tidak perlu)"
-              className="sm:col-span-2 px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-          </div>
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <label className="cursor-pointer px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shrink-0 btn-forest-emerald">
-              <UploadCloud size={15} />
-              <span>Unggah Gambar</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  handleBlockFigureUpload(block.id, e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <input
-              type="text"
-              value={block.imageUrl ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { imageUrl: e.target.value })
-              }
-              placeholder="URL Gambar..."
-              className="flex-1 px-3.5 py-2 rounded-xl text-xs font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.caption ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { caption: e.target.value })
-              }
-              placeholder="Keterangan Sumber (Opsional)..."
-              className="flex-1 px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* 6. PROSEDUR TES / TEKNIK GERAKAN */}
-      {block.type === "procedure" && (
-        <div className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl edufit-card-primary">
-            <span className="text-xs font-bold font-mono uppercase opacity-65">
-              Mode Prosedur:
-            </span>
-            <div className="flex gap-1">
-              {[
-                { k: "tkji_test", l: "Mode Prosedur Tes (Tujuan & Alat)" },
-                {
-                  k: "exercise_tech",
-                  l: "Mode Teknik Latihan (Otot & Variasi)",
-                },
-              ].map((m) => (
-                <button
-                  key={m.k}
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, { procMode: m.k as any })
-                  }
-                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                    (block.procMode || "tkji_test") === m.k
-                      ? "seg-btn-active"
-                      : "edufit-surface-subtle"
-                  }`}
-                >
-                  {m.l}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex gap-2.5">
-            <input
-              type="text"
-              value={block.procCode ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { procCode: e.target.value })
-              }
-              placeholder="Kode (1 / Kosong)"
-              className="w-32 px-3.5 py-2.5 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Nama Gerakan / Butir Tes..."
-              className="flex-1 px-4 py-2.5 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <label className="cursor-pointer px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shrink-0 btn-forest-emerald">
-              <UploadCloud size={15} />
-              <span>Unggah Poster</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  handleBlockFigureUpload(block.id, e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <input
-              type="text"
-              value={block.imageUrl ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { imageUrl: e.target.value })
-              }
-              placeholder="URL Poster Infografis (Opsional)..."
-              className="flex-1 px-3.5 py-2 rounded-xl text-xs font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.caption ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { caption: e.target.value })
-              }
-              placeholder="Sumber Gambar (Kosongkan jika tidak perlu)..."
-              className="flex-1 px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-            />
-          </div>
-
-          {(block.procMode || "tkji_test") === "tkji_test" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl edufit-surface-subtle space-y-1.5">
-                <input
-                  type="text"
-                  value={block.procPurposeLabel ?? "a. Tujuan Pengukuran"}
-                  onChange={(e) =>
-                    updateBlock(block.id, { procPurposeLabel: e.target.value })
-                  }
-                  placeholder="Label Tujuan (Bisa dikosongkan)"
-                  className="w-full px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase outline-none edufit-card-primary"
-                />
-                <input
-                  type="text"
-                  value={block.procPurpose ?? ""}
-                  onChange={(e) =>
-                    updateBlock(block.id, { procPurpose: e.target.value })
-                  }
-                  placeholder="Isi tujuan (Kosongkan untuk sembunyi)..."
-                  className="w-full px-3 py-2 rounded-lg text-xs outline-none edufit-card-primary"
-                />
-              </div>
-              <div className="p-3 rounded-xl edufit-surface-subtle space-y-1.5">
-                <input
-                  type="text"
-                  value={block.procToolsLabel ?? "b. Alat & Petugas"}
-                  onChange={(e) =>
-                    updateBlock(block.id, { procToolsLabel: e.target.value })
-                  }
-                  placeholder="Label Alat (Bisa dikosongkan)"
-                  className="w-full px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase outline-none edufit-card-primary"
-                />
-                <input
-                  type="text"
-                  value={block.procTools ?? ""}
-                  onChange={(e) =>
-                    updateBlock(block.id, { procTools: e.target.value })
-                  }
-                  placeholder="Isi alat & petugas (Kosongkan untuk sembunyi)..."
-                  className="w-full px-3 py-2 rounded-lg text-xs outline-none edufit-card-primary"
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="p-3 rounded-xl edufit-surface-subtle space-y-1.5">
-              <input
-                type="text"
-                value={
-                  block.procMusclesLabel ?? "Kelompok Otot Utama yang Bekerja"
-                }
-                onChange={(e) =>
-                  updateBlock(block.id, { procMusclesLabel: e.target.value })
-                }
-                placeholder="Label Kelompok Otot (Bisa dikosongkan)"
-                className="w-full sm:w-72 px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase outline-none edufit-card-primary"
-              />
-              <input
-                type="text"
-                value={block.procMuscles ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { procMuscles: e.target.value })
-                }
-                placeholder="Isi kelompok otot..."
-                className="w-full px-3 py-2 rounded-lg text-xs font-semibold outline-none edufit-card-primary"
-              />
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <input
-              type="text"
-              value={block.procStepsHeader ?? "Tahapan Pelaksanaan:"}
-              onChange={(e) =>
-                updateBlock(block.id, { procStepsHeader: e.target.value })
-              }
-              placeholder="Judul Pengantar Tahapan (Kosongkan jika tidak perlu)"
-              className="w-full sm:w-72 px-3 py-1.5 rounded-lg text-xs font-bold outline-none edufit-card-primary"
-            />
-            {(block.procSteps || []).map((st, sIdx) => (
-              <div key={sIdx} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={st.label}
-                  onChange={(e) => {
-                    const next = [...(block.procSteps || [])];
-                    next[sIdx].label = e.target.value;
-                    updateBlock(block.id, { procSteps: next });
-                  }}
-                  placeholder="Label Tahap (Bisa kosong)"
-                  className="w-40 px-3 py-2 rounded-xl text-xs font-bold outline-none edufit-card-primary"
-                />
-                <input
-                  type="text"
-                  value={st.text}
-                  onChange={(e) => {
-                    const next = [...(block.procSteps || [])];
-                    next[sIdx].text = e.target.value;
-                    updateBlock(block.id, { procSteps: next });
-                  }}
-                  placeholder="Rincian pelaksanaan..."
-                  className="flex-1 px-3 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-                />
+              {/* TOMBOL SIMPAN AKHIR */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
                 <button
                   type="button"
                   onClick={() => {
-                    if (sIdx === 0) return;
-                    const next = [...(block.procSteps || [])];
-                    const tmp = next[sIdx];
-                    next[sIdx] = next[sIdx - 1];
-                    next[sIdx - 1] = tmp;
-                    updateBlock(block.id, { procSteps: next });
+                    setPreviewStage("overview");
+                    setViewMode("list");
                   }}
-                  disabled={sIdx === 0}
-                  className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer edufit-card-primary"
-                >
-                  <ArrowUp size={12} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const arr = block.procSteps || [];
-                    if (sIdx >= arr.length - 1) return;
-                    const next = [...arr];
-                    const tmp = next[sIdx];
-                    next[sIdx] = next[sIdx + 1];
-                    next[sIdx + 1] = tmp;
-                    updateBlock(block.id, { procSteps: next });
-                  }}
-                  disabled={sIdx >= (block.procSteps?.length || 1) - 1}
-                  className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer edufit-card-primary"
-                >
-                  <ArrowDown size={12} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, {
-                      procSteps: (block.procSteps || []).filter(
-                        (_, i) => i !== sIdx
-                      ),
-                    })
-                  }
-                  className="p-1.5 rounded-xl badge-tint-rose cursor-pointer"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                updateBlock(block.id, {
-                  procSteps: [
-                    ...(block.procSteps || []),
-                    { label: "", text: "" },
-                  ],
-                })
-              }
-              className="text-xs font-bold flex items-center gap-1.5 cursor-pointer text-emerald-accent"
-            >
-              <Plus size={14} /> Tambah Tahap Pelaksanaan
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl edufit-surface-subtle space-y-1.5">
-              <input
-                type="text"
-                value={
-                  block.procMistakesLabel ?? "Kesalahan yang Perlu Dihindari:"
-                }
-                onChange={(e) =>
-                  updateBlock(block.id, { procMistakesLabel: e.target.value })
-                }
-                placeholder="Label Kesalahan (Bisa dikosongkan)"
-                className="w-full px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase text-rose-500 outline-none edufit-card-primary"
-              />
-              <input
-                type="text"
-                value={block.procMistakes ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { procMistakes: e.target.value })
-                }
-                placeholder="Isi kesalahan (Kosongkan jika tidak perlu)..."
-                className="w-full px-3 py-2 rounded-lg text-xs outline-none edufit-card-primary"
-              />
-            </div>
-
-            <div className="p-3 rounded-xl edufit-surface-subtle space-y-1.5">
-              <input
-                type="text"
-                value={block.procHighlightNote ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { procHighlightNote: e.target.value })
-                }
-                placeholder="Catatan Penting / Rumus Singkat (Kosongkan jika tidak perlu)..."
-                className="w-full px-3 py-2 rounded-lg text-xs font-semibold outline-none edufit-card-primary"
-              />
-              {block.procMode === "exercise_tech" && (
-                <input
-                  type="text"
-                  value={block.procBeginnerVariations ?? ""}
-                  onChange={(e) =>
-                    updateBlock(block.id, {
-                      procBeginnerVariations: e.target.value,
-                    })
-                  }
-                  placeholder="Variasi untuk Pemula (Kosongkan jika tidak perlu)..."
-                  className="w-full px-3 py-2 rounded-lg text-xs outline-none edufit-card-primary"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 7. TABEL DATA */}
-      {block.type === "table" && (
-        <div className="space-y-3.5">
-          <div className="p-3 rounded-2xl edufit-card-primary space-y-2 border border-emerald-500/30">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold font-mono uppercase text-emerald-accent flex items-center gap-1.5">
-                <ClipboardPaste size={14} /> Tempel Tabel dari Word (Tab / |)
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const raw = bulkPasteBuffer[block.id] || "";
-                  const parsed = parseBulkTableFromText(raw);
-                  if (parsed && parsed.headers.length > 0) {
-                    const variants = [...(block.tableVariants || [])];
-                    variants[0].headers = parsed.headers;
-                    variants[0].rows = parsed.rows;
-                    updateBlock(block.id, { tableVariants: variants });
-                    setBulkPasteBuffer((prev) => ({ ...prev, [block.id]: "" }));
-                    toast.success(`Tabel dimuat (${parsed.rows.length} baris)`);
-                  }
-                }}
-                className="px-3 py-1 rounded-xl text-xs font-bold cursor-pointer btn-forest-emerald"
-              >
-                Impor Tabel
-              </button>
-            </div>
-            <textarea
-              rows={2}
-              value={bulkPasteBuffer[block.id] || ""}
-              onChange={(e) =>
-                setBulkPasteBuffer({
-                  ...bulkPasteBuffer,
-                  [block.id]: e.target.value,
-                })
-              }
-              placeholder="Salin tabel dari Word lalu tempel di sini..."
-              className="w-full p-2 rounded-xl text-xs outline-none edufit-surface-subtle resize-y font-mono"
-            />
-          </div>
-
-          <div className="p-2.5 rounded-xl edufit-card-primary flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold font-mono uppercase opacity-65">
-              Preset Tabel:
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                applyBlockQuickPreset(block.id, "table_tkji_norma")
-              }
-              className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer badge-tint-emerald"
-            >
-              Norma TKJI (Putra & Putri)
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                applyBlockQuickPreset(block.id, "table_klasifikasi_tkji")
-              }
-              className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer badge-tint-amber"
-            >
-              Klasifikasi Nilai (BS–KS)
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
-              type="text"
-              value={block.tableTitle ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { tableTitle: e.target.value })
-              }
-              placeholder="Judul Tabel (Kosongkan jika tidak perlu)..."
-              className="px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.tableDescription ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { tableDescription: e.target.value })
-              }
-              placeholder="Deskripsi pengantar tabel (Opsional)..."
-              className="px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-            />
-          </div>
-
-          <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer px-3.5 py-2 rounded-xl edufit-card-primary">
-            <input
-              type="checkbox"
-              checked={Boolean(block.hasCategoryFilter)}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                const variants = [...(block.tableVariants || [])];
-                if (checked && variants.length === 1) {
-                  variants[0].label = "Putra";
-                  variants.push({
-                    id: generateId(),
-                    label: "Putri",
-                    headers: [...variants[0].headers],
-                    rows: variants[0].rows.map((r) => [...r]),
-                    summaryText: "",
-                    summaryBadge: "",
-                  });
-                }
-                updateBlock(block.id, {
-                  hasCategoryFilter: checked,
-                  tableVariants: variants,
-                });
-              }}
-            />
-            Aktifkan Tab Kategori (Misal: Putra & Putri)
-          </label>
-
-          {(block.tableVariants || []).map((variant, vIdx) => (
-            <div
-              key={variant.id}
-              className="p-3.5 rounded-xl space-y-3 edufit-card-primary"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {block.hasCategoryFilter ? (
-                  <input
-                    type="text"
-                    value={variant.label}
-                    onChange={(e) => {
-                      const next = [...(block.tableVariants || [])];
-                      next[vIdx].label = e.target.value;
-                      updateBlock(block.id, { tableVariants: next });
-                    }}
-                    placeholder="Nama Tab"
-                    className="px-3 py-1 rounded-lg text-xs font-bold edufit-surface-subtle outline-none"
-                  />
-                ) : (
-                  <span className="text-xs font-bold">Data Tabel:</span>
-                )}
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = [...(block.tableVariants || [])];
-                      next[vIdx].headers.push(
-                        `Kolom ${next[vIdx].headers.length + 1}`
-                      );
-                      next[vIdx].rows = next[vIdx].rows.map((r) => [...r, ""]);
-                      updateBlock(block.id, { tableVariants: next });
-                    }}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer badge-tint-emerald"
-                  >
-                    + Kolom
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = [...(block.tableVariants || [])];
-                      if (next[vIdx].headers.length <= 1) return;
-                      next[vIdx].headers.pop();
-                      next[vIdx].rows = next[vIdx].rows.map((r) =>
-                        r.slice(0, -1)
-                      );
-                      updateBlock(block.id, { tableVariants: next });
-                    }}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer badge-tint-rose"
-                  >
-                    - Kolom
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = [...(block.tableVariants || [])];
-                      next[vIdx].rows.push(
-                        new Array(next[vIdx].headers.length).fill("")
-                      );
-                      updateBlock(block.id, { tableVariants: next });
-                    }}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer badge-tint-sky"
-                  >
-                    + Baris
-                  </button>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs border-collapse">
-                  <thead>
-                    <tr>
-                      {variant.headers.map((h, hIdx) => (
-                        <th
-                          key={hIdx}
-                          className="p-2 border border-hairline bg-black/5"
-                        >
-                          <input
-                            type="text"
-                            value={h}
-                            onChange={(e) => {
-                              const next = [...(block.tableVariants || [])];
-                              next[vIdx].headers[hIdx] = e.target.value;
-                              updateBlock(block.id, { tableVariants: next });
-                            }}
-                            className="w-full font-bold bg-transparent outline-none"
-                          />
-                        </th>
-                      ))}
-                      <th className="w-8 border border-hairline bg-black/5" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {variant.rows.map((row, rIdx) => (
-                      <tr key={rIdx}>
-                        {row.map((cell, cIdx) => (
-                          <td key={cIdx} className="p-2 border border-hairline">
-                            <input
-                              type="text"
-                              value={cell}
-                              onChange={(e) => {
-                                const next = [...(block.tableVariants || [])];
-                                next[vIdx].rows[rIdx][cIdx] = e.target.value;
-                                updateBlock(block.id, { tableVariants: next });
-                              }}
-                              className="w-full bg-transparent outline-none"
-                            />
-                          </td>
-                        ))}
-                        <td className="p-1 border border-hairline text-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const next = [...(block.tableVariants || [])];
-                              next[vIdx].rows = next[vIdx].rows.filter(
-                                (_, i) => i !== rIdx
-                              );
-                              updateBlock(block.id, { tableVariants: next });
-                            }}
-                            className="p-1 rounded text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                            title="Hapus Baris"
-                          >
-                            <X size={12} />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                <input
-                  type="text"
-                  value={variant.summaryText ?? ""}
-                  onChange={(e) => {
-                    const next = [...(block.tableVariants || [])];
-                    next[vIdx].summaryText = e.target.value;
-                    updateBlock(block.id, { tableVariants: next });
-                  }}
-                  placeholder="Teks Bar Ringkasan Bawah (Kosongkan jika tidak perlu)..."
-                  className="px-3 py-1.5 rounded-lg text-xs font-mono outline-none edufit-surface-subtle"
-                />
-                <input
-                  type="text"
-                  value={variant.summaryBadge ?? ""}
-                  onChange={(e) => {
-                    const next = [...(block.tableVariants || [])];
-                    next[vIdx].summaryBadge = e.target.value;
-                    updateBlock(block.id, { tableVariants: next });
-                  }}
-                  placeholder="Badge Kanan Bar Ringkasan (Kosongkan jika tidak perlu)..."
-                  className="px-3 py-1.5 rounded-lg text-xs font-mono outline-none edufit-surface-subtle"
-                />
-              </div>
-            </div>
-          ))}
-
-          <input
-            type="text"
-            value={block.tableFootnote ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { tableFootnote: e.target.value })
-            }
-            placeholder="Catatan kaki di bawah tabel (Kosongkan jika tidak perlu)..."
-            className="w-full px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {/* 8. BLOK RUMUS (100% KUSTOMISABLE) */}
-      {block.type === "formula" && (
-        <div className="space-y-3.5">
-          <div className="p-3 rounded-xl edufit-card-primary flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-bold font-mono uppercase opacity-65 mr-1">
-                Isi Cepat:
-              </span>
-              <button
-                type="button"
-                onClick={() => applyBlockQuickPreset(block.id, "formula_imt")}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer badge-tint-emerald"
-              >
-                Preset IMT (Pecahan)
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  applyBlockQuickPreset(block.id, "formula_loncat")
-                }
-                className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer badge-tint-sky"
-              >
-                Preset Loncat Tegak (1 Baris)
-              </button>
-              <button
-                type="button"
-                onClick={() => applyBlockQuickPreset(block.id, "formula_clear")}
-                className="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer badge-tint-rose"
-              >
-                Kosongkan Semua Teks Rumus
-              </button>
-            </div>
-
-            <div className="flex gap-1">
-              {[
-                { k: "fraction", l: "Mode Pecahan (Atas/Bawah)" },
-                { k: "linear", l: "Mode Satu Baris Bebas" },
-              ].map((m) => (
-                <button
-                  key={m.k}
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, { formulaMode: m.k as any })
-                  }
-                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                    (block.formulaMode || "fraction") === m.k
-                      ? "seg-btn-active"
-                      : "edufit-surface-subtle"
-                  }`}
-                >
-                  {m.l}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div>
-              <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-                Label Kecil Atas (Bisa Dikosongkan)
-              </label>
-              <input
-                type="text"
-                value={block.overline ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { overline: e.target.value })
-                }
-                placeholder="Kosongkan jika tidak perlu..."
-                className="w-full px-3.5 py-2 rounded-xl text-xs font-mono font-bold outline-none edufit-card-primary"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-                Judul Rumus (Bisa Dikosongkan)
-              </label>
-              <input
-                type="text"
-                value={block.title ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { title: e.target.value })
-                }
-                placeholder="Ketik judul rumus atau kosongkan..."
-                className="w-full px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-              />
-            </div>
-          </div>
-
-          {(block.formulaMode || "fraction") === "fraction" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div>
-                <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-                  Sisi Kiri (=)
-                </label>
-                <input
-                  type="text"
-                  value={block.formulaLeft ?? ""}
-                  onChange={(e) =>
-                    updateBlock(block.id, { formulaLeft: e.target.value })
-                  }
-                  placeholder="Cth: IMT (Bisa kosong)"
-                  className="w-full px-3.5 py-2 rounded-xl text-sm font-mono font-bold outline-none edufit-card-primary"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-                  Pembilang (Atas)
-                </label>
-                <input
-                  type="text"
-                  value={block.formulaNumerator ?? ""}
-                  onChange={(e) =>
-                    updateBlock(block.id, { formulaNumerator: e.target.value })
-                  }
-                  placeholder="Bagian atas pecahan..."
-                  className="w-full px-3.5 py-2 rounded-xl text-sm font-mono outline-none edufit-card-primary"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-                  Penyebut (Bawah)
-                </label>
-                <input
-                  type="text"
-                  value={block.formulaDenominator ?? ""}
-                  onChange={(e) =>
-                    updateBlock(block.id, {
-                      formulaDenominator: e.target.value,
-                    })
-                  }
-                  placeholder="Bagian bawah pecahan..."
-                  className="w-full px-3.5 py-2 rounded-xl text-sm font-mono outline-none edufit-card-primary"
-                />
-              </div>
-            </div>
-          ) : (
-            <div>
-              <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-                Teks Rumus Satu Baris (Bebas Diisi)
-              </label>
-              <input
-                type="text"
-                value={block.formulaLinearExpr ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { formulaLinearExpr: e.target.value })
-                }
-                placeholder="Cth: HRmaks = 220 − Usia"
-                className="w-full px-4 py-2.5 rounded-xl text-sm font-mono font-bold outline-none edufit-card-primary"
-              />
-            </div>
-          )}
-
-          <div>
-            <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-              Catatan Penjelasan Rumus (Kosongkan jika tidak perlu)
-            </label>
-            <input
-              type="text"
-              value={block.formulaNote ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { formulaNote: e.target.value })
-              }
-              placeholder="Kosongkan jika tidak memerlukan catatan penjelasan..."
-              className="w-full px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-            />
-          </div>
-
-          <div className="p-3.5 rounded-xl edufit-card-primary space-y-2.5 border border-hairline">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <input
-                type="text"
-                value={block.formulaCaseTitle ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { formulaCaseTitle: e.target.value })
-                }
-                placeholder="Judul Contoh / Simulasi Perhitungan (Kosongkan jika tidak perlu)"
-                className="flex-1 px-3 py-1.5 rounded-lg text-xs font-bold outline-none edufit-surface-subtle"
-              />
-              {(block.formulaSteps || []).length > 0 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, {
-                      formulaCaseTitle: "",
-                      formulaSteps: [],
-                    })
-                  }
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold badge-tint-rose cursor-pointer"
-                >
-                  Hapus Semua Langkah
-                </button>
-              )}
-            </div>
-
-            {(block.formulaSteps || []).map((st, sIdx) => (
-              <div key={sIdx} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={st.label}
-                  onChange={(e) => {
-                    const next = [...(block.formulaSteps || [])];
-                    next[sIdx] = { ...next[sIdx], label: e.target.value };
-                    updateBlock(block.id, { formulaSteps: next });
-                  }}
-                  placeholder="Label langkah (Bisa kosong)"
-                  className="w-44 px-3 py-1.5 rounded-lg text-xs font-bold outline-none edufit-surface-subtle"
-                />
-                <input
-                  type="text"
-                  value={st.expression}
-                  onChange={(e) => {
-                    const next = [...(block.formulaSteps || [])];
-                    next[sIdx] = { ...next[sIdx], expression: e.target.value };
-                    updateBlock(block.id, { formulaSteps: next });
-                  }}
-                  placeholder="Perhitungan (Cth: 28 × 4 = 112 bpm)"
-                  className="flex-1 px-3 py-1.5 rounded-lg text-xs font-mono outline-none edufit-surface-subtle"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, {
-                      formulaSteps: (block.formulaSteps || []).filter(
-                        (_, i) => i !== sIdx
-                      ),
-                    })
-                  }
-                  className="p-1.5 rounded-lg badge-tint-rose cursor-pointer"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            ))}
-
-            <button
-              type="button"
-              onClick={() =>
-                updateBlock(block.id, {
-                  formulaSteps: [
-                    ...(block.formulaSteps || []),
-                    { label: "", expression: "" },
-                  ],
-                })
-              }
-              className="text-xs font-bold flex items-center gap-1 cursor-pointer text-emerald-accent"
-            >
-              <Plus size={13} /> Tambah Langkah Perhitungan
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-                Hasil Akhir (Kosongkan jika tidak perlu)
-              </label>
-              <input
-                type="text"
-                value={block.formulaResult ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { formulaResult: e.target.value })
-                }
-                placeholder="Cth: IMT = 23,5 kg/m² (Atau kosongkan)"
-                className="w-full px-3.5 py-2 rounded-xl text-xs font-mono font-bold outline-none edufit-card-primary"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold uppercase opacity-65 block mb-1">
-                Lencana Kategori Kanan (Kosongkan jika tidak perlu)
-              </label>
-              <input
-                type="text"
-                value={block.formulaCategoryBadge ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, {
-                    formulaCategoryBadge: e.target.value,
-                  })
-                }
-                placeholder="Cth: NORMAL (Atau kosongkan)"
-                className="w-full px-3.5 py-2 rounded-xl text-xs font-mono font-bold outline-none edufit-card-primary"
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 9. STUDI KASUS, AKTIVITAS, SIMULATOR, REFLEKSI, KUIS & GLOSARIUM */}
-      {block.type === "case_study" && (
-        <div className="space-y-3.5">
-          <div className="flex gap-2.5">
-            <input
-              type="text"
-              value={block.headingCode ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { headingCode: e.target.value })
-              }
-              placeholder="Kode (Opsional)"
-              className="w-28 px-3.5 py-2.5 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Judul Studi Kasus..."
-              className="flex-1 px-4 py-2.5 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <input
-              type="text"
-              value={block.subtitle ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { subtitle: e.target.value })
-              }
-              placeholder="Kalimat pengantar (Opsional)..."
-              className="px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.caseSubjectALabel ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { caseSubjectALabel: e.target.value })
-              }
-              placeholder="Nama Subjek 1 (Cth: Siswa A)"
-              className="px-3.5 py-2 rounded-xl text-xs font-bold outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.caseSubjectBLabel ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { caseSubjectBLabel: e.target.value })
-              }
-              placeholder="Nama Subjek 2 (Cth: Siswa B)"
-              className="px-3.5 py-2 rounded-xl text-xs font-bold outline-none edufit-card-primary"
-            />
-          </div>
-
-          <div className="space-y-2">
-            {(block.caseRows || []).map((row, rIdx) => (
-              <div key={rIdx} className="grid grid-cols-12 gap-2 items-center">
-                <input
-                  type="text"
-                  value={row.aspect}
-                  onChange={(e) => {
-                    const next = [...(block.caseRows || [])];
-                    next[rIdx].aspect = e.target.value;
-                    updateBlock(block.id, { caseRows: next });
-                  }}
-                  placeholder="Aspek"
-                  className="col-span-4 px-3 py-2 rounded-xl text-xs font-bold outline-none edufit-card-primary"
-                />
-                <input
-                  type="text"
-                  value={row.subjectA}
-                  onChange={(e) => {
-                    const next = [...(block.caseRows || [])];
-                    next[rIdx].subjectA = e.target.value;
-                    updateBlock(block.id, { caseRows: next });
-                  }}
-                  placeholder="Data Subjek 1"
-                  className="col-span-3 px-3 py-2 rounded-xl text-xs font-mono outline-none edufit-card-primary"
-                />
-                <input
-                  type="text"
-                  value={row.subjectB}
-                  onChange={(e) => {
-                    const next = [...(block.caseRows || [])];
-                    next[rIdx].subjectB = e.target.value;
-                    updateBlock(block.id, { caseRows: next });
-                  }}
-                  placeholder="Data Subjek 2"
-                  className="col-span-4 px-3 py-2 rounded-xl text-xs font-mono outline-none edufit-card-primary"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, {
-                      caseRows: (block.caseRows || []).filter(
-                        (_, i) => i !== rIdx
-                      ),
-                    })
-                  }
-                  className="col-span-1 p-2 rounded-xl badge-tint-rose flex justify-center cursor-pointer"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                updateBlock(block.id, {
-                  caseRows: [
-                    ...(block.caseRows || []),
-                    { aspect: "", subjectA: "", subjectB: "" },
-                  ],
-                })
-              }
-              className="text-xs font-bold flex items-center gap-1 cursor-pointer text-emerald-accent"
-            >
-              <Plus size={13} /> Tambah Baris Perbandingan
-            </button>
-          </div>
-
-          <div className="space-y-2 pt-2 border-t border-hairline">
-            <input
-              type="text"
-              value={block.caseAnalysisTitle ?? "1. Analisis Data"}
-              onChange={(e) =>
-                updateBlock(block.id, { caseAnalysisTitle: e.target.value })
-              }
-              placeholder="Judul Bagian Analisis (Bisa dikosongkan)"
-              className="w-64 px-3 py-1 rounded-lg text-xs font-bold outline-none edufit-card-primary"
-            />
-            {(block.caseAnalysisPoints || []).map((pt, aIdx) => (
-              <div key={aIdx} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={pt}
-                  onChange={(e) => {
-                    const next = [...(block.caseAnalysisPoints || [])];
-                    next[aIdx] = e.target.value;
-                    updateBlock(block.id, { caseAnalysisPoints: next });
-                  }}
-                  placeholder="Poin analisis..."
-                  className="flex-1 px-3 py-1.5 rounded-xl text-xs outline-none edufit-card-primary"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, {
-                      caseAnalysisPoints: (
-                        block.caseAnalysisPoints || []
-                      ).filter((_, i) => i !== aIdx),
-                    })
-                  }
-                  className="p-1.5 rounded-lg badge-tint-rose cursor-pointer"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                updateBlock(block.id, {
-                  caseAnalysisPoints: [...(block.caseAnalysisPoints || []), ""],
-                })
-              }
-              className="text-xs font-bold flex items-center gap-1 cursor-pointer text-emerald-accent"
-            >
-              <Plus size={13} /> Tambah Poin Analisis
-            </button>
-          </div>
-
-          <input
-            type="text"
-            value={block.caseKeyTakeaway ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { caseKeyTakeaway: e.target.value })
-            }
-            placeholder="Kesimpulan / Pelajaran Utama (Kosongkan jika tidak perlu)..."
-            className="w-full px-3.5 py-2 rounded-xl text-xs font-semibold outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "learning_activity" && (
-        <div className="space-y-3">
-          <div className="flex gap-2.5">
-            <input
-              type="text"
-              value={block.headingCode ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { headingCode: e.target.value })
-              }
-              placeholder="Kode (Opsional)"
-              className="w-28 px-3.5 py-2 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Judul Aktivitas (Bisa dikosongkan)"
-              className="flex-1 px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl edufit-card-primary space-y-2">
-              <input
-                type="text"
-                value={block.activityOptionATitle ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, {
-                    activityOptionATitle: e.target.value,
-                  })
-                }
-                placeholder="Judul Opsi A (Bisa dikosongkan)"
-                className="w-full px-3 py-1.5 rounded-lg text-xs font-bold outline-none edufit-surface-subtle"
-              />
-              <textarea
-                rows={2}
-                value={block.activityOptionAText ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { activityOptionAText: e.target.value })
-                }
-                placeholder="Isi kegiatan Pilihan A (Kosongkan untuk sembunyi)..."
-                className="w-full p-2.5 rounded-lg text-xs outline-none edufit-surface-subtle"
-              />
-            </div>
-            <div className="p-3 rounded-xl edufit-card-primary space-y-2">
-              <input
-                type="text"
-                value={block.activityOptionBTitle ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, {
-                    activityOptionBTitle: e.target.value,
-                  })
-                }
-                placeholder="Judul Opsi B (Bisa dikosongkan)"
-                className="w-full px-3 py-1.5 rounded-lg text-xs font-bold outline-none edufit-surface-subtle"
-              />
-              <textarea
-                rows={2}
-                value={block.activityOptionBText ?? ""}
-                onChange={(e) =>
-                  updateBlock(block.id, { activityOptionBText: e.target.value })
-                }
-                placeholder="Isi kegiatan Pilihan B (Kosongkan untuk sembunyi)..."
-                className="w-full p-2.5 rounded-lg text-xs outline-none edufit-surface-subtle"
-              />
-            </div>
-          </div>
-          <input
-            type="text"
-            value={block.activityNote ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { activityNote: e.target.value })
-            }
-            placeholder="Catatan bawah aktivitas (Kosongkan jika tidak perlu)..."
-            className="w-full px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "fitt_simulator" && (
-        <div className="space-y-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
-              type="text"
-              value={block.overline ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { overline: e.target.value })
-              }
-              placeholder="Label Atas (Opsional)"
-              className="px-3 py-2 rounded-xl text-xs font-mono font-bold outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Judul Simulator FITT"
-              className="sm:col-span-2 px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-          </div>
-          <input
-            type="text"
-            value={block.fittDisclaimer ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { fittDisclaimer: e.target.value })
-            }
-            placeholder="Catatan kaki simulator (Kosongkan jika tidak perlu)..."
-            className="w-full px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "tempo_simulator" && (
-        <div className="space-y-2.5">
-          <input
-            type="text"
-            value={block.simulatorTitle ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { simulatorTitle: e.target.value })
-            }
-            placeholder="Judul Grafik Progresi..."
-            className="w-full px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-          />
-          <input
-            type="text"
-            value={block.simulatorFootnote ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { simulatorFootnote: e.target.value })
-            }
-            placeholder="Catatan kaki grafik (Kosongkan jika tidak perlu)..."
-            className="w-full px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "reflection" && (
-        <div className="space-y-3">
-          <div className="flex gap-2.5">
-            <input
-              type="text"
-              value={block.headingCode ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { headingCode: e.target.value })
-              }
-              placeholder="Kode (Opsional)"
-              className="w-28 px-3.5 py-2 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Judul Bagian Refleksi (Bisa dikosongkan)"
-              className="flex-1 px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-          </div>
-          <textarea
-            rows={3}
-            value={block.reflectionPrompt ?? ""}
-            onChange={(e) => {
-              const text = e.target.value;
-              updateBlock(block.id, { reflectionPrompt: text, value: text });
-              setTriggerQuestion(text);
-            }}
-            placeholder="Pertanyaan refleksi pemahaman siswa..."
-            className="w-full p-3.5 rounded-2xl text-sm font-semibold leading-relaxed outline-none resize-y edufit-card-primary border border-rose-500/30"
-          />
-          <input
-            type="text"
-            value={block.reflectionGuide ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { reflectionGuide: e.target.value })
-            }
-            placeholder="Panduan Refleksi (Kosongkan jika tidak perlu)..."
-            className="w-full px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "video" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <input
-            type="text"
-            value={block.title ?? ""}
-            onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-            placeholder="Judul Video (Opsional)"
-            className="px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-          />
-          <input
-            type="text"
-            value={block.videoUrl ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { videoUrl: e.target.value })
-            }
-            placeholder="URL YouTube (https://www.youtube.com/watch?v=...)"
-            className="px-3.5 py-2 rounded-xl text-xs font-mono outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "callout" && (
-        <div className="space-y-2.5">
-          <input
-            type="text"
-            value={block.title ?? ""}
-            onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-            placeholder="Judul Kotak Sorotan (Kosongkan jika tidak perlu)..."
-            className="w-full px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-          />
-          <textarea
-            rows={2}
-            value={block.value ?? ""}
-            onChange={(e) => updateBlock(block.id, { value: e.target.value })}
-            placeholder="Isi kotak sorotan..."
-            className="w-full p-3 rounded-xl text-xs outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "quiz" && (
-        <div className="space-y-3">
-          <div className="flex gap-2.5">
-            <input
-              type="text"
-              value={block.headingCode ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { headingCode: e.target.value })
-              }
-              placeholder="Kode (Opsional)"
-              className="w-28 px-3.5 py-2 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Judul Kuis Formatif (Bisa dikosongkan)"
-              className="flex-1 px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-          </div>
-          <input
-            type="text"
-            value={block.question ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { question: e.target.value })
-            }
-            placeholder="Pertanyaan Kuis Formatif..."
-            className="w-full px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-          />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {(block.options || []).map((opt, oIdx) => (
-              <div key={opt.key} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, { correctOption: opt.key })
-                  }
-                  className={`w-8 h-8 rounded-xl text-xs font-bold font-mono shrink-0 cursor-pointer ${
-                    block.correctOption === opt.key
-                      ? "seg-btn-active"
-                      : "edufit-card-primary opacity-70"
-                  }`}
-                >
-                  {opt.key}
-                </button>
-                <input
-                  type="text"
-                  value={opt.text}
-                  onChange={(e) => {
-                    const next = [...(block.options || [])];
-                    next[oIdx].text = e.target.value;
-                    updateBlock(block.id, { options: next });
-                  }}
-                  placeholder={`Pilihan ${opt.key}...`}
-                  className="w-full px-3 py-1.5 rounded-xl text-xs outline-none edufit-card-primary"
-                />
-              </div>
-            ))}
-          </div>
-          <input
-            type="text"
-            value={block.explanation ?? ""}
-            onChange={(e) =>
-              updateBlock(block.id, { explanation: e.target.value })
-            }
-            placeholder="Penjelasan kunci jawaban (Kosongkan jika tidak perlu)..."
-            className="w-full px-3.5 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-          />
-        </div>
-      )}
-
-      {block.type === "glossary" && (
-        <div className="space-y-3">
-          <div className="flex gap-2.5">
-            <input
-              type="text"
-              value={block.headingCode ?? ""}
-              onChange={(e) =>
-                updateBlock(block.id, { headingCode: e.target.value })
-              }
-              placeholder="Kode (Opsional)"
-              className="w-28 px-3.5 py-2 rounded-xl text-sm font-bold font-mono outline-none edufit-card-primary"
-            />
-            <input
-              type="text"
-              value={block.title ?? ""}
-              onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-              placeholder="Judul Glosarium (Bisa dikosongkan)"
-              className="flex-1 px-3.5 py-2 rounded-xl text-sm font-bold outline-none edufit-card-primary"
-            />
-          </div>
-
-          <div className="p-3 rounded-2xl edufit-card-primary space-y-2 border border-emerald-500/30">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold font-mono uppercase text-emerald-accent flex items-center gap-1.5">
-                <ClipboardPaste size={13} /> Tempel Glosarium dari Word
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const raw = bulkPasteBuffer[block.id] || "";
-                  const parsed = parseBulkGlossaryFromText(raw);
-                  if (parsed.length > 0) {
-                    updateBlock(block.id, {
-                      glossaryItems: [
-                        ...(block.glossaryItems || []).filter((g) =>
-                          g.term.trim()
-                        ),
-                        ...parsed,
-                      ],
-                    });
-                    setBulkPasteBuffer((prev) => ({ ...prev, [block.id]: "" }));
-                    toast.success(`Berhasil memuat ${parsed.length} istilah!`);
-                  }
-                }}
-                className="px-3 py-1 rounded-xl text-xs font-bold cursor-pointer btn-forest-emerald"
-              >
-                Impor Glosarium
-              </button>
-            </div>
-            <textarea
-              rows={2}
-              value={bulkPasteBuffer[block.id] || ""}
-              onChange={(e) =>
-                setBulkPasteBuffer({
-                  ...bulkPasteBuffer,
-                  [block.id]: e.target.value,
-                })
-              }
-              placeholder="Salin daftar istilah | pengertian dari Word lalu tempel di sini..."
-              className="w-full p-2 rounded-xl text-xs outline-none edufit-surface-subtle resize-y font-mono"
-            />
-          </div>
-
-          <div className="space-y-2">
-            {(block.glossaryItems || []).map((gi, gIdx) => (
-              <div key={gIdx} className="flex gap-2">
-                <input
-                  type="text"
-                  value={gi.term}
-                  onChange={(e) => {
-                    const next = [...(block.glossaryItems || [])];
-                    next[gIdx].term = e.target.value;
-                    updateBlock(block.id, { glossaryItems: next });
-                  }}
-                  placeholder="Istilah..."
-                  className="w-40 px-3 py-2 rounded-xl text-xs font-bold outline-none edufit-card-primary"
-                />
-                <input
-                  type="text"
-                  value={gi.definition}
-                  onChange={(e) => {
-                    const next = [...(block.glossaryItems || [])];
-                    next[gIdx].definition = e.target.value;
-                    updateBlock(block.id, { glossaryItems: next });
-                  }}
-                  placeholder="Pengertian..."
-                  className="flex-1 px-3 py-2 rounded-xl text-xs outline-none edufit-card-primary"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateBlock(block.id, {
-                      glossaryItems: (block.glossaryItems || []).filter(
-                        (_, i) => i !== gIdx
-                      ),
-                    })
-                  }
-                  className="p-2 rounded-xl badge-tint-rose cursor-pointer"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={() =>
-                updateBlock(block.id, {
-                  glossaryItems: [
-                    ...(block.glossaryItems || []),
-                    { term: "", definition: "" },
-                  ],
-                })
-              }
-              className="text-xs font-bold flex items-center gap-1 cursor-pointer text-emerald-accent"
-            >
-              <Plus size={13} /> Tambah Istilah
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  if (viewMode === "form") {
-    const allCollapsed =
-      contentBlocks.length > 0 &&
-      contentBlocks.every((b) => Boolean(collapsedBlocks[b.id]));
-    const totalAllBlocks = countTotalBlocksRecursive(contentBlocks);
-
-    return (
-      <div className="edufit-admin-theme w-full pt-2 pb-20 relative">
-        {renderDynamicIsland()}
-
-        {/* HEADER ATAS PENYUSUN MATERI */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-5 pb-5 mb-6 border-b border-hairline relative z-20">
-          <div className="max-w-4xl">
-            <div className="flex flex-wrap items-center gap-2.5 mb-3">
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                className="px-4 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-widest flex items-center gap-2 transition-all hover:scale-[1.02] cursor-pointer edufit-card-primary"
-              >
-                <ArrowLeft size={15} /> Daftar Materi
-              </button>
-
-              <div className="flex items-center p-1 rounded-2xl edufit-surface-subtle">
-                {[
-                  { key: "editor", icon: Edit3, label: "Penyusun" },
-                  { key: "split", icon: Columns, label: "Layar Terbagi" },
-                  { key: "preview", icon: Eye, label: "Pratinjau" },
-                ].map((m) => {
-                  const IconC = m.icon;
-                  const active = workspaceLayout === m.key;
-                  return (
-                    <button
-                      key={m.key}
-                      type="button"
-                      onClick={() => setWorkspaceLayout(m.key as any)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                        active ? "seg-btn-active" : "seg-btn-idle"
-                      }`}
-                    >
-                      <IconC size={13} /> {m.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1 p-1 rounded-2xl edufit-surface-subtle">
-                <span className="px-2.5 py-1 text-[10px] font-mono font-bold uppercase text-emerald-accent flex items-center gap-1">
-                  <Sparkles size={12} /> Isi Unit:
-                </span>
-                {([1, 2, 3, 4, 5, 6] as const).map((uNum) => (
-                  <button
-                    key={uNum}
-                    type="button"
-                    onClick={() => applyUnitStructuralPreset(uNum)}
-                    className="px-2.5 py-1.5 rounded-xl text-xs font-bold font-mono cursor-pointer transition-all edufit-card-primary hover:scale-105"
-                    title={`Isi otomatis materi Unit ${uNum} Kelas X`}
-                  >
-                    Unit {uNum}
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsWordImporterOpen(!isWordImporterOpen)}
-                className="px-3.5 py-2 rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer badge-tint-emerald"
-              >
-                <FileText size={14} /> Impor Word
-              </button>
-            </div>
-
-            <h1 className="text-2xl sm:text-4xl font-light tracking-tight leading-tight">
-              {editingId ? "Edit" : "Susun"}{" "}
-              <span className="font-semibold">
-                {unitName || "Modul Pembelajaran"}
-              </span>
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-6 shrink-0">
-            <div className="flex items-center gap-5">
-              <div>
-                <div className="text-3xl sm:text-4xl font-light font-mono tracking-tighter leading-none">
-                  {totalAllBlocks}
-                </div>
-                <div className="text-[10px] font-bold uppercase tracking-widest opacity-60 mt-1">
-                  Bagian
-                </div>
-              </div>
-              <div>
-                <div className="text-3xl sm:text-4xl font-light font-mono tracking-tighter leading-none text-emerald-accent">
-                  ~{estimatedReadMinutes}m
-                </div>
-                <div className="text-[10px] font-bold uppercase tracking-widest opacity-60 mt-1">
-                  Estimasi Baca
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={isSubmitting}
-              className="px-7 py-3.5 font-bold text-xs uppercase tracking-widest rounded-2xl shadow-md cursor-pointer transition-transform hover:scale-[1.02] btn-forest-emerald"
-            >
-              {isSubmitting ? "Menyimpan..." : "Simpan Modul"}
-            </button>
-          </div>
-        </div>
-
-        {/* PANEL WORD IMPORTER */}
-        <AnimatePresence>
-          {isWordImporterOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="mb-6 p-6 rounded-[2rem] edufit-card-secondary border border-emerald-500/40 space-y-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-mono font-bold uppercase text-emerald-accent block">
-                    SMART WORD DOCUMENT PARSER
-                  </span>
-                  <h3 className="text-lg font-bold">
-                    Tempel Isi File Word Sekaligus
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsWordImporterOpen(false)}
-                  className="p-2 rounded-xl edufit-card-primary cursor-pointer"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              <textarea
-                rows={6}
-                value={rawWordDocumentText}
-                onChange={(e) => setRawWordDocumentText(e.target.value)}
-                placeholder="Tempel seluruh isi teks dari dokumen Microsoft Word di sini..."
-                className="w-full p-4 rounded-2xl text-xs font-mono outline-none edufit-card-primary resize-y"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsWordImporterOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold edufit-card-primary cursor-pointer"
+                  className="px-5 py-3.5 rounded-2xl text-xs font-bold uppercase tracking-wider cursor-pointer edufit-surface-subtle"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
-                  onClick={handleSmartWordDocumentImport}
-                  className="px-6 py-2.5 rounded-xl text-xs font-bold btn-forest-emerald cursor-pointer"
+                  onClick={() => handleSubmit()}
+                  disabled={isSubmitting}
+                  className="px-7 py-3.5 text-xs font-bold uppercase tracking-widest cursor-pointer shadow-md disabled:opacity-50 btn-role-primary"
                 >
-                  Proses & Isi Materi
+                  {isSubmitting
+                    ? "Menyimpan ke Database..."
+                    : "Simpan & Publikasikan Materi"}
                 </button>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* WORKSPACE SPLIT-SCREEN */}
-        <div
-          className={`grid gap-6 items-start relative ${
-            workspaceLayout === "split"
-              ? "grid-cols-1 lg:grid-cols-12"
-              : "grid-cols-1"
-          }`}
-        >
-          {workspaceLayout !== "preview" && (
-            <form
-              onSubmit={handleSubmit}
-              className={`${
-                workspaceLayout === "split" ? "lg:col-span-7" : "w-full"
-              } rounded-[2rem] p-5 sm:p-8 space-y-8 edufit-card-primary`}
-            >
-              {/* IDENTITAS UTAMA */}
-              <div ref={identitasCardRef} className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
-                  <h3 className="text-xl sm:text-2xl font-light tracking-tight">
-                    Judul Unit, Sampul &{" "}
-                    <span className="font-semibold">Refleksi</span>
-                  </h3>
-                  <div className="flex items-center gap-1.5">
-                    {[10, 11, 12].map((g) => (
-                      <button
-                        key={g}
-                        type="button"
-                        onClick={() => setActiveGrade(g)}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold font-mono cursor-pointer ${
-                          activeGrade === g
-                            ? "seg-btn-active"
-                            : "edufit-surface-subtle"
-                        }`}
-                      >
-                        Kelas {g}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest opacity-65 block mb-2">
-                    Judul Unit Materi *
-                  </label>
-                  <input
-                    required
-                    value={unitName}
-                    onChange={(e) => setUnitName(e.target.value)}
-                    type="text"
-                    placeholder="Contoh: Unit 1: Konsep Dasar Kebugaran Jasmani..."
-                    className="w-full bg-transparent py-3 text-lg sm:text-2xl font-medium tracking-tight outline-none edufit-underline-select"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="text-xs font-bold uppercase tracking-widest opacity-80">
-                        Gambar Sampul Unit (Format 4:3) *
-                      </label>
-                      <span
-                        className={`px-2.5 py-0.5 rounded text-[11px] font-bold font-mono uppercase ${
-                          imageUrl.trim()
-                            ? "badge-tint-emerald"
-                            : "badge-tint-rose"
-                        }`}
-                      >
-                        {imageUrl.trim() ? "TERPASANG" : "WAJIB DIISI"}
-                      </span>
-                    </div>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      ref={heroFileInputRef}
-                      onChange={handleHeroImageUpload}
-                      className="hidden"
-                    />
-                    {imageUrl ? (
-                      <div className="relative w-full aspect-[4/3] rounded-2xl border border-hairline overflow-hidden group">
-                        <img
-                          src={imageUrl}
-                          alt="Sampul"
-                          className="w-full h-full object-cover"
-                        />
-                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => heroFileInputRef.current?.click()}
-                            className="px-4 py-2 bg-white text-black rounded-xl text-xs font-bold cursor-pointer"
-                          >
-                            Ganti
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setImageUrl("")}
-                            className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer badge-tint-rose"
-                          >
-                            Hapus
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => heroFileInputRef.current?.click()}
-                        disabled={isUploadingHero}
-                        className="w-full aspect-[4/3] flex flex-col items-center justify-center border-2 border-dashed border-emerald-500/50 rounded-2xl cursor-pointer hover:opacity-80 edufit-surface-subtle"
-                      >
-                        <UploadCloud className="w-8 h-8 mb-2 text-emerald-accent" />
-                        <span className="text-sm font-bold">
-                          {isUploadingHero
-                            ? "Mengunggah..."
-                            : "Klik untuk Unggah Sampul"}
-                        </span>
-                      </button>
-                    )}
-                    <input
-                      type="url"
-                      value={imageUrl.startsWith("data:image") ? "" : imageUrl}
-                      onChange={(e) => setImageUrl(e.target.value)}
-                      placeholder="Atau tempel URL gambar (https://...)"
-                      className="w-full mt-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-mono outline-none edufit-surface-subtle"
-                    />
-                  </div>
-
-                  <div className="flex flex-col justify-between space-y-4">
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <label className="text-xs font-bold uppercase tracking-widest opacity-80">
-                          Pertanyaan Refleksi Wajib *
-                        </label>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold font-mono uppercase ${
-                            triggerQuestion.trim()
-                              ? "badge-tint-emerald"
-                              : "badge-tint-amber"
-                          }`}
-                        >
-                          {triggerQuestion.trim() ? "TERISI" : "WAJIB"}
-                        </span>
-                      </div>
-                      <textarea
-                        value={triggerQuestion}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setTriggerQuestion(val);
-                          setContentBlocks((prev) =>
-                            prev.map((b) => {
-                              if (b.type === "reflection") {
-                                scrollPreviewToBlock(b.id);
-                                return {
-                                  ...b,
-                                  reflectionPrompt: val,
-                                  value: val,
-                                };
-                              }
-                              return b;
-                            })
-                          );
-                        }}
-                        rows={3}
-                        placeholder="Pertanyaan refleksi pemahaman untuk dijawab siswa..."
-                        className="w-full p-3.5 rounded-2xl text-xs sm:text-sm font-medium leading-relaxed outline-none resize-y edufit-surface-subtle"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold uppercase tracking-widest opacity-65 block mb-1.5">
-                        Video YouTube Pengantar (Opsional)
-                      </label>
-                      <input
-                        value={mediaUrl}
-                        onChange={(e) => setMediaUrl(e.target.value)}
-                        type="url"
-                        placeholder="https://www.youtube.com/watch?v=..."
-                        className="w-full px-4 py-2.5 rounded-xl text-xs font-mono outline-none edufit-surface-subtle"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* SUSUNAN WADAH BLOK & ZONA */}
-              <div className="space-y-5 pt-4">
-                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-hairline pb-4">
-                  <div>
-                    <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-accent block">
-                      ARSITEKTUR BLOK FLEKSIBEL (DIAWALI BLOK A: IDENTITAS CP/TP)
-                    </span>
-                    <h3 className="text-xl sm:text-2xl font-light tracking-tight">
-                      Susunan{" "}
-                      <span className="font-semibold">
-                        Materi ({contentBlocks.length} Blok)
-                      </span>
-                    </h3>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSingleFocusMode(!singleFocusMode)}
-                      className={`px-3 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all ${
-                        singleFocusMode
-                          ? "seg-btn-active"
-                          : "edufit-surface-subtle"
-                      }`}
-                    >
-                      {singleFocusMode
-                        ? "Mode Fokus 1 Blok: ON"
-                        : "Mode Fokus: Bebas"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleCollapseAllBlocks(!allCollapsed)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer edufit-surface-subtle"
-                    >
-                      {allCollapsed ? (
-                        <>
-                          <Maximize2 size={14} /> Buka Semua
-                        </>
-                      ) : (
-                        <>
-                          <Minimize2 size={14} /> Lipat Semua
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* DAFTAR WADAH BLOK & ZONA UTAMA */}
-                <div className="space-y-5">
-                  {contentBlocks.map((block, index) => {
-                    const isCollapsed = Boolean(collapsedBlocks[block.id]);
-                    const meta = getBlockTypeMeta(block.type);
-                    const summaryText = getBlockSummaryPreview(block);
-
-                    const toggleThisBlock = () => {
-                      if (singleFocusMode) {
-                        const map: Record<string, boolean> = {};
-                        contentBlocks.forEach((item) => {
-                          map[item.id] =
-                            item.id === block.id
-                              ? !collapsedBlocks[block.id]
-                              : true;
-                        });
-                        setCollapsedBlocks(map);
-                      } else {
-                        setCollapsedBlocks((prev) => ({
-                          ...prev,
-                          [block.id]: !prev[block.id],
-                        }));
-                      }
-                      scrollPreviewToBlock(block.id, undefined, index === 0);
-                    };
-
-                    return (
-                      <React.Fragment key={block.id}>
-                        <div
-                          id={`editor-block-${block.id}`}
-                          onFocusCapture={() =>
-                            scrollPreviewToBlock(block.id, undefined, index === 0)
-                          }
-                          className={`rounded-3xl p-4 sm:p-6 space-y-4 transition-all ${
-                            block.type === "section_container"
-                              ? "edufit-card-secondary border-2 border-emerald-500/35 shadow-sm"
-                              : "edufit-surface-subtle border border-hairline"
-                          }`}
-                        >
-                          {/* HEADER WADAH / ZONA */}
-                          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-hairline">
-                            <div
-                              onClick={toggleThisBlock}
-                              className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer select-none"
-                            >
-                              <span className="w-9 h-9 rounded-xl text-xs font-bold font-mono flex items-center justify-center shrink-0 telemetry-bar-forest text-gold-accent">
-                                {block.headingCode ||
-                                  String.fromCharCode(65 + index)}
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
-                                      block.type === "reflection"
-                                        ? "badge-tint-rose"
-                                        : block.type === "section_container"
-                                        ? "badge-tint-amber"
-                                        : "badge-tint-emerald"
-                                    }`}
-                                  >
-                                    {meta.badge}
-                                  </span>
-                                  <span className="text-xs sm:text-sm font-bold uppercase tracking-wider truncate">
-                                    {meta.label}
-                                  </span>
-                                </div>
-                                <p className="text-xs sm:text-sm opacity-70 truncate mt-0.5">
-                                  {summaryText}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={toggleThisBlock}
-                                className="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer edufit-card-primary"
-                              >
-                                {isCollapsed ? "Buka" : "Lipat"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => moveBlock(index, "up")}
-                                disabled={index === 0}
-                                className="p-2 rounded-xl disabled:opacity-30 cursor-pointer hover:bg-black/5"
-                                title="Geser Naik"
-                              >
-                                <ArrowUp size={15} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => moveBlock(index, "down")}
-                                disabled={index === contentBlocks.length - 1}
-                                className="p-2 rounded-xl disabled:opacity-30 cursor-pointer hover:bg-black/5"
-                                title="Geser Turun"
-                              >
-                                <ArrowDown size={15} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => duplicateBlock(index)}
-                                className="p-2 rounded-xl cursor-pointer hover:bg-black/5"
-                                title="Duplikat Blok"
-                              >
-                                <Copy size={15} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => removeBlock(block.id)}
-                                className="p-2 rounded-xl cursor-pointer badge-tint-rose"
-                                title="Hapus Blok"
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* ISI WADAH BAB UTAMA (SECTION CONTAINER) */}
-                          {!isCollapsed &&
-                            block.type === "section_container" && (
-                              <div className="space-y-5 pt-1">
-                                <div className="p-4 rounded-2xl edufit-card-primary space-y-3 border border-hairline">
-                                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-                                    <div>
-                                      <label className="text-xs font-bold uppercase opacity-65 block mb-1">
-                                        Kode Bab
-                                      </label>
-                                      <input
-                                        type="text"
-                                        value={block.headingCode ?? ""}
-                                        onChange={(e) =>
-                                          updateBlock(block.id, {
-                                            headingCode: e.target.value,
-                                          })
-                                        }
-                                        placeholder="B / C / Kosong"
-                                        className="w-full px-3.5 py-2.5 rounded-xl text-sm font-bold font-mono outline-none edufit-surface-subtle"
-                                      />
-                                    </div>
-                                    <div className="sm:col-span-4">
-                                      <label className="text-xs font-bold uppercase opacity-65 block mb-1">
-                                        Judul Bab Utama *
-                                      </label>
-                                      <input
-                                        type="text"
-                                        value={block.title || ""}
-                                        onChange={(e) =>
-                                          updateBlock(block.id, {
-                                            title: e.target.value,
-                                          })
-                                        }
-                                        placeholder="Contoh: Pengertian & Manfaat Kebugaran Jasmani"
-                                        className="w-full px-4 py-2.5 rounded-xl text-base font-bold outline-none edufit-surface-subtle"
-                                      />
-                                    </div>
-                                  </div>
-                                  <div>
-                                    <label className="text-xs font-bold uppercase opacity-65 block mb-1">
-                                      Ringkasan / Pengantar Singkat (Opsional)
-                                    </label>
-                                    <input
-                                      type="text"
-                                      value={block.sectionSummary || ""}
-                                      onChange={(e) =>
-                                        updateBlock(block.id, {
-                                          sectionSummary: e.target.value,
-                                        })
-                                      }
-                                      placeholder="Kalimat pengantar singkat di header bab..."
-                                      className="w-full px-4 py-2 rounded-xl text-xs outline-none edufit-surface-subtle"
-                                    />
-                                  </div>
-                                </div>
-
-                                <div className="pl-3 sm:pl-5 border-l-2 border-emerald-500/40 space-y-4">
-                                  {(block.children || []).map((child, cIdx) => {
-                                    const childMeta = getBlockTypeMeta(
-                                      child.type
-                                    );
-                                    return (
-                                      <React.Fragment key={child.id}>
-                                        <div
-                                          id={`editor-block-${child.id}`}
-                                          onFocusCapture={(e) => {
-                                            e.stopPropagation();
-                                            scrollPreviewToBlock(child.id);
-                                          }}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            scrollPreviewToBlock(child.id);
-                                          }}
-                                          className="p-4 rounded-2xl edufit-surface-subtle border border-hairline space-y-3.5"
-                                        >
-                                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-hairline">
-                                            <div className="flex items-center gap-2 min-w-0">
-                                              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold badge-tint-emerald">
-                                                {childMeta.badge}
-                                              </span>
-                                              <span className="text-xs font-bold truncate">
-                                                {child.title ||
-                                                  child.tableTitle ||
-                                                  childMeta.label}
-                                              </span>
-                                            </div>
-
-                                            <div className="flex items-center gap-1">
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  moveChildInContainer(
-                                                    block.id,
-                                                    cIdx,
-                                                    "up"
-                                                  )
-                                                }
-                                                disabled={cIdx === 0}
-                                                className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer hover:bg-black/5"
-                                                title="Geser Naik"
-                                              >
-                                                <ArrowUp size={13} />
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  moveChildInContainer(
-                                                    block.id,
-                                                    cIdx,
-                                                    "down"
-                                                  )
-                                                }
-                                                disabled={
-                                                  cIdx ===
-                                                  (block.children?.length ||
-                                                    1) -
-                                                    1
-                                                }
-                                                className="p-1.5 rounded-lg disabled:opacity-30 cursor-pointer hover:bg-black/5"
-                                                title="Geser Turun"
-                                              >
-                                                <ArrowDown size={13} />
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  duplicateChildInContainer(
-                                                    block.id,
-                                                    cIdx
-                                                  )
-                                                }
-                                                className="p-1.5 rounded-lg cursor-pointer hover:bg-black/5"
-                                                title="Duplikat"
-                                              >
-                                                <Copy size={13} />
-                                              </button>
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  removeChildFromContainer(
-                                                    block.id,
-                                                    child.id
-                                                  )
-                                                }
-                                                className="p-1.5 rounded-lg badge-tint-rose cursor-pointer"
-                                                title="Hapus"
-                                              >
-                                                <Trash2 size={13} />
-                                              </button>
-                                            </div>
-                                          </div>
-
-                                          {renderBlockFieldsEditor(child)}
-                                        </div>
-
-                                        {/* TOMBOL SISIP DI SINI HANYA MUNCUL DI SELA-SELA ANTAR SUB-BAB (TIDAK DOUBLE DENGAN TOMBOL BAWAH) */}
-                                        {cIdx <
-                                          (block.children?.length || 1) - 1 && (
-                                          <div className="relative flex items-center justify-center py-0.5">
-                                            {insertChildMenuTarget?.containerId ===
-                                              block.id &&
-                                            insertChildMenuTarget?.atIndex ===
-                                              cIdx + 1 ? (
-                                              <div className="w-full p-4 rounded-2xl border border-emerald-500/40 edufit-card-primary space-y-2">
-                                                <div className="flex items-center justify-between">
-                                                  <span className="text-xs font-mono font-bold uppercase text-emerald-accent">
-                                                    Sisipkan Sub-Bab Baru di Sini
-                                                  </span>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                      setInsertChildMenuTarget(
-                                                        null
-                                                      )
-                                                    }
-                                                    className="text-xs font-bold opacity-65 hover:opacity-100 cursor-pointer"
-                                                  >
-                                                    <X size={14} />
-                                                  </button>
-                                                </div>
-                                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                                  {SECTION_CHILD_COMPONENTS.map(
-                                                    (comp) => {
-                                                      const IconSub = comp.icon;
-                                                      return (
-                                                        <button
-                                                          key={comp.type}
-                                                          type="button"
-                                                          onClick={() =>
-                                                            addChildToContainer(
-                                                              block.id,
-                                                              comp.type,
-                                                              cIdx + 1
-                                                            )
-                                                          }
-                                                          className="p-2.5 rounded-xl text-left flex items-center gap-2.5 cursor-pointer edufit-surface-subtle hover:scale-[1.01] border border-hairline"
-                                                        >
-                                                          <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 telemetry-bar-forest text-gold-accent">
-                                                            <IconSub
-                                                              size={14}
-                                                            />
-                                                          </div>
-                                                          <div className="min-w-0 flex-1">
-                                                            <div className="text-xs font-bold truncate">
-                                                              + {comp.label}
-                                                            </div>
-                                                          </div>
-                                                        </button>
-                                                      );
-                                                    }
-                                                  )}
-                                                </div>
-                                              </div>
-                                            ) : (
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  setInsertChildMenuTarget({
-                                                    containerId: block.id,
-                                                    atIndex: cIdx + 1,
-                                                  })
-                                                }
-                                                className="px-3 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase opacity-45 hover:opacity-100 transition-opacity flex items-center gap-1 cursor-pointer edufit-card-primary shadow-2xs"
-                                              >
-                                                <Plus size={11} /> Sisip Sub-Bab di Sini
-                                              </button>
-                                            )}
-                                          </div>
-                                        )}
-                                      </React.Fragment>
-                                    );
-                                  })}
-
-                                  {/* TOMBOL TAMBAH SUB-BLOK DI PALING BAWAH BAB INI */}
-                                  <div className="pt-2">
-                                    {insertChildMenuTarget?.containerId ===
-                                      block.id &&
-                                    insertChildMenuTarget?.atIndex ===
-                                      (block.children || []).length ? (
-                                      <div className="p-4 rounded-2xl edufit-card-primary border border-emerald-500/40 space-y-2">
-                                        <div className="flex items-center justify-between">
-                                          <span className="text-xs font-mono font-bold uppercase text-emerald-accent">
-                                            Pilih Komponen untuk Ditambahkan di Bawah Bab {block.headingCode || ""}
-                                          </span>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setInsertChildMenuTarget(null)
-                                            }
-                                            className="text-xs font-bold opacity-65 hover:opacity-100 cursor-pointer flex items-center gap-1"
-                                          >
-                                            <X size={14} /> Tutup
-                                          </button>
-                                        </div>
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                          {SECTION_CHILD_COMPONENTS.map(
-                                            (comp) => {
-                                              const IconSub = comp.icon;
-                                              return (
-                                                <button
-                                                  key={comp.type}
-                                                  type="button"
-                                                  onClick={() =>
-                                                    addChildToContainer(
-                                                      block.id,
-                                                      comp.type,
-                                                      (block.children || [])
-                                                        .length
-                                                    )
-                                                  }
-                                                  className="p-2.5 rounded-xl text-left flex items-center gap-2.5 cursor-pointer edufit-surface-subtle hover:scale-[1.01] border border-hairline"
-                                                >
-                                                  <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 telemetry-bar-forest text-gold-accent">
-                                                    <IconSub size={14} />
-                                                  </div>
-                                                  <div className="min-w-0 flex-1">
-                                                    <div className="text-xs font-bold truncate">
-                                                      + {comp.label}
-                                                    </div>
-                                                  </div>
-                                                </button>
-                                              );
-                                            }
-                                          )}
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setInsertChildMenuTarget({
-                                            containerId: block.id,
-                                            atIndex: (block.children || [])
-                                              .length,
-                                          })
-                                        }
-                                        className="w-full py-3 px-4 rounded-2xl text-xs font-bold font-mono uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border-2 border-dashed border-emerald-500/40 text-emerald-accent hover:bg-emerald-500/5 transition-colors"
-                                      >
-                                        <Plus size={15} /> Tambah Sub-Bab / Tabel / Rumus di Bawah Bab {block.headingCode || ""} Ini
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-
-                          {!isCollapsed &&
-                            block.type !== "section_container" &&
-                            renderBlockFieldsEditor(block)}
-
-                          {!isCollapsed && (
-                            <div className="pt-3 border-t border-hairline flex justify-end">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  toggleThisBlock();
-                                  document
-                                    .getElementById(`editor-block-${block.id}`)
-                                    ?.scrollIntoView({
-                                      behavior: "smooth",
-                                      block: "center",
-                                    });
-                                }}
-                                className="px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer edufit-card-primary flex items-center gap-1.5"
-                              >
-                                <ChevronUp size={14} /> Lipat Wadah Ini
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* TOMBOL SISIPKAN WADAH BLOK BARU DI ANTARA URUTAN UTAMA */}
-                        <div className="relative flex items-center justify-center py-0.5">
-                          {insertMenuAtIndex === index + 1 ? (
-                            <div className="w-full p-4 rounded-2xl border border-hairline edufit-card-secondary space-y-2.5">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold font-mono uppercase tracking-wider text-emerald-accent">
-                                  SISIPKAN WADAH / ZONA BARU DI URUTAN #{index + 2}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setInsertMenuAtIndex(null)}
-                                  className="text-xs font-bold opacity-65 hover:opacity-100 cursor-pointer flex items-center gap-1"
-                                >
-                                  <X size={14} /> Tutup
-                                </button>
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                {BLOCK_CATALOG_GROUPS.flatMap(
-                                  (g) => g.items
-                                ).map((item) => {
-                                  const IconI = item.icon;
-                                  return (
-                                    <button
-                                      key={item.type}
-                                      type="button"
-                                      onClick={() =>
-                                        addBlock(item.type, index + 1)
-                                      }
-                                      className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer edufit-card-primary hover:scale-[1.02]"
-                                    >
-                                      <IconI size={13} /> {item.label}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setInsertMenuAtIndex(index + 1)}
-                              className="px-3.5 py-1 rounded-xl text-[11px] font-bold font-mono uppercase tracking-wider opacity-45 hover:opacity-100 transition-opacity flex items-center gap-1 cursor-pointer edufit-surface-subtle"
-                            >
-                              <Plus size={12} /> Sisipkan Blok di Sini
-                            </button>
-                          )}
-                        </div>
-                      </React.Fragment>
-                    );
-                  })}
-                </div>
-
-                {/* KATALOG TAMBAH WADAH BLOK & ZONA UTAMA */}
-                <div className="p-6 rounded-3xl space-y-4 edufit-surface-subtle border border-hairline">
-                  <div>
-                    <span className="text-xs font-bold font-mono uppercase tracking-widest text-emerald-accent block">
-                      TAMBAH WADAH BLOK ATAU ZONA BARU
-                    </span>
-                    <h4 className="text-lg font-bold tracking-tight">
-                      Pilih Jenis Blok untuk Ditambahkan ke Unit Ini
-                    </h4>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 rounded-2xl edufit-card-primary">
-                    {BLOCK_CATALOG_GROUPS.map((grp) => {
-                      const active = activePickerGroup === grp.groupId;
-                      return (
-                        <button
-                          key={grp.groupId}
-                          type="button"
-                          onClick={() => setActivePickerGroup(grp.groupId)}
-                          className={`py-2.5 px-3 rounded-xl text-xs font-bold text-left cursor-pointer transition-all truncate ${
-                            active ? "seg-btn-active" : "seg-btn-idle"
-                          }`}
-                        >
-                          {grp.groupLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {BLOCK_CATALOG_GROUPS.filter(
-                    (g) => g.groupId === activePickerGroup
-                  ).map((grp) => (
-                    <div key={grp.groupId} className="space-y-3">
-                      <p className="text-xs sm:text-sm opacity-65">
-                        {grp.description}
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {grp.items.map((item) => {
-                          const IconB = item.icon;
-                          return (
-                            <button
-                              key={item.type}
-                              type="button"
-                              onClick={() => addBlock(item.type)}
-                              className="p-4 rounded-2xl text-left flex items-start gap-3.5 cursor-pointer transition-all hover:scale-[1.01] edufit-card-primary border border-hairline"
-                            >
-                              <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 telemetry-bar-forest text-gold-accent">
-                                <IconB size={18} />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="text-sm font-bold leading-snug">
-                                  + {item.label}
-                                </div>
-                                <div className="text-xs opacity-60 leading-snug mt-0.5">
-                                  {item.shortDesc}
-                                </div>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </form>
+            </div>
           )}
 
-          {/* WADAH PRATINJAU KANAN (SANDOW MOBILE PREVIEW) */}
+          {/* SIMULATOR HP KANAN (FLOATING DI DESKTOP) */}
           {workspaceLayout !== "editor" && (
             <div
               ref={previewColumnSlotRef}
-              className={
-                workspaceLayout === "split"
-                  ? "lg:col-span-5 w-full relative"
-                  : "w-full"
-              }
-              style={{
-                minHeight:
-                  workspaceLayout === "split"
-                    ? `${floatingPreview.height}px`
-                    : "720px",
-              }}
+              className={`${
+                workspaceLayout === "preview"
+                  ? "lg:col-span-12 max-w-2xl mx-auto w-full"
+                  : "lg:col-span-5"
+              } min-w-0`}
             >
               <div
                 style={
-                  workspaceLayout === "split" &&
-                  floatingPreview.isFloating &&
-                  floatingPreview.width > 0
+                  workspaceLayout === "split" && floatingPreview.isFloating
                     ? {
                         position: "fixed",
                         top: `${floatingPreview.top}px`,
                         left: `${floatingPreview.left}px`,
                         width: `${floatingPreview.width}px`,
                         height: `${floatingPreview.height}px`,
-                        zIndex: 40,
+                        zIndex: 30,
                       }
-                    : {
-                        width: "100%",
-                        height:
-                          workspaceLayout === "split"
-                            ? `${floatingPreview.height}px`
-                            : "760px",
-                      }
+                    : { height: "min(860px, calc(100vh - 36px))" }
                 }
               >
                 {renderStudioLivePreview()}
@@ -9493,581 +10862,510 @@ export default function MateriPage() {
             </div>
           )}
         </div>
+
+        {/* MODAL IMPOR DOKUMEN WORD (.docx) & PDF (.pdf) TERPADU */}
+        <DocumentImportModal
+          isOpen={isWordImporterOpen}
+          defaultGrade={activeGrade}
+          onClose={() => setIsWordImporterOpen(false)}
+          onApplyImport={handleApplyStructuredDocumentImport}
+          onNotify={triggerDynamicIsland}
+          onApplyLegacyRawText={(rawText) => {
+            setRawWordDocumentText(rawText);
+            handleSmartWordDocumentImport(rawText);
+          }}
+        />
       </div>
     );
   }
 
   // ==========================================================================
-  // HALAMAN UTAMA DAFTAR MODUL MATERI
+  // 12. VIEW 2: DAFTAR PUSTAKA MATERI ADMIN + LIVE SIMULATOR HP 1:1 MOBILE
   // ==========================================================================
+  const validCoverCount = materials.filter((m) =>
+    isValidMobileImageUrl(m.image_url)
+  ).length;
+  const coverReadyPct =
+    materials.length > 0
+      ? Math.round((validCoverCount / materials.length) * 100)
+      : 0;
+
   return (
     <div className="edufit-admin-theme w-full pt-2 pb-16 relative">
-      {renderDynamicIsland()}
+      <DynamicIsland
+        alert={islandAlert}
+        onDismiss={dismissDynamicIsland}
+        role="admin"
+      />
 
-      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-10 pb-10 mb-10 border-b border-hairline relative z-10">
-        <div className="max-w-3xl">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-widest mb-4 opacity-60">
-            <span className="font-mono text-gold-accent">
-              MANAJEMEN KURIKULUM PJOK
-            </span>
-            <span>—</span>
+      {/* ZONA 1: HERO HEADER & 3 KPI UTAMA */}
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-6 sm:gap-8 xl:gap-10 pb-7 sm:pb-10 mb-7 sm:mb-10 border-b border-hairline relative z-10">
+        <div className="max-w-3xl min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest mb-3 sm:mb-4 opacity-70">
+            <span className="text-role-accent">Studio Bacaan Siswa</span>
+            <span className="opacity-45">—</span>
             <span className="inline-flex items-center gap-1.5">
-              <BookOpen size={15} /> Kurikulum Kelas {activeGrade}
+              <BookOpen size={14} className="text-role-accent shrink-0" />
+              <span>
+                Kelas {activeGrade} (Fase {activeGrade === 10 ? "E" : "F"}) ·
+                Preview 1:1 Mobile
+              </span>
             </span>
+            <span className="opacity-45">—</span>
+            <button
+              type="button"
+              onClick={() => fetchMaterials(true)}
+              className="font-mono text-role-accent underline decoration-dotted underline-offset-4 hover:opacity-100 cursor-pointer inline-flex items-center gap-1"
+            >
+              <RefreshCw
+                size={12}
+                className={isLoading ? "animate-spin" : ""}
+              />
+              <span>SYNC {lastSyncTime || "LIVE"}</span>
+            </button>
           </div>
-          <h1 className="text-5xl md:text-7xl font-light tracking-tighter leading-[1.05]">
-            Materi & <br />
-            <span className="font-semibold">Refleksi Siswa</span>
+          <h1 className="text-4xl sm:text-5xl md:text-7xl font-light tracking-tighter leading-[1.06] break-words">
+            Modul Materi <br />
+            <span className="font-semibold">Kelas {activeGrade}</span>
           </h1>
         </div>
-        <div className="flex flex-wrap gap-12 md:gap-16 items-baseline shrink-0">
-          <div>
-            <div className="text-7xl md:text-8xl font-light font-mono tracking-tighter leading-none">
+
+        <div className="grid grid-cols-3 gap-3 sm:flex sm:flex-wrap sm:gap-10 md:gap-14 xl:gap-16 items-start sm:items-baseline w-full xl:w-auto shrink-0 pt-2 xl:pt-0">
+          <div className="min-w-0">
+            <div className="text-3xl min-[375px]:text-4xl sm:text-6xl md:text-7xl xl:text-8xl font-light font-mono tracking-tighter leading-none">
               {isLoading ? "—" : materials.length}
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest opacity-55 mt-4">
-              Unit Kelas {activeGrade}
+            <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest opacity-55 mt-2 sm:mt-4 leading-snug">
+              Unit Kls {activeGrade}
             </div>
           </div>
-          <div>
-            <div className="text-7xl md:text-8xl font-light font-mono tracking-tighter leading-none text-emerald-accent">
-              {isLoading ? "—" : totalBlocksActiveGrade}
+
+          <div className="min-w-0">
+            <div className="text-3xl min-[375px]:text-4xl sm:text-6xl md:text-7xl xl:text-8xl font-light font-mono tracking-tighter leading-none text-role-accent">
+              {isLoading ? "—" : allMaterials.length}
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest opacity-55 mt-4">
-              Bagian Materi
+            <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest opacity-65 mt-2 sm:mt-4 leading-snug">
+              Total Modul
             </div>
           </div>
-          <div>
-            <div className="text-7xl md:text-8xl font-light font-mono tracking-tighter leading-none">
-              {isLoading ? "—" : reflectionStats.total}
+
+          <div className="min-w-0">
+            <div className="text-3xl min-[375px]:text-4xl sm:text-6xl md:text-7xl xl:text-8xl font-light font-mono tracking-tighter leading-none">
+              {isLoading ? "—" : `${reflectionStats.pct}%`}
             </div>
-            <div className="text-xs font-bold uppercase tracking-widest opacity-55 mt-4">
-              Jawaban Refleksi
+            <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest opacity-55 mt-2 sm:mt-4 leading-snug">
+              Refleksi
             </div>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end mb-10 relative z-10">
-        <div className="lg:col-span-3 space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-60 px-1">
-            <span>Total Kurikulum</span>
-            <span className="font-mono">KELAS 10–12</span>
-          </div>
-          <div className="h-14 rounded-2xl px-6 flex items-center justify-between telemetry-bar-forest">
-            <span className="text-2xl font-light font-mono tracking-tight">
-              {isLoading ? "—" : `${allMaterials.length} Modul`}
-            </span>
-            <span className="text-[11px] font-bold uppercase tracking-wider opacity-70">
-              Fase E & F
+      {/* ZONA 2: 4 BAR TELEMETRI */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 sm:gap-4 items-end mb-7 sm:mb-10 relative z-10">
+        <div className="lg:col-span-3 space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest opacity-60 px-1">
+            <span className="truncate">Jenjang Aktif</span>
+            <span className="font-mono text-role-accent shrink-0">
+              FASE {activeGrade === 10 ? "E" : "F"}
             </span>
           </div>
-        </div>
-        <div className="lg:col-span-3 space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-60 px-1">
-            <span>Penilaian Guru</span>
-            <span className="font-mono">GRADE A–D</span>
-          </div>
-          <div className="h-14 rounded-2xl px-6 flex items-center justify-between telemetry-bar-gold">
-            <span className="text-2xl font-semibold font-mono tracking-tight">
-              {isLoading ? "—" : `${reflectionStats.graded} Dinilai`}
+          <div className="min-h-14 py-3 px-4 sm:px-5 flex flex-wrap items-center justify-between gap-2 telemetry-bar-primary">
+            <span className="text-xl sm:text-2xl font-light font-mono tracking-tight">
+              Kelas {activeGrade}
             </span>
-            <span className="text-[11px] font-bold font-mono uppercase tracking-wider">
-              {reflectionStats.pct}% TUNTAS
+            <span className="text-[10px] sm:text-[11px] font-bold font-mono uppercase tracking-wider text-emerald-300">
+              {materials.length} Unit
             </span>
           </div>
         </div>
-        <div className="sm:col-span-2 lg:col-span-4 space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-60 px-1">
-            <span>Kelengkapan Materi</span>
-            <span className="font-mono">KELAS {activeGrade}</span>
-          </div>
-          <div className="h-14 rounded-2xl px-6 relative overflow-hidden flex items-center justify-between telemetry-bar-striped">
-            <span className="text-2xl font-light font-mono tracking-tight relative z-10">
-              {isLoading ? "—" : `${totalBlocksActiveGrade} Bagian Aktif`}
-            </span>
-            <span className="text-[11px] font-bold uppercase tracking-widest opacity-65 relative z-10">
-              Siap Tayang
+
+        <div className="lg:col-span-3 space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest opacity-60 px-1">
+            <span className="truncate">Sampul HTTPS Mobile</span>
+            <span className="font-mono text-role-accent shrink-0">
+              {validCoverCount}/{materials.length} VALID
             </span>
           </div>
-        </div>
-        <div className="sm:col-span-2 lg:col-span-2 space-y-2">
-          <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-60 px-1">
-            <span>Gambar Sampul</span>
-            <span className="font-mono">WAJIB</span>
-          </div>
-          <div className="h-14 rounded-2xl px-5 flex items-center justify-center edufit-card-primary">
-            <span className="text-2xl font-light font-mono tracking-tight text-emerald-accent">
-              {isLoading
-                ? "—"
-                : `${
-                    materials.filter((m) => String(m.image_url || "").trim())
-                      .length
-                  }/${materials.length}`}
+          <div className="min-h-14 py-3 px-4 sm:px-5 flex flex-wrap items-center justify-between gap-2 telemetry-bar-accent">
+            <span className="text-xl sm:text-2xl font-semibold font-mono tracking-tight">
+              {isLoading ? "—" : `${coverReadyPct}%`}
+            </span>
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider opacity-90">
+              Siap Mobile
             </span>
           </div>
         </div>
+
+        <div className="lg:col-span-4 space-y-1.5 sm:space-y-2 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest opacity-60 px-1">
+            <span className="truncate">Penilaian Refleksi Guru</span>
+            <span className="font-mono text-sky-accent shrink-0">
+              {reflectionStats.graded}/{reflectionStats.total} DINILAI
+            </span>
+          </div>
+          <div className="min-h-14 py-3 px-4 sm:px-5 relative overflow-hidden flex flex-wrap items-center justify-between gap-2 telemetry-bar-striped">
+            <span className="text-xl sm:text-2xl font-light font-mono tracking-tight relative z-10">
+              {isLoading ? "—" : `${reflectionStats.pct}%`}
+            </span>
+            <span className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase relative z-10 badge-tint-role whitespace-nowrap">
+              {practiceVideos.length} Video Praktik
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={openAddForm}
+          className="lg:col-span-2 space-y-1.5 sm:space-y-2 text-left cursor-pointer group min-w-0"
+        >
+          <div className="flex justify-between items-center gap-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider sm:tracking-widest opacity-60 px-1">
+            <span className="truncate">Aksi Cepat</span>
+            <span className="font-mono text-role-accent shrink-0">BARU</span>
+          </div>
+          <div className="min-h-14 py-3 px-4 sm:px-5 flex items-center justify-between gap-2 transition-transform group-hover:scale-[1.02] btn-role-primary !rounded-[1.25rem]">
+            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider truncate">
+              Buat Unit
+            </span>
+            <Plus size={16} strokeWidth={2.5} className="shrink-0" />
+          </div>
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 relative z-20 mb-10">
-        <div className="lg:col-span-4 p-8 md:p-9 rounded-[2rem] relative overflow-visible flex flex-col justify-between min-h-[390px] edufit-card-primary">
-          <div className="absolute inset-0 pointer-events-none rounded-[2rem] overflow-hidden pattern-polkadot" />
-          <div className="relative z-20">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest opacity-55">
-                <SlidersHorizontal size={14} />
-                <span>Filter Modul</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleExportMateriCSV}
-                className="w-9 h-9 rounded-xl flex items-center justify-center transition-transform hover:scale-105 cursor-pointer edufit-surface-subtle"
-                title="Unduh Data Kurikulum CSV"
-              >
-                <Download size={15} />
-              </button>
-            </div>
-            <h2 className="text-3xl font-light tracking-tight mb-2">
-              Kendali Materi
-            </h2>
-            <p className="text-sm mb-6 leading-relaxed font-medium opacity-55">
-              Pilih tingkatan kelas atau lompat cepat ke penyusun unit materi.
-            </p>
-            <div className="flex gap-1.5 p-1.5 rounded-2xl mb-6 edufit-surface-subtle">
-              {[10, 11, 12].map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => {
-                    setActiveGrade(g);
-                    triggerDynamicIsland(
-                      `Filter Modul Kelas ${g}`,
-                      `Menampilkan daftar unit pembelajaran Kelas ${g}.`,
-                      "info"
-                    );
-                  }}
-                  className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    activeGrade === g ? "seg-btn-active" : "seg-btn-idle"
-                  }`}
-                >
-                  Kelas {g}
-                </button>
-              ))}
-            </div>
-            <div className="relative w-full mb-6" ref={quickJumpRef}>
-              <div
-                onClick={() => setIsQuickJumpOpen(!isQuickJumpOpen)}
-                className={`w-full bg-transparent py-3 text-2xl font-light tracking-tight cursor-pointer flex justify-between items-center select-none edufit-underline-select ${
-                  isQuickJumpOpen ? "edufit-underline-select-active" : ""
-                }`}
-              >
-                <span className="truncate pr-3">
-                  Buka Cepat ({materials.length} Unit Kelas {activeGrade})
-                </span>
-                <ChevronDown
-                  size={22}
-                  className={`transition-transform duration-300 opacity-60 shrink-0 ${
-                    isQuickJumpOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </div>
-              <AnimatePresence>
-                {isQuickJumpOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 10, scale: 0.98 }}
-                    transition={{ duration: 0.2 }}
-                    className="absolute top-full left-0 right-0 mt-3 rounded-2xl shadow-2xl z-50 overflow-hidden max-h-60 overflow-y-auto no-scrollbar edufit-dropdown-menu"
-                  >
-                    {materials.length === 0 ? (
-                      <div className="p-5 text-sm opacity-50 text-center">
-                        Belum ada unit materi di Kelas {activeGrade}.
-                      </div>
-                    ) : (
-                      materials.map((m, idx) => (
-                        <div
-                          key={m.id}
-                          onClick={() => {
-                            setIsQuickJumpOpen(false);
-                            openEditForm(m);
-                          }}
-                          className="px-6 py-4 text-base font-medium cursor-pointer transition-colors flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5"
-                        >
-                          <span className="truncate pr-3">
-                            <span className="font-mono text-gold-accent mr-2">
-                              U{idx + 1}
-                            </span>
-                            {m.unit_name}
-                          </span>
-                          <ArrowUpRight size={16} className="opacity-50" />
-                        </div>
-                      ))
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={openAddForm}
-            className="w-full py-4 rounded-2xl font-bold text-xs tracking-widest uppercase flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] cursor-pointer shadow-md relative z-10 btn-forest-emerald"
-          >
-            <Plus size={16} strokeWidth={2.5} /> Tambah Modul Materi Baru
-          </button>
-        </div>
-
-        <div className="lg:col-span-4 p-8 md:p-9 rounded-[2rem] relative overflow-hidden flex flex-col justify-between min-h-[390px] edufit-card-secondary">
-          <div className="absolute inset-0 pointer-events-none pattern-millimeter-grid" />
-          <div className="flex justify-between items-start relative z-10">
-            <div className="flex items-center gap-2 opacity-55 text-xs font-bold uppercase tracking-widest">
-              <Layers size={15} />
-              <span>Rincian Bagian per Unit</span>
-            </div>
-            <span className="text-[11px] font-bold font-mono opacity-55">
-              KLIK BATANG
-            </span>
-          </div>
-          <div className="my-4 flex items-end gap-3 relative z-10">
-            <div className="text-6xl font-light font-mono tracking-tighter leading-none">
-              {isLoading ? "—" : totalBlocksActiveGrade}
-            </div>
-            <div className="text-sm font-semibold opacity-55 mb-1">
-              Total Bagian Materi Kelas {activeGrade}
-            </div>
-          </div>
-          {(() => {
-            const bars = materials.slice(0, 6);
-            const maxBlocks = Math.max(
-              1,
-              ...bars.map((m) =>
-                countTotalBlocksRecursive(parseMaterialToBlocks(m))
-              )
-            );
-            return (
-              <div
-                className="grid gap-3 items-end pt-4 h-44 relative z-10"
-                style={{
-                  gridTemplateColumns: `repeat(${Math.max(
-                    1,
-                    bars.length
-                  )}, minmax(0, 1fr))`,
-                }}
-              >
-                {bars.map((mat, idx) => {
-                  const bCount = countTotalBlocksRecursive(
-                    parseMaterialToBlocks(mat)
-                  );
-                  const heightPct = Math.round((bCount / maxBlocks) * 100);
-                  const isHighest = bCount === maxBlocks && bCount > 0;
-                  const fillClass = isHighest
-                    ? "chart-fill-gold"
-                    : "chart-fill-primary";
+      {/* ZONA 3: SPLIT LIST VIEW (KIRI DAFTAR UNIT + KANAN FLOATING PREVIEW HP) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start relative z-10">
+        {/* KOLOM KIRI: KENDALI JENJANG + DAFTAR KARTU UNIT MATERI */}
+        <div
+          ref={leftColumnTriggerRef}
+          className="lg:col-span-7 space-y-5 min-w-0"
+        >
+          {/* BAR FILTER KELAS, SEARCH, & EKSPOR */}
+          <div className="p-4 sm:p-6 rounded-2xl space-y-4 edufit-card-primary">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl edufit-surface-subtle w-full sm:w-auto">
+                {[10, 11, 12].map((g) => {
+                  const active = activeGrade === g;
+                  const gCount = allMaterials.filter(
+                    (m) => Number(m.grade_level) === g
+                  ).length;
                   return (
                     <button
-                      key={mat.id}
+                      key={g}
                       type="button"
-                      onClick={() => openEditForm(mat)}
-                      className="flex flex-col items-center justify-end h-full gap-2 group cursor-pointer focus:outline-none"
-                      title={`${mat.unit_name}: ${bCount} Bagian Materi`}
+                      onClick={() => {
+                        setActiveGrade(g);
+                        setSelectedListMaterialId(null);
+                        setPreviewStage("overview");
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                        active ? "seg-btn-active shadow-sm" : "seg-btn-idle"
+                      }`}
                     >
-                      <span className="text-[11px] font-bold font-mono opacity-80">
-                        {bCount}
-                      </span>
-                      <div className="w-3.5 flex-1 rounded-full flex items-end overflow-hidden p-[1px] chart-track-pill">
-                        <div
-                          className={`w-full rounded-full transition-all duration-500 group-hover:scale-y-105 ${fillClass}`}
-                          style={{
-                            height: `${Math.max(
-                              bCount > 0 ? 18 : 8,
-                              heightPct
-                            )}%`,
-                          }}
-                        />
-                      </div>
-                      <span className={`w-2 h-2 rounded-full ${fillClass}`} />
-                      <span className="text-[10px] font-bold font-mono opacity-65 truncate max-w-full">
-                        U{idx + 1}
-                      </span>
+                      Kelas {g} ({gCount})
                     </button>
                   );
                 })}
               </div>
-            );
-          })()}
-        </div>
 
-        <div className="lg:col-span-4 p-8 md:p-9 rounded-[2rem] relative overflow-hidden flex flex-col justify-between min-h-[390px] edufit-card-primary">
-          <div className="absolute inset-0 pointer-events-none pattern-diagonal-stripes" />
-          <div className="flex justify-between items-start relative z-10">
-            <div className="flex items-center gap-2 opacity-55 text-xs font-bold uppercase tracking-widest">
-              <Activity size={15} />
-              <span>Indeks Kurikulum</span>
-            </div>
-            <div className="flex items-center gap-1 p-1 rounded-xl edufit-surface-subtle">
-              {[
-                { key: "graded", label: "Refleksi" },
-                { key: "blocks", label: "Bagian" },
-                { key: "units", label: "Unit" },
-              ].map((m) => (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
-                  key={m.key}
                   type="button"
-                  onClick={() => setGaugeMode(m.key as any)}
-                  className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                    gaugeMode === m.key ? "seg-btn-active" : "seg-btn-idle"
-                  }`}
+                  onClick={() => setIsWordImporterOpen(true)}
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer badge-tint-role"
                 >
-                  {m.label}
+                  <FileText size={13} /> Impor Word / PDF
                 </button>
+                <button
+                  type="button"
+                  onClick={handleExportMateriCSV}
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer edufit-surface-subtle"
+                >
+                  <Download size={13} /> CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={openAddForm}
+                  className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer shadow-sm btn-role-primary"
+                >
+                  <Plus size={14} strokeWidth={2.5} /> Unit Baru
+                </button>
+              </div>
+            </div>
+
+            <div className="relative w-full">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 opacity-50" />
+              <input
+                type="text"
+                value={studioSearchQuery}
+                onChange={(e) => setStudioSearchQuery(e.target.value)}
+                placeholder={`Cari unit materi atau pertanyaan pemantik Kelas ${activeGrade}...`}
+                className="w-full pl-10 pr-8 py-3 rounded-2xl text-xs font-semibold outline-none edufit-surface-subtle"
+              />
+              {studioSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setStudioSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 cursor-pointer"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* DAFTAR UNIT MATERI */}
+          {isLoading ? (
+            <div className="grid grid-cols-1 gap-4">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="h-44 rounded-[22px] animate-pulse edufit-surface-subtle"
+                />
               ))}
             </div>
-          </div>
-          {(() => {
-            const gaugeValue =
-              gaugeMode === "graded"
-                ? `${reflectionStats.pct}%`
-                : gaugeMode === "blocks"
-                ? `${totalBlocksActiveGrade}`
-                : `${allMaterials.length}`;
-            const gaugeLabel =
-              gaugeMode === "graded"
-                ? "Refleksi Dinilai Guru"
-                : gaugeMode === "blocks"
-                ? `Bagian Materi Kelas ${activeGrade}`
-                : "Total Unit Kelas 10–12";
-            const gaugePct =
-              gaugeMode === "graded"
-                ? reflectionStats.pct
-                : gaugeMode === "blocks"
-                ? Math.min(100, totalBlocksActiveGrade * 5)
-                : Math.min(100, allMaterials.length * 8);
-            const radius = 58;
-            const circumference = 2 * Math.PI * radius;
-            const dashOffset =
-              circumference - (Math.max(10, gaugePct) / 100) * circumference;
-            return (
-              <div className="relative flex flex-col items-center justify-center my-2 z-10">
-                <div className="relative flex items-center justify-center">
-                  <svg className="w-40 h-40 -rotate-90" viewBox="0 0 140 140">
-                    <circle
-                      cx="70"
-                      cy="70"
-                      r={radius}
-                      fill="none"
-                      strokeWidth="6"
-                      strokeDasharray="2 5"
-                      className="gauge-circle-track"
-                    />
-                    <circle
-                      cx="70"
-                      cy="70"
-                      r={radius}
-                      fill="none"
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      strokeDasharray={circumference}
-                      strokeDashoffset={dashOffset}
-                      className={`transition-all duration-700 ${
-                        gaugeMode === "graded"
-                          ? "gauge-circle-emerald"
-                          : "gauge-circle-gold"
-                      }`}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-4xl font-light font-mono tracking-tighter leading-none">
-                      {isLoading ? "—" : gaugeValue}
-                    </span>
-                  </div>
-                </div>
-                <span className="text-xs font-semibold opacity-65 mt-3 text-center">
-                  {gaugeLabel}
-                </span>
-              </div>
-            );
-          })()}
-          <div className="relative z-10">
-            <div className="h-2.5 w-full rounded-full flex overflow-hidden mb-3 chart-track-pill">
-              <div
-                className="h-full chart-fill-sky"
-                style={{
-                  width: `${
-                    (gradeCountBreakdown.g10 / gradeCountBreakdown.total) * 100
-                  }%`,
-                }}
-              />
-              <div
-                className="h-full chart-fill-gold"
-                style={{
-                  width: `${
-                    (gradeCountBreakdown.g11 / gradeCountBreakdown.total) * 100
-                  }%`,
-                }}
-              />
-              <div
-                className="h-full chart-fill-emerald"
-                style={{
-                  width: `${
-                    (gradeCountBreakdown.g12 / gradeCountBreakdown.total) * 100
-                  }%`,
-                }}
-              />
-            </div>
-            <div className="flex justify-between text-[11px] font-bold font-mono tracking-widest uppercase opacity-75 pt-2 border-t border-hairline">
-              <span>Kls 10 ({gradeCountBreakdown.g10})</span>
-              <span>Kls 11 ({gradeCountBreakdown.g11})</span>
-              <span>Kls 12 ({gradeCountBreakdown.g12})</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4 relative z-10">
-        <div>
-          <div className="text-xs font-bold font-mono uppercase tracking-widest text-gold-accent mb-1">
-            MODUL PEMBELAJARAN INTERAKTIF
-          </div>
-          <h3 className="text-3xl font-light tracking-tight">
-            Daftar Unit Materi Kelas {activeGrade} ({materials.length})
-          </h3>
-          <p className="text-xs font-medium opacity-55 mt-1">
-            Klik kartu unit materi untuk menyusun isi pembelajaran dan melihat pratinjau mobile.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openAddForm}
-          className="px-6 py-3.5 rounded-2xl text-xs font-bold uppercase tracking-widest transition-opacity flex items-center gap-2 hover:opacity-90 shadow-md cursor-pointer btn-forest-emerald"
-        >
-          <Plus size={15} strokeWidth={2.5} /> Tambah Modul Kelas {activeGrade}
-        </button>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 relative z-10">
-        {isLoading ? (
-          [1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-[380px] rounded-[2rem] animate-pulse edufit-surface-subtle"
-            />
-          ))
-        ) : materials.length === 0 ? (
-          <div className="xl:col-span-3 p-16 text-center rounded-[2rem] border border-dashed border-hairline opacity-60">
-            <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <h3 className="text-xl font-light">
-              Belum ada unit materi untuk Kelas {activeGrade}.
-            </h3>
-          </div>
-        ) : (
-          materials.map((mat, index) => {
-            const showcaseClass =
-              BENTO_SHOWCASE_CLASSES[index % BENTO_SHOWCASE_CLASSES.length];
-            const blocks = parseMaterialToBlocks(mat);
-            const totalItemsCount = countTotalBlocksRecursive(blocks);
-            const chapterCount = blocks.filter(
-              (b) => b.type === "section_container"
-            ).length;
-            const unitRefStat = reflectionsByUnitMap[mat.unit_name] || {
-              total: 0,
-              graded: 0,
-            };
-            const hasThumbnail = Boolean(
-              mat.image_url && String(mat.image_url).trim()
-            );
-
-            return (
-              <div
-                key={mat.id}
-                onClick={() => openEditForm(mat)}
-                className={`p-7 sm:p-8 rounded-[2rem] flex flex-col justify-between min-h-[380px] shadow-sm transition-transform hover:-translate-y-1 relative overflow-hidden group cursor-pointer ${showcaseClass}`}
+          ) : materials.length === 0 ? (
+            <div className="p-10 sm:p-14 text-center rounded-[22px] sm:rounded-[2rem] border border-dashed border-hairline opacity-70 space-y-3">
+              <BookOpen className="w-10 h-10 mx-auto opacity-50" />
+              <p className="text-base sm:text-xl font-light">
+                Belum ada modul materi untuk Kelas {activeGrade}.
+              </p>
+              <button
+                type="button"
+                onClick={openAddForm}
+                className="px-5 py-3 text-xs font-bold uppercase tracking-wider inline-flex items-center gap-2 cursor-pointer btn-role-primary"
               >
-                <div className="absolute inset-0 pointer-events-none pattern-polkadot" />
-                <div className="flex justify-between items-start relative z-10">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold font-mono tracking-widest uppercase opacity-70">
-                      UNIT {index + 1} · KELAS {mat.grade_level}
-                    </span>
-                    {!hasThumbnail && (
-                      <span className="px-2 py-0.5 rounded-md text-[9px] font-bold font-mono uppercase badge-tint-rose">
-                        BELUM ADA SAMPUL
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openEditForm(mat);
-                      }}
-                      className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10"
-                      title="Edit Modul"
-                    >
-                      <Edit3 size={15} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => handleDelete(mat.id, mat.unit_name, e)}
-                      className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer badge-tint-rose hover:opacity-80"
-                      title="Hapus Modul"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-black/5 dark:bg-white/5">
-                      <ArrowUpRight size={18} strokeWidth={1.75} />
-                    </div>
-                  </div>
-                </div>
+                <Plus size={14} /> Susun Unit Pertama
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {materials.map((mat, index) => {
+                const showcaseClass =
+                  BENTO_SHOWCASE_CLASSES[index % BENTO_SHOWCASE_CLASSES.length];
+                const isSelected = activePreviewMaterialInList?.id === mat.id;
+                const cached = parsedMaterialsCache[mat.id] || {
+                  totalParts: 2,
+                  chapters: 1,
+                };
+                const readCount = completedProgressByMaterialMap[mat.id] || 0;
+                const refStat = reflectionsByUnitMap[mat.unit_name] || {
+                  total: 0,
+                  graded: 0,
+                };
+                const hasValidHttpsCover = isValidMobileImageUrl(mat.image_url);
 
-                {hasThumbnail && (
-                  <div className="relative z-10 mt-4 aspect-[4/3] w-full rounded-2xl overflow-hidden border border-black/10 bg-black/5">
-                    <img
-                      src={mat.image_url}
-                      alt={mat.unit_name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </div>
-                )}
+                return (
+                  <motion.div
+                    key={mat.id}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: 0.28,
+                      delay: Math.min(index * 0.04, 0.2),
+                    }}
+                    onClick={() =>
+                      handleSelectMaterialForLivePreview(mat, true)
+                    }
+                    className={`p-5 sm:p-6 rounded-[22px] sm:rounded-[1.75rem] shadow-sm transition-transform duration-200 hover:-translate-y-0.5 relative overflow-hidden cursor-pointer ${showcaseClass} ${
+                      isSelected ? "bento-showcase-selected" : ""
+                    }`}
+                  >
+                    <div className="absolute inset-0 pointer-events-none pattern-polkadot" />
 
-                <div className="my-5 relative z-10">
-                  <div className="text-2xl md:text-3xl font-light tracking-tighter leading-tight mb-2">
-                    {mat.unit_name}
-                  </div>
-                  <p className="text-xs font-medium opacity-65 line-clamp-2 italic leading-relaxed">
-                    &ldquo;
-                    {mat.trigger_question ||
-                      "Klik kartu untuk mengatur isi materi dan pertanyaan pemantik refleksi."}
-                    &rdquo;
-                  </p>
-                </div>
-                <div className="flex items-end justify-between border-t border-black/10 dark:border-white/10 pt-4 relative z-10">
-                  <div>
-                    <div className="text-[10px] font-bold uppercase tracking-widest opacity-55 mb-1">
-                      Struktur ({chapterCount} Wadah Bab)
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 relative z-10">
+                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                        <div className="w-14 h-14 rounded-2xl overflow-hidden bg-[var(--role-panel-bg)] text-[var(--role-panel-accent)] flex items-center justify-center shrink-0 font-mono font-bold text-sm">
+                          {hasValidHttpsCover ? (
+                            <img
+                              src={mat.image_url}
+                              alt={mat.unit_name}
+                              onError={(e) => {
+                                (
+                                  e.currentTarget as HTMLImageElement
+                                ).style.display = "none";
+                              }}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span>U{index + 1}</span>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2.5 py-0.5 rounded-lg text-[10px] font-mono font-bold uppercase badge-tint-role">
+                              Unit {index + 1} · {cached.chapters} Bab ·{" "}
+                              {cached.totalParts} Bagian
+                            </span>
+                            {!hasValidHttpsCover && (
+                              <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold badge-tint-rose">
+                                Sampul Perlu Unggah
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="text-lg sm:text-xl font-semibold tracking-tight leading-snug break-words">
+                            {mat.unit_name}
+                          </h3>
+                          {mat.trigger_question && (
+                            <p className="text-xs opacity-70 line-clamp-2 leading-relaxed">
+                              Pemantik: &ldquo;{mat.trigger_question}&rdquo;
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-start">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectMaterialForLivePreview(mat, true);
+                          }}
+                          className="px-3 py-2 rounded-xl text-[10.5px] font-bold uppercase tracking-wider bg-black/5 dark:bg-white/10 hover:bg-black/15 dark:hover:bg-white/15 inline-flex items-center gap-1 cursor-pointer"
+                          title="Pratinjau di Layar HP"
+                        >
+                          <Eye size={13} /> Pratinjau
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditForm(mat);
+                          }}
+                          className="w-9 h-9 rounded-xl flex items-center justify-center bg-black/5 dark:bg-white/10 hover:bg-black/15 dark:hover:bg-white/15 cursor-pointer"
+                          title="Edit Unit Materi"
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) =>
+                            handleRequestDelete(mat.id, mat.unit_name, e)
+                          }
+                          className="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer badge-tint-rose hover:opacity-80"
+                          title="Hapus Unit Materi"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="text-3xl font-light font-mono leading-none">
-                      {totalItemsCount}{" "}
-                      <span className="text-sm font-sans font-medium opacity-60">
-                        Bagian
+
+                    <div className="mt-4 pt-3.5 border-t border-black/10 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono relative z-10">
+                      <span className="opacity-70 inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={13} className="text-role-accent" />
+                        {readCount} Siswa Selesai Membaca
+                      </span>
+                      <span className="font-bold text-role-accent inline-flex items-center gap-1">
+                        Refleksi {refStat.graded}/{refStat.total} Dinilai
+                        <ArrowUpRight size={13} />
                       </span>
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-[10px] font-bold uppercase tracking-widest opacity-55 mb-1">
-                      Refleksi Siswa
-                    </div>
-                    <div className="text-4xl font-light font-mono leading-none text-gold-accent">
-                      {unitRefStat.graded}/{unitRefStat.total}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })
-        )}
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* KOLOM KANAN: SIMULATOR HP LIVE 1:1 `materi_screen.dart` */}
+        <div ref={previewColumnSlotRef} className="lg:col-span-5 min-w-0">
+          <div
+            style={
+              floatingPreview.isFloating
+                ? {
+                    position: "fixed",
+                    top: `${floatingPreview.top}px`,
+                    left: `${floatingPreview.left}px`,
+                    width: `${floatingPreview.width}px`,
+                    height: `${floatingPreview.height}px`,
+                    zIndex: 30,
+                  }
+                : { height: "min(860px, calc(100vh - 36px))" }
+            }
+          >
+            {renderStudioLivePreview()}
+          </div>
+        </div>
       </div>
+
+      {/* MODAL KONFIRMASI HAPUS UNIT MATERI (BEBAS SONNER) */}
+      <AnimatePresence>
+        {deleteTarget && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 sm:p-4 edufit-modal-open">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/70 backdrop-blur-md"
+              onClick={() => !isDeleting && setDeleteTarget(null)}
+            />
+            <motion.div
+              initial={{ scale: 0.95, y: 16, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.95, y: 16, opacity: 0 }}
+              className="w-full max-w-md p-5 sm:p-7 relative z-10 shadow-2xl space-y-5 edufit-card-primary"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="w-11 h-11 rounded-2xl flex items-center justify-center badge-tint-rose shrink-0">
+                  <AlertTriangle size={20} />
+                </div>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => setDeleteTarget(null)}
+                  className="w-9 h-9 rounded-xl flex items-center justify-center opacity-70 hover:opacity-100 cursor-pointer edufit-surface-subtle"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-rose-500 block">
+                  Konfirmasi Hapus Kurikulum · Kelas {activeGrade}
+                </span>
+                <h3 className="text-xl sm:text-2xl font-light tracking-tight">
+                  Hapus <span className="font-semibold">Unit Materi?</span>
+                </h3>
+                <p className="text-xs sm:text-sm opacity-70 leading-relaxed break-words">
+                  Unit &quot;{deleteTarget.name}&quot; akan dihapus permanen
+                  dari pustaka materi web dan aplikasi mobile siswa.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => setDeleteTarget(null)}
+                  className="py-3 rounded-2xl text-xs font-bold uppercase tracking-wider cursor-pointer edufit-surface-subtle"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={handleConfirmDelete}
+                  className="py-3 rounded-2xl text-xs font-bold uppercase tracking-wider cursor-pointer bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50"
+                >
+                  {isDeleting ? "Menghapus..." : "Ya, Hapus"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL IMPOR DOKUMEN LANGSUNG DARI DAFTAR PUSTAKA */}
+      <DocumentImportModal
+        isOpen={isWordImporterOpen}
+        defaultGrade={activeGrade}
+        onClose={() => setIsWordImporterOpen(false)}
+        onApplyImport={handleApplyStructuredDocumentImport}
+        onNotify={triggerDynamicIsland}
+        onApplyLegacyRawText={(rawText) => {
+          setRawWordDocumentText(rawText);
+          handleSmartWordDocumentImport(rawText);
+        }}
+      />
     </div>
   );
 }

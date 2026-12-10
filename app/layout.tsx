@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Poppins } from "next/font/google";
+import { Poppins } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
-import { Toaster } from 'sonner';
-import { Providers } from "./providers"; // IMPORT INI
+import { Providers } from "./providers";
 
-const jakarta = Plus_Jakarta_Sans({ 
-  subsets: ["latin"], 
-  variable: "--font-jakarta",
-  weight: ["400", "500", "600", "700", "800"] 
-});
-
-const poppins = Poppins({ 
-  subsets: ["latin"], 
+const poppins = Poppins({
+  subsets: ["latin"],
   variable: "--font-poppins",
-  weight: ["400", "500", "600", "700"] 
+  weight: ["300", "400", "500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -27,12 +21,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // Tambahkan suppressHydrationWarning agar next-themes tidak error di server
     <html lang="id" suppressHydrationWarning>
-      <body className={`${jakarta.variable} ${poppins.variable} font-poppins antialiased`}>
+      <body className={`${poppins.variable} font-sans antialiased`}>
         <Providers>
           {children}
-          <Toaster position="top-center" richColors/>
+          <Toaster position="bottom-right" richColors />
         </Providers>
       </body>
     </html>

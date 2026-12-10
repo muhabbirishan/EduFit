@@ -1,0 +1,58 @@
+/* ============================================================================
+ * EDUFIT MERIDIAN COMPATIBILITY LAYER
+ * Sumber token warna utama berada di `app/globals.css`.
+ * File ini hanya menyimpan variasi kartu tambahan yang dibungkus `@layer components`
+ * agar tidak pernah menimpa token warna Role Admin & Guru di `globals.css`.
+ * ============================================================================ */
+
+@layer components {
+  .edufit-athletic-card {
+    background: var(--ref-card-solid);
+    border: 1px solid var(--ref-card-border);
+    border-radius: 22px;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease;
+  }
+
+  .edufit-athletic-card:hover {
+    border-color: var(--role-accent-solid);
+    transform: translateY(-2px);
+  }
+
+  .edufit-roster-strip {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .edufit-roster-strip:hover {
+    border-color: var(--ref-border-strong);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.14);
+  }
+
+  .edufit-book-card,
+  .edufit-media-card,
+  .edufit-exam-ledger,
+  .edufit-fitt-matrix {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease;
+  }
+
+  .edufit-book-card:hover,
+  .edufit-media-card:hover,
+  .edufit-fitt-matrix:hover {
+    border-color: var(--ref-border-strong);
+    transform: translateY(-1px);
+  }
+
+  .edufit-exam-ledger:hover {
+    border-color: var(--role-accent-solid);
+    transform: translateY(-1px);
+  }
+}
