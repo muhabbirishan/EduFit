@@ -1,0 +1,1268 @@
+=== FILE: components\admin\materi\MateriPage.tsx | PART 3 | LINES 2809-4075 (of 11371) ===
+                    summaryBadge: "",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      };
+
+      const reflBlock: ContentBlock = {
+        ...createDefaultBlock("reflection"),
+        headingCode: "I",
+        title: "Refleksi",
+        reflectionPrompt: refl,
+      };
+
+      const quizBlock: ContentBlock = {
+        ...createDefaultBlock("quiz"),
+        headingCode: "J",
+        title: "Formatif Unit 1",
+        question:
+          "Dua siswa memperoleh total nilai TKJI sama, tetapi nilai tiap butir berbeda. Kesimpulan paling tepat adalah...",
+        options: [
+          { key: "A", text: "Kemampuan seluruh komponennya pasti sama." },
+          { key: "B", text: "Keduanya harus melakukan latihan identik." },
+          {
+            key: "C",
+            text: "Kebutuhan peningkatan kebugaran dapat berbeda karena profil komponennya berbeda.",
+          },
+          { key: "D", text: "Total nilai TKJI tidak mempunyai manfaat." },
+        ],
+        correctOption: "C",
+        explanation:
+          "Kunci: C. Total nilai menunjukkan kategori umum, sedangkan profil per butir membantu mengidentifikasi kebutuhan.",
+      };
+
+      const rangkumanBlock = ensureUnifiedListBlock({
+        ...createDefaultBlock("list"),
+        headingCode: "K",
+        title: "Rangkuman",
+        listStyle: "number",
+        subPointStyle: "number",
+        items: [
+          "Kebugaran jasmani merupakan sekumpulan kemampuan fisik yang mendukung aktivitas sehari-hari secara efektif.",
+          "Aktivitas fisik, latihan fisik, dan kebugaran jasmani merupakan tiga konsep berbeda.",
+          "Kebugaran terkait kesehatan meliputi daya tahan kardiorespirasi, kekuatan otot, daya tahan otot, kelenturan, dan komposisi tubuh.",
+        ],
+      });
+
+      setContentBlocks([cp, babB, babC, reflBlock, quizBlock, rangkumanBlock]);
+    } else if (targetGrade === 12) {
+      const title =
+        "Unit 1: Analisis Kondisi Kebugaran Awal (Evaluasi Fisik & TKJI)";
+      const refl =
+        "Mengapa analisis kondisi kebugaran awal penting sebelum menyusun program latihan?";
+      setUnitName(title);
+      setTriggerQuestion(refl);
+
+      const cp: ContentBlock = {
+        ...createDefaultBlock("cp_tp"),
+        headingCode: "A",
+        title: "Identitas dan Arah Pembelajaran",
+        learningFocus:
+          "Unit ini membahas analisis kondisi kebugaran jasmani awal melalui pemahaman dan interpretasi hasil Tes Kebugaran Jasmani Indonesia (TKJI), membedakan hasil pengukuran mentah dengan nilai dan skor total, serta mengidentifikasi kemampuan fisik yang perlu dikembangkan.",
+        objectivesStyle: "alpha_lower",
+        objectivesList: [
+          "Menjelaskan pengertian dan pentingnya analisis kondisi kebugaran awal sebelum menyusun program latihan.",
+          "Mengidentifikasi komponen kebugaran jasmani yang diukur melalui Tes Kebugaran Jasmani Indonesia (TKJI).",
+          "Membedakan hasil pengukuran mentah, nilai setiap item, dan skor total TKJI.",
+          "Menyusun kesimpulan dan rekomendasi awal kebutuhan latihan berdasarkan hasil analisis kondisi kebugaran.",
+        ],
+        operationalNote:
+          "Rumusan operasional EduFit selaras Capaian Pembelajaran Fase F.",
+      };
+
+      const babB: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "B",
+        title: "Mengapa Kondisi Kebugaran Awal Perlu Dianalisis?",
+        sectionSummary: "",
+        value: "",
+        children: [
+          ensureUnifiedCalloutBlock({
+            id: generateId(),
+            type: "callout",
+            highlightType: "pemantik",
+            highlightCustomLabel: "Pertanyaan Pemantik",
+            value: "",
+            highlightPointStyle: "bullet",
+            highlightPoints: [
+              "Mengapa hasil tes kebugaran perlu dianalisis sebelum menyusun program latihan?",
+              "Apakah dua siswa dengan skor total TKJI yang sama harus mengikuti program latihan yang sama?",
+              "Mengapa nilai setiap item TKJI perlu diperhatikan, bukan hanya skor totalnya?",
+            ],
+          }),
+        ],
+      };
+
+      const babC: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "C",
+        title: "Pengertian dan Simulasi Skor TKJI",
+        sectionSummary: "",
+        value: "",
+        children: [
+          {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: "1",
+            title: "Tujuan Analisis Kondisi Kebugaran Awal",
+            value: "",
+            children: [
+              ensureUnifiedListBlock({
+                id: generateId(),
+                type: "list",
+                headingCode: "",
+                title: "",
+                introText: "Analisis kondisi kebugaran awal bertujuan untuk:",
+                listStyle: "alpha_lower",
+                subPointStyle: "alpha_lower",
+                items: [
+                  "Mengetahui gambaran kemampuan fisik sebelum latihan.",
+                  "Mengidentifikasi kemampuan yang relatif baik dan yang perlu dikembangkan.",
+                  "Menentukan prioritas awal pengembangan kebugaran FITT.",
+                ],
+                value: "",
+              }),
+            ],
+          },
+          {
+            ...createDefaultBlock("formula"),
+            headingCode: "2",
+            overline: "SIMULASI SKOR TKJI OTOMATIS EDUFIT",
+            title: "Menghitung Skor Total TKJI (N1 + N2 + N3 + N4 + N5)",
+            formulaMode: "tkji_calc",
+            formulaResultLabel: "Rentang Skor Total:",
+            formulaResult: "5 s/d 25",
+            formulaCategoryBadge: "USIA 16–19 TAHUN",
+          },
+        ],
+      };
+
+      const reflBlock: ContentBlock = {
+        ...createDefaultBlock("reflection"),
+        headingCode: "I",
+        title: "Refleksi Pembelajaran",
+        reflectionPrompt: refl,
+        reflectionSampleAnswer:
+          "Hasil analisis memberikan gambaran objektif kekuatan dan kelemahan fisik sehingga program FITT tepat sasaran.",
+      };
+
+      const quizBlock: ContentBlock = {
+        ...createDefaultBlock("quiz"),
+        headingCode: "J",
+        title: "Asesmen Formatif",
+        question:
+          "Seorang siswa memperoleh skor total TKJI 16 (Sedang) dengan nilai Pull-Up 2 dan Loncat Tegak 2, sementara lari 1.200m bernilai 5. Kesimpulan paling tepat adalah...",
+        options: [
+          {
+            key: "A",
+            text: "Siswa harus mengikuti program yang sama dengan semua siswa kategori Sedang.",
+          },
+          {
+            key: "B",
+            text: "Siswa memiliki kemampuan fisik sama baik pada seluruh pos.",
+          },
+          {
+            key: "C",
+            text: "Siswa perlu memprioritaskan pengembangan kekuatan otot lengan dan daya ledak tungkai.",
+          },
+          {
+            key: "D",
+            text: "Siswa tidak memerlukan latihan lagi.",
+          },
+        ],
+        correctOption: "C",
+        explanation:
+          "Jawaban C benar karena dua komponen dengan skor terendah (2) menjadi prioritas utama program FITT.",
+      };
+
+      setContentBlocks([cp, babB, babC, reflBlock, quizBlock]);
+    } else {
+      const title =
+        "Unit 1: Kebugaran Terkait Keterampilan dan Analisis Gerak Olahraga";
+      const refl =
+        "Bagaimana cara membedakan latihan yang berfokus pada kelincahan (agility) dengan latihan kecepatan lurus (sprint)?";
+      setUnitName(title);
+      setTriggerQuestion(refl);
+
+      const cp: ContentBlock = {
+        ...createDefaultBlock("cp_tp"),
+        headingCode: "A",
+        learningFocus:
+          "Menganalisis kecepatan, kelincahan, keseimbangan, koordinasi, daya ledak (power), dan waktu reaksi dalam aktivitas keterampilan gerak.",
+        objectivesList: [
+          "Membedakan komponen kecepatan, kelincahan, keseimbangan, koordinasi, daya ledak, dan waktu reaksi.",
+          "Menafsirkan hasil pengamatan gerak untuk menentukan perbaikan teknik latihan.",
+          "Mengevaluasi aktivitas keterampilan berdasarkan ketepatan, kontrol, dan keselamatan.",
+        ],
+      };
+
+      const babB: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "B",
+        title: "Komponen Kebugaran Terkait Keterampilan Gerak",
+        sectionSummary: "",
+        value: "",
+        children: [
+          {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: "1",
+            title: "Enam Komponen Keterampilan Gerak",
+            value: "",
+            children: [
+              {
+                id: generateId(),
+                type: "paragraph",
+                title: "",
+                value:
+                  "Komponen kebugaran terkait keterampilan mendukung kemampuan melakukan gerakan olahraga secara cepat, tangkas, dan terkendali.",
+              },
+            ],
+          },
+          {
+            ...createDefaultBlock("procedure"),
+            headingCode: "2",
+            procCode: "2",
+            title: "Prosedur Tes Loncat Tegak (Vertical Jump)",
+            procPurpose:
+              "Mengukur daya ledak (power) otot tungkai melalui selisih raihan loncatan dan raihan awal.",
+            procMistakes:
+              "Mencatat tinggi sentuhan loncatan tanpa mengurangi tinggi raihan awal berdiri.",
+            procBeginnerVariations:
+              "Latihan squat jump bertahap dengan pendaratan dua kaki mengeper.",
+          },
+        ],
+      };
+
+      const reflBlock: ContentBlock = {
+        ...createDefaultBlock("reflection"),
+        headingCode: "C",
+        reflectionPrompt: refl,
+      };
+
+      setContentBlocks([cp, babB, reflBlock]);
+    }
+
+    triggerDynamicIsland(
+      `Template Kelas ${targetGrade} Dimuat`,
+      "Unggah gambar sampul melalui tombol Pilih Gambar agar tampil di HP siswa.",
+      "success"
+    );
+  };
+
+  const handleSmartWordDocumentImport = (overrideRawText?: string) => {
+    const raw = (
+      overrideRawText !== undefined ? overrideRawText : rawWordDocumentText
+    ).trim();
+    if (!raw) {
+      triggerDynamicIsland(
+        "Teks Naskah Kosong",
+        "Tempelkan teks naskah dari Word atau PDF terlebih dahulu.",
+        "error"
+      );
+      return;
+    }
+
+    const lines = raw
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    let detectedUnitTitle = unitName;
+    const cpTpBlock = createDefaultBlock("cp_tp");
+    cpTpBlock.objectivesList = [];
+
+    const generatedContainers: ContentBlock[] = [];
+    let currentContainer: ContentBlock | null = null;
+    let currentSubTopic: ContentBlock | null = null;
+
+    const reflectionBlock = createDefaultBlock("reflection");
+    const quizBlock = createDefaultBlock("quiz");
+    const rangkumanBlock: ContentBlock = {
+      ...createDefaultBlock("list"),
+      headingCode: "K",
+      title: "Rangkuman",
+      listStyle: "number",
+      subPointStyle: "number",
+      subPoints: [],
+      items: [],
+    };
+    const glossaryBlock: ContentBlock = {
+      ...createDefaultBlock("glossary"),
+      headingCode: "L",
+      glossaryItems: [],
+    };
+
+    let parseMode:
+      | "header"
+      | "objectives"
+      | "body"
+      | "rangkuman"
+      | "glosarium" = "header";
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const low = line.toLowerCase();
+
+      if (i < 3 && (low.startsWith("unit ") || low.includes("kelas "))) {
+        if (
+          low.startsWith("unit ") &&
+          lines[i + 1] &&
+          !lines[i + 1].toLowerCase().includes("identitas") &&
+          !lines[i + 1].toLowerCase().startsWith("a.")
+        ) {
+          detectedUnitTitle = `${line}: ${lines[i + 1]}`;
+        } else if (low.startsWith("unit ")) {
+          detectedUnitTitle = line;
+        }
+        continue;
+      }
+
+      if (low.includes("elemen cp utama")) {
+        cpTpBlock.cpMain = line.split(":")[1]?.trim() || line;
+        continue;
+      }
+      if (low.includes("elemen pendukung")) {
+        cpTpBlock.cpSupport = line.split(":")[1]?.trim() || line;
+        continue;
+      }
+      if (low.includes("fokus pembelajaran")) {
+        cpTpBlock.learningFocus = line.split(":")[1]?.trim() || line;
+        continue;
+      }
+      if (
+        low.includes("tujuan pembelajaran") ||
+        low.startsWith("setelah mempelajari unit")
+      ) {
+        parseMode = "objectives";
+        continue;
+      }
+
+      const majorHeadingMatch = line.match(/^([B-R])\.\s*(.+)$/);
+      if (majorHeadingMatch) {
+        const secLetter = majorHeadingMatch[1];
+        const secTitle = majorHeadingMatch[2].trim();
+        const secLow = secTitle.toLowerCase();
+        if (secLow.startsWith("rangkuman")) {
+          rangkumanBlock.headingCode = secLetter;
+          rangkumanBlock.title = secTitle;
+          parseMode = "rangkuman";
+          continue;
+        }
+        if (secLow.startsWith("glosarium")) {
+          glossaryBlock.headingCode = secLetter;
+          glossaryBlock.title = secTitle;
+          parseMode = "glosarium";
+          continue;
+        }
+        if (secLow.startsWith("refleksi")) {
+          reflectionBlock.headingCode = secLetter;
+          const nextLine = lines[i + 1] || "";
+          if (nextLine) {
+            reflectionBlock.reflectionPrompt = nextLine;
+            setTriggerQuestion(nextLine);
+          }
+          continue;
+        }
+        parseMode = "body";
+        if (currentContainer) generatedContainers.push(currentContainer);
+        currentSubTopic = null;
+        currentContainer = {
+          id: generateId(),
+          type: "section_container",
+          headingCode: secLetter,
+          title: secTitle,
+          value: "",
+          children: [],
+        };
+        continue;
+      }
+
+      if (parseMode === "objectives") {
+        if (
+          low.startsWith("tujuan tersebut merupakan") ||
+          low.startsWith("catatan:")
+        ) {
+          cpTpBlock.operationalNote = line;
+          parseMode = "body";
+        } else {
+          cpTpBlock.objectivesList?.push(
+            line.replace(/^(\d+[\.\)]\s*|[a-zA-Z][\.\)]\s*|[-•]\s*)/, "")
+          );
+        }
+        continue;
+      }
+
+      if (parseMode === "rangkuman") {
+        rangkumanBlock.items?.push(
+          line.replace(/^(\d+[\.\)]\s*|[-•]\s*)/, "")
+        );
+        continue;
+      }
+
+      if (parseMode === "glosarium") {
+        const chunk = lines.slice(i).join("\n");
+        const parsedGloss = parseBulkGlossaryFromText(chunk);
+        if (parsedGloss.length > 0) glossaryBlock.glossaryItems = parsedGloss;
+        break;
+      }
+
+      if (parseMode === "body") {
+        const subNumMatch = line.match(/^(\d+)\.\s+(.+)$/);
+        if (subNumMatch && line.length < 95) {
+          const numStr = subNumMatch[1];
+          const titleStr = subNumMatch[2].trim();
+          if (!currentContainer) {
+            currentContainer = {
+              id: generateId(),
+              type: "section_container",
+              headingCode: "B",
+              title: titleStr,
+              value: "",
+              children: [],
+            };
+          }
+          currentSubTopic = {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: numStr,
+            title: titleStr,
+            value: "",
+            children: [],
+          };
+          currentContainer.children = [
+            ...(currentContainer.children || []),
+            currentSubTopic,
+          ];
+          continue;
+        }
+
+        const targetHolder = currentSubTopic || currentContainer;
+        if (targetHolder) {
+          const childrenArr = targetHolder.children || [];
+          const lastChild = childrenArr[childrenArr.length - 1];
+          if (lastChild && lastChild.type === "paragraph") {
+            lastChild.value = lastChild.value
+              ? `${lastChild.value}\n\n${line}`
+              : line;
+          } else {
+            childrenArr.push({
+              id: generateId(),
+              type: "paragraph",
+              title: "",
+              value: line,
+            });
+          }
+          targetHolder.children = childrenArr;
+        }
+      }
+    }
+
+    if (currentContainer) generatedContainers.push(currentContainer);
+    if (!cpTpBlock.objectivesList?.length) cpTpBlock.objectivesList = [""];
+    if (!rangkumanBlock.items?.length) rangkumanBlock.items = [""];
+    if (!glossaryBlock.glossaryItems?.length)
+      glossaryBlock.glossaryItems = [{ term: "", definition: "" }];
+
+    if (detectedUnitTitle) setUnitName(detectedUnitTitle);
+    const finalImportedBlocks = [
+      cpTpBlock,
+      ...generatedContainers,
+      createDefaultBlock("learning_activity"),
+      reflectionBlock,
+      quizBlock,
+      ensureUnifiedListBlock(rangkumanBlock),
+      glossaryBlock,
+    ].map(ensureNormalizedBlockTree);
+
+    setContentBlocks(finalImportedBlocks);
+    setCollapsedBlocks({});
+    setIsWordImporterOpen(false);
+    setRawWordDocumentText("");
+    if (viewMode === "list") {
+      setEditingId(null);
+      setPreviewStage("detail");
+      setViewMode("form");
+    }
+    triggerDynamicIsland(
+      "Naskah Berhasil Diimpor",
+      "Seluruh bab, sub-bab, dan paragraf telah disusun otomatis.",
+      "success"
+    );
+  };
+
+  const ensureMandatoryReflectionBlock = (
+    blocks: ContentBlock[],
+    fallbackPrompt: string
+  ): ContentBlock[] => {
+    const copy = [...blocks].map(ensureNormalizedBlockTree);
+
+    const existingCpTpIdx = copy.findIndex((b) => b.type === "cp_tp");
+    if (existingCpTpIdx === -1) {
+      copy.unshift({ ...createDefaultBlock("cp_tp"), headingCode: "A" });
+    } else if (existingCpTpIdx > 0) {
+      const [cpTpBlock] = copy.splice(existingCpTpIdx, 1);
+      copy.unshift({ ...cpTpBlock, headingCode: cpTpBlock.headingCode ?? "A" });
+    }
+
+    const hasReflection = copy.some((b) => b.type === "reflection");
+    if (!hasReflection) {
+      copy.push({
+        ...createDefaultBlock("reflection"),
+        reflectionPrompt:
+          fallbackPrompt.trim() ||
+          "Tuliskan analisis dan refleksi pemahaman Anda setelah mempelajari unit ini:",
+      });
+    }
+    return copy;
+  };
+
+  const compileSingleBlockToHTML = (b: ContentBlock): string => {
+    let html = "";
+    const val = b.value || "";
+    if (b.type === "cp_tp") {
+      html += `<p><strong>${b.headingCode ? `${b.headingCode}. ` : ""}${
+        b.title || ""
+      }</strong></p>`;
+    } else if (b.type === "section_container" || b.type === "topic_section") {
+      html += `<section data-section-code="${b.headingCode || ""}">`;
+      if (b.title?.trim())
+        html += `<h2><strong>${b.headingCode ? `${b.headingCode}. ` : ""}${
+          b.title
+        }</strong></h2>`;
+      (b.children || []).forEach((child) => {
+        html += compileSingleBlockToHTML(child);
+      });
+      html += `</section>`;
+    } else if (b.type === "reflection") {
+      html += `<blockquote><strong>Refleksi:</strong> ${
+        b.reflectionPrompt || val
+      }</blockquote>`;
+    } else if (b.title || val) {
+      html += `<p><strong>${b.title || ""}</strong> ${val}</p>`;
+    }
+    return html;
+  };
+
+  const compileBlocksToHTML = (blocks: ContentBlock[]): string => {
+    let html = "";
+    blocks.forEach((b) => {
+      html += compileSingleBlockToHTML(b);
+    });
+    const sanitizeImageInBlock = (blk: ContentBlock): ContentBlock => {
+      const copy = { ...blk };
+      if (copy.imageUrl?.startsWith("data:image")) copy.imageUrl = "";
+      if (Array.isArray(copy.children)) {
+        copy.children = copy.children.map(sanitizeImageInBlock);
+      }
+      return copy;
+    };
+    return html + encodeBlocksToMarker(blocks.map(sanitizeImageInBlock));
+  };
+
+  const openAddForm = () => {
+    setEditingId(null);
+    setUnitName("");
+    setTriggerQuestion("");
+    setMediaUrl("");
+    setImageUrl("");
+
+    const cpBlock: ContentBlock = {
+      ...createDefaultBlock("cp_tp"),
+      headingCode: "A",
+    };
+    const babBlock: ContentBlock = {
+      ...createDefaultBlock("section_container"),
+      headingCode: "B",
+      title: "Pengantar & Konsep Dasar Materi",
+      sectionSummary: "",
+    };
+    const reflBlock: ContentBlock = {
+      ...createDefaultBlock("reflection"),
+      headingCode: "C",
+    };
+
+    const initialBlocks: ContentBlock[] = [cpBlock, babBlock, reflBlock];
+    setContentBlocks(initialBlocks);
+    setCollapsedBlocks({});
+    setPreviewCollapsedNodes({});
+    setOpenUniversalPickerId(null);
+    setPreviewStage("detail");
+    setPreviewSectionFilter("all");
+    setViewMode("form");
+    scrollPreviewToBlock(cpBlock.id, undefined, true, "A. Identitas");
+  };
+
+  const openEditForm = (mat: any) => {
+    setEditingId(mat.id);
+    setActiveGrade(Number(mat.grade_level) || 10);
+    setUnitName(mat.unit_name || "");
+    const existingTrigger = mat.trigger_question || "";
+    setTriggerQuestion(existingTrigger);
+    setMediaUrl(mat.media_url || "");
+    setImageUrl(mat.image_url || "");
+
+    const parsed = ensureMandatoryReflectionBlock(
+      parseMaterialToBlocks(mat),
+      existingTrigger
+    );
+    setContentBlocks(parsed);
+    setCollapsedBlocks({});
+    setPreviewCollapsedNodes({});
+    setOpenUniversalPickerId(null);
+    setPreviewStage("detail");
+    setPreviewSectionFilter("all");
+    setViewMode("form");
+    if (parsed[0]) {
+      scrollPreviewToBlock(
+        parsed[0].id,
+        undefined,
+        true,
+        mat.unit_name?.split(":")[0] || "Isi Materi"
+      );
+    }
+  };
+
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e && typeof e.preventDefault === "function") e.preventDefault();
+    if (!unitName.trim()) {
+      triggerDynamicIsland(
+        "Judul Unit Kosong",
+        "Judul Unit Materi wajib diisi.",
+        "error"
+      );
+      return;
+    }
+    if (!imageUrl.trim()) {
+      triggerDynamicIsland(
+        "Sampul Unit Kosong",
+        "Unggah gambar sampul unit melalui tombol Pilih Gambar terlebih dahulu.",
+        "error"
+      );
+      return;
+    }
+    if (!isValidMobileImageUrl(imageUrl)) {
+      triggerDynamicIsland(
+        "Sampul Masih Path Lokal",
+        "Unggah ulang gambar sampul agar menghasilkan tautan HTTPS untuk HP siswa.",
+        "error"
+      );
+      return;
+    }
+
+    const reflectionBlock = contentBlocks.find((b) => b.type === "reflection");
+    const effectiveReflectionQuestion = (
+      reflectionBlock?.reflectionPrompt ||
+      triggerQuestion ||
+      ""
+    ).trim();
+    if (!effectiveReflectionQuestion) {
+      triggerDynamicIsland(
+        "Refleksi Kosong",
+        "Pertanyaan Refleksi Siswa wajib diisi.",
+        "error"
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const blocksWithReflection = ensureMandatoryReflectionBlock(
+        contentBlocks,
+        effectiveReflectionQuestion
+      );
+      const sanitizedBlocks: ContentBlock[] = JSON.parse(
+        JSON.stringify(blocksWithReflection)
+      );
+      const compiledHtml = compileBlocksToHTML(sanitizedBlocks);
+      const nowIso = new Date().toISOString();
+      const currentOrder = editingId
+        ? allMaterials.find((m) => m.id === editingId)?.order_index || 0
+        : allMaterials.filter(
+            (m) => Number(m.grade_level) === Number(activeGrade)
+          ).length + 1;
+
+      const fullPayload: Record<string, any> = {
+        grade_level: Number(activeGrade),
+        unit_name: unitName.trim(),
+        trigger_question: effectiveReflectionQuestion,
+        content_text: compiledHtml,
+        content_blocks: sanitizedBlocks,
+        media_url: mediaUrl.trim() || null,
+        image_url: imageUrl.trim(),
+        order_index: currentOrder,
+        updated_at: nowIso,
+      };
+
+      if (editingId) {
+        const { error } = await supabase
+          .from("master_materials")
+          .update(fullPayload)
+          .eq("id", editingId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from("master_materials")
+          .insert([fullPayload]);
+        if (error) throw error;
+      }
+
+      triggerDynamicIsland(
+        "Modul Materi Tersimpan",
+        `${unitName.trim()} telah disinkronkan ke aplikasi HP siswa.`,
+        "success"
+      );
+      await fetchMaterials(false);
+      setPreviewStage("overview");
+      setViewMode("list");
+    } catch (err: any) {
+      triggerDynamicIsland(
+        "Gagal Menyimpan Materi",
+        err?.message || "Periksa koneksi database.",
+        "error"
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRequestDelete = (
+    id: string,
+    name: string,
+    e?: React.MouseEvent
+  ) => {
+    if (e) e.stopPropagation();
+    setDeleteTarget({ id, name });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const { error } = await supabase
+        .from("master_materials")
+        .delete()
+        .eq("id", deleteTarget.id);
+      if (error) throw error;
+
+      const deletedName = deleteTarget.name;
+      setDeleteTarget(null);
+      if (selectedListMaterialId === deleteTarget.id) {
+        setSelectedListMaterialId(null);
+      }
+      triggerDynamicIsland(
+        "Materi Dihapus",
+        `Unit "${deletedName}" telah dihapus dari pustaka.`,
+        "info"
+      );
+      await fetchMaterials(false);
+    } catch (err: any) {
+      triggerDynamicIsland(
+        "Gagal Menghapus Materi",
+        err?.message || "Periksa koneksi atau relasi data pada database.",
+        "error"
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const addBlock = (type: BlockType) => {
+    const newBlock = createDefaultBlock(type);
+    setContentBlocks((prev) => {
+      newBlock.headingCode =
+        type === "cp_tp" ? "A" : String.fromCharCode(65 + prev.length);
+      return [...prev, newBlock];
+    });
+    setCollapsedBlocks((prev) => ({ ...prev, [newBlock.id]: false }));
+    scrollPreviewToBlock(
+      newBlock.id,
+      undefined,
+      false,
+      getBlockTypeMeta(type).zoneLabel
+    );
+  };
+
+  const moveBlock = (index: number, direction: "up" | "down") => {
+    const targetIdx = direction === "up" ? index - 1 : index + 1;
+    if (targetIdx < 0 || targetIdx >= contentBlocks.length) return;
+    const copy = [...contentBlocks];
+    const temp = copy[index];
+    copy[index] = copy[targetIdx];
+    copy[targetIdx] = temp;
+    setContentBlocks(copy);
+    scrollPreviewToBlock(copy[targetIdx].id);
+  };
+
+  const duplicateBlock = (index: number) => {
+    const cloned: ContentBlock = JSON.parse(
+      JSON.stringify(contentBlocks[index])
+    );
+    cloned.id = generateId();
+    if (Array.isArray(cloned.children)) {
+      cloned.children = cloned.children.map((c) => ({
+        ...c,
+        id: generateId(),
+      }));
+    }
+    const copy = [...contentBlocks];
+    copy.splice(index + 1, 0, cloned);
+    setContentBlocks(copy);
+    setCollapsedBlocks((prev) => ({ ...prev, [cloned.id]: false }));
+    scrollPreviewToBlock(cloned.id);
+  };
+
+  const removeBlock = (id: string) => {
+    if (contentBlocks.length === 1) {
+      triggerDynamicIsland(
+        "Tidak Dapat Dihapus",
+        "Minimal harus memiliki 1 blok materi.",
+        "error"
+      );
+      return;
+    }
+    setContentBlocks((prev) => prev.filter((b) => b.id !== id));
+  };
+
+  const toggleCollapseAllBlocks = (collapse: boolean) => {
+    if (!collapse) {
+      setCollapsedBlocks({});
+      return;
+    }
+    const map: Record<string, boolean> = {};
+    const traverse = (blk: ContentBlock) => {
+      map[blk.id] = true;
+      if (Array.isArray(blk.children)) blk.children.forEach(traverse);
+    };
+    contentBlocks.forEach(traverse);
+    setCollapsedBlocks(map);
+  };
+
+  const reflectionStats = useMemo(() => {
+    const valid = allReflections.filter(
+      (r) =>
+        String(r.unit_name || "").toLowerCase() !== "cp_tp_read" &&
+        String(r.unit_name || "").toLowerCase() !== "akhir"
+    );
+    const graded = valid.filter(
+      (r) => r.score !== null || (r.grade && String(r.grade).trim() !== "")
+    ).length;
+    const pct =
+      valid.length > 0 ? Math.round((graded / valid.length) * 100) : 0;
+    return { total: valid.length, graded, pct };
+  }, [allReflections]);
+
+  const reflectionsByUnitMap = useMemo(() => {
+    const map: Record<string, { total: number; graded: number }> = {};
+    allReflections.forEach((r) => {
+      const uName = String(r.unit_name || "").trim();
+      if (
+        !uName ||
+        uName.toLowerCase() === "cp_tp_read" ||
+        uName.toLowerCase() === "akhir"
+      )
+        return;
+      if (!map[uName]) map[uName] = { total: 0, graded: 0 };
+      map[uName].total += 1;
+      if (r.score !== null || (r.grade && String(r.grade).trim() !== ""))
+        map[uName].graded += 1;
+    });
+    return map;
+  }, [allReflections]);
+
+  const completedProgressByMaterialMap = useMemo(() => {
+    const map: Record<string, number> = {};
+    allProgress.forEach((p) => {
+      if (
+        p.material_id &&
+        String(p.status || "").toLowerCase() === "selesai"
+      ) {
+        map[p.material_id] = (map[p.material_id] || 0) + 1;
+      }
+    });
+    return map;
+  }, [allProgress]);
+
+  const estimatedReadMinutes = useMemo(() => {
+    const totalBlocks = countTotalBlocksRecursive(contentBlocks);
+    return Math.max(3, totalBlocks * 2);
+  }, [contentBlocks]);
+
+  const filteredPreviewBlocks = useMemo(() => {
+    return extractGranularPreviewNodes(contentBlocks, previewSectionFilter);
+  }, [contentBlocks, previewSectionFilter]);
+
+  const handleExportMateriCSV = () => {
+    downloadCsvFile("Kurikulum_Materi_EduFit.csv", [
+      [
+        "Jenjang Kelas",
+        "Judul Unit Materi",
+        "Gambar Sampul",
+        "Jumlah Bagian Materi",
+        "Selesai Dibaca Siswa",
+        "Pertanyaan Pemantik",
+      ],
+      ...allMaterials.map((m) => [
+        `Kelas ${m.grade_level}`,
+        m.unit_name || "",
+        isValidMobileImageUrl(m.image_url) ? "HTTPS Valid" : "Perlu Unggah",
+        parsedMaterialsCache[m.id]?.totalParts || 2,
+        completedProgressByMaterialMap[m.id] || 0,
+        m.trigger_question || "",
+      ]),
+    ]);
+    triggerDynamicIsland(
+      "Katalog Materi Diekspor",
+      `${allMaterials.length} unit pembelajaran berhasil diunduh ke CSV.`,
+      "success"
+    );
+  };
+
+  if (!mounted) return null;
+
+  const isCompact320 = previewViewport === 320;
+
+
+  // ==========================================================================
+  // 8. ENGINE PREVIEW HP 1:1 MOBILE TERBARU (CLEAN EDITORIAL NESTLY × SANDOW)
+  //    Prinsip: 1 Bab = 1 Permukaan Putih/Obsidian, 0 Kotak Berlapis (Flat Flow)
+  // ==========================================================================
+  const paragraphAlignClass =
+    previewTextAlign === "justify" ? "text-justify" : "text-left";
+  const paragraphIndentClass = previewParagraphIndent
+    ? "sandow-paragraph-indent"
+    : "";
+
+  const renderChapterCardHeader = (
+    blockId: string,
+    codeStr: string | undefined,
+    titleStr: string | undefined,
+    isCollapsed: boolean,
+    badgeTone: "orange" | "azure" = "orange",
+    rightExtraNode?: React.ReactNode
+  ) => {
+    const cleanCode = (codeStr || "").trim();
+    const cleanTitle = (titleStr || "").trim();
+    if (!cleanCode && !cleanTitle && !rightExtraNode) return null;
+
+    return (
+      <button
+        type="button"
+        onClick={() => togglePreviewCollapse(blockId)}
+        className="w-full text-left flex items-center justify-between gap-2.5 cursor-pointer group"
+      >
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          {cleanCode !== "" && (
+            <span
+              className={`min-w-[26px] h-[26px] px-1.5 rounded-[10px] font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 ${
+                badgeTone === "azure" ? "mp-tag-azure" : "mp-tag-orange"
+              }`}
+            >
+              {cleanCode}
+            </span>
+          )}
+          {cleanTitle !== "" && (
+            <h3 className="font-semibold text-[14.5px] leading-snug tracking-tight mp-text-main">
+              {cleanTitle}
+            </h3>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {rightExtraNode}
+          <span className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 mp-card-sub mp-text-muted">
+            {isCollapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          </span>
+        </div>
+      </button>
+    );
+  };
+
+  const renderYouTubeAttachmentPreview = (
+    rawUrl: string,
+    labelTitle: string,
+    subText?: string,
+    blockKey?: string
+  ) => {
+    const ytId = extractYouTubeId(rawUrl);
+    const isPlaying = blockKey ? previewVideoLoaded[blockKey] : false;
+    const thumbUrl = ytId
+      ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
+      : "";
+
+    return (
+      <div className="rounded-[20px] overflow-hidden bg-[#111114]">
+        {ytId ? (
+          isPlaying ? (
+            <div className="relative w-full aspect-video bg-black">
+              <iframe
+                src={`https://www.youtube.com/embed/${ytId}?autoplay=1`}
+                title={labelTitle || "Video"}
+                className="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          ) : (
+            <div
+              onClick={() =>
+                blockKey &&
+                setPreviewVideoLoaded({
+                  ...previewVideoLoaded,
+                  [blockKey]: true,
+                })
+              }
+              className="relative w-full h-44 bg-[#111114] overflow-hidden cursor-pointer group"
+            >
+              <img
+                src={thumbUrl}
+                alt={labelTitle || "Video"}
+                className="w-full h-full object-cover opacity-80 group-hover:scale-105 transition-transform duration-300"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/20 flex flex-col justify-between p-3.5">
+                <span className="text-[#FF8524] text-[9.5px] font-semibold uppercase tracking-wider">
+                  Video Pembelajaran
+                </span>
+                <div className="space-y-2 text-center">
+                  {labelTitle && (
+                    <p className="text-xs font-semibold text-white truncate">
+                      {labelTitle}
+                    </p>
+                  )}
+                  {subText && (
+                    <p className="text-[10.5px] text-white/75 truncate">
+                      {subText}
+                    </p>
+                  )}
+                  <div className="flex items-center justify-center pt-0.5">
+                    <span className="w-10 h-10 rounded-full flex items-center justify-center mp-pill-orange">
+                      <Play size={16} fill="currentColor" />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )
+        ) : (
+          <div className="p-3.5 flex items-center justify-between gap-2.5 mp-card-sub">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 mp-pill-azure">
+                <Video size={15} />
+              </div>
+              <div className="min-w-0">
+                {labelTitle && (
+                  <p className="text-xs font-semibold truncate mp-text-main">
+                    {labelTitle}
+                  </p>
+                )}
+                <p className="text-[10px] font-mono mp-text-muted truncate">
+                  {rawUrl}
+                </p>
+              </div>
+            </div>
+            <a
+              href={rawUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="p-1.5 rounded-full mp-card mp-text-main shrink-0"
+            >
+              <ExternalLink size={12} />
+            </a>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // RENDER BLOK PREVIEW HP CLEAN EDITORIAL (19 TIPE BLOK — BEBAS KOTAK BERLAPIS)
+  const renderPreviewBlockNode = (
+    b: ContentBlock,
+    idx: number,
+    isInsideContainer = false
+  ) => {
+    const isActivelyFocused = activeFocusedBlockId === b.id;
+    const isNodeCollapsed = Boolean(previewCollapsedNodes[b.id]);
+    const focusRingClass = isActivelyFocused ? "mp-focus-ring" : "";
+
+    return (
+      <div
+        key={b.id}
+        id={`preview-node-${b.id}`}
+        className={focusRingClass}
+      >
+        {/* 1. BAB UTAMA (`section_container`) — 1 Permukaan Bersih, Isi Mengalir Datar */}
+        {b.type === "section_container" && (
+          <div className="rounded-[24px] p-4.5 mp-card">
+            {renderChapterCardHeader(
+              b.id,
+              b.headingCode,
+              b.title,
+              isNodeCollapsed,
+              "orange"
+            )}
+
+            {!isNodeCollapsed && (
+              <div className="mt-3 pt-3 mp-divider-t space-y-3.5">
+                {b.sectionSummary && b.sectionSummary.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-summary`}
+                    className="text-[11.8px] leading-[1.56] mp-text-sub"
+                  >
+                    {b.sectionSummary}
+                  </p>
+                )}
+                {(b.children || []).map((child, cIdx) =>
+                  renderPreviewBlockNode(child, cIdx, true)
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 2. SUB-BAB PEMBAHASAN (`topic_section`) — Datar di Dalam Bab (Tanpa Kotak Abu-abu!) */}
+        {b.type === "topic_section" && (
+          <div
+            className={
+              isInsideContainer
+                ? idx > 0
+                  ? "pt-3.5 mp-divider-t space-y-2.5"
+                  : "space-y-2.5"
+                : "rounded-[24px] p-4.5 mp-card space-y-3"
+            }
+          >
+            {(b.headingCode?.trim() || b.title?.trim()) && (
+              <button
+                type="button"
+                onClick={() => togglePreviewCollapse(b.id)}
+                className="w-full text-left flex items-start justify-between gap-2 cursor-pointer"
+              >
+                <h4 className="font-semibold text-[13.5px] leading-snug mp-text-main flex-1">
+                  {b.headingCode?.trim() && (
+                    <span className="font-mono mp-text-orange mr-1.5">
+                      {b.headingCode.trim()}.
+                    </span>
+                  )}
+                  {b.title}
+                </h4>
+                <span className="mp-text-muted mt-0.5 shrink-0">
+                  {isNodeCollapsed ? (
+                    <ChevronDown size={14} />
+                  ) : (
+                    <ChevronUp size={14} />
+                  )}
+                </span>
+              </button>
+            )}
+
+            {!isNodeCollapsed && (
+              <div className="space-y-3">
+                {(b.children || []).map((child, cIdx) =>
+                  renderPreviewBlockNode(child, cIdx, true)
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 3. IDENTITAS & TUJUAN PEMBELAJARAN (`cp_tp`) — 1 Kartu Bersih, 1 Sumbu Rata Kiri */}
+        {b.type === "cp_tp" && (
+          <div className="rounded-[24px] p-4.5 mp-card">
+            {renderChapterCardHeader(
+              b.id,
+              b.headingCode,
+              b.title,
+              isNodeCollapsed,
+              "azure"
+            )}
+
+            {!isNodeCollapsed && (
+              <div className="mt-3.5 pt-3.5 mp-divider-t space-y-4">
+                {(b.cpMain?.trim() || b.cpSupport?.trim()) && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {b.cpMain && b.cpMain.trim() !== "" && (
+                      <div
+                        id={`preview-node-${b.id}-subnode-cpmain`}
+                        className="p-3 rounded-[16px] mp-tag-azure"
+                      >
+                        {b.cpMainLabel && b.cpMainLabel.trim() !== "" && (
+                          <span className="text-[9.5px] font-semibold uppercase tracking-wide mp-text-azure block">
+                            {b.cpMainLabel}
+                          </span>
+                        )}
+                        <p className="font-medium text-[11.8px] leading-snug mt-0.5 mp-text-main">
+                          {b.cpMain}
+                        </p>
+                      </div>
+                    )}
+                    {b.cpSupport && b.cpSupport.trim() !== "" && (
+                      <div
+                        id={`preview-node-${b.id}-subnode-cpsupport`}
+                        className="p-3 rounded-[16px] mp-tag-orange"
+                      >
+                        {b.cpSupportLabel && b.cpSupportLabel.trim() !== "" && (
+                          <span className="text-[9.5px] font-semibold uppercase tracking-wide mp-text-orange block">
+                            {b.cpSupportLabel}
+                          </span>
+                        )}
+                        <p className="font-medium text-[11.8px] leading-snug mt-0.5 mp-text-main">
+                          {b.cpSupport}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {b.learningFocus && b.learningFocus.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-focus`}
+                    className="space-y-1"
+                  >
+                    {b.learningFocusLabel &&
+                      b.learningFocusLabel.trim() !== "" && (
+                        <span className="text-[10.5px] font-semibold uppercase tracking-wider block mp-text-orange">
+                          {b.learningFocusLabel}
+                        </span>
+                      )}
+                    <p
+                      className={`text-[12.6px] leading-[1.64] mp-text-body ${paragraphAlignClass}`}
+                    >
+                      {b.learningFocus}
+                    </p>
+                  </div>
+                )}
+
+                {(b.objectivesList || []).some((o) =>
+                  String(o || "").trim()
+                ) && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-objheader`}
+                    className="pt-3 mp-divider-t space-y-2"
+                  >
+                    {b.objectivesHeader &&
+                      b.objectivesHeader.trim() !== "" && (
+                        <p className="text-[11.5px] font-semibold mp-text-main leading-snug">
+                          {b.objectivesHeader}
+                        </p>
+                      )}
+                    <div className="space-y-2">
+                      {(b.objectivesList || [])
+                        .filter((o) => String(o || "").trim() !== "")
+                        .map((obj, oIdx) => {
+                          const badgeTxt = formatPointBadge(
+                            b.objectivesStyle || "alpha_lower",
+                            oIdx
+                          );
+                          return (
+                            <div
+                              key={oIdx}
+                              id={`preview-node-${b.id}-subnode-obj-${oIdx}`}
+                              className="flex items-start gap-2.5 text-[12.4px] mp-text-body"
+                            >
+                              {badgeTxt !== "" && (
+                                <span className="font-mono font-semibold shrink-0 min-w-[18px] mp-text-orange">

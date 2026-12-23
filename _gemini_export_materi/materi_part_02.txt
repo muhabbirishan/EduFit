@@ -1,0 +1,1266 @@
+=== FILE: components\admin\materi\MateriPage.tsx | PART 2 | LINES 1544-2808 (of 11371) ===
+  const [previewParagraphIndent, setPreviewParagraphIndent] =
+    useState<boolean>(false);
+
+  // State Overview 1:1 dengan `materi_screen.dart` (Tab Modul vs Video)
+  const [phoneCatalogTab, setPhoneCatalogTab] = useState<"units" | "videos">(
+    "units"
+  );
+  const [phoneVideoCategory, setPhoneVideoCategory] = useState<string>("Semua");
+  const [phoneBrowseCategory, setPhoneBrowseCategory] =
+    useState<string>("Semua");
+  const [phoneBrowseSearch, setPhoneBrowseSearch] = useState<string>("");
+  const [bookmarkedUnitIds, setBookmarkedUnitIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [simulatedReflectionInput, setSimulatedReflectionInput] =
+    useState<string>("");
+  const [simulatedReflectionSent, setSimulatedReflectionSent] =
+    useState<boolean>(false);
+
+  // State Kalkulator Interaktif IMT & Skor Total TKJI di Layar HP
+  const [simImtWeight, setSimImtWeight] = useState<string>("60");
+  const [simImtHeight, setSimImtHeight] = useState<string>("165");
+  const [simTkjiScores, setSimTkjiScores] = useState<number[]>([3, 3, 3, 3, 3]);
+
+  const [previewCollapsedNodes, setPreviewCollapsedNodes] = useState<
+    Record<string, boolean>
+  >({});
+
+  const [phoneIslandExpanded, setPhoneIslandExpanded] =
+    useState<boolean>(false);
+  const [phoneScrollPct, setPhoneScrollPct] = useState<number>(0);
+  const [phoneActiveLabel, setPhoneActiveLabel] =
+    useState<string>("A. Identitas");
+
+  const [activeFocusedBlockId, setActiveFocusedBlockId] = useState<
+    string | null
+  >(null);
+  const [autoSyncPreviewScroll, setAutoSyncPreviewScroll] =
+    useState<boolean>(true);
+  const previewScrollContainerRef = useRef<HTMLDivElement>(null);
+  const autoScrollTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const leftColumnTriggerRef = useRef<HTMLDivElement>(null);
+  const previewColumnSlotRef = useRef<HTMLDivElement>(null);
+  const [floatingPreview, setFloatingPreview] = useState<{
+    isFloating: boolean;
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  }>({ isFloating: false, top: 8, left: 0, width: 0, height: 920 });
+
+  const [isWordImporterOpen, setIsWordImporterOpen] = useState(false);
+  const [rawWordDocumentText, setRawWordDocumentText] = useState("");
+
+  const [collapsedBlocks, setCollapsedBlocks] = useState<
+    Record<string, boolean>
+  >({});
+  const [openUniversalPickerId, setOpenUniversalPickerId] = useState<
+    string | null
+  >(null);
+
+  const [openBulkHelperKey, setOpenBulkHelperKey] = useState<string | null>(
+    null
+  );
+  const [bulkPasteBuffer, setBulkPasteBuffer] = useState<
+    Record<string, string>
+  >({});
+
+  const [activePickerGroup, setActivePickerGroup] =
+    useState<string>("identitas_dan_bab");
+
+  const [previewFittSelection, setPreviewFittSelection] = useState<
+    Record<
+      string,
+      { freq: number; intensity: string; duration: number; type: string }
+    >
+  >({});
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [unitName, setUnitName] = useState("");
+  const [triggerQuestion, setTriggerQuestion] = useState("");
+  const [mediaUrl, setMediaUrl] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [isUploadingHero, setIsUploadingHero] = useState(false);
+  const [uploadingBlockId, setUploadingBlockId] = useState<string | null>(null);
+
+  const [contentBlocks, setContentBlocks] = useState<ContentBlock[]>([]);
+
+  const [previewSelectedVariant, setPreviewSelectedVariant] = useState<
+    Record<string, number>
+  >({});
+  const [previewTempoStep, setPreviewTempoStep] = useState<
+    Record<string, number>
+  >({});
+  const [previewVideoLoaded, setPreviewVideoLoaded] = useState<
+    Record<string, boolean>
+  >({});
+  const [previewQuizSelected, setPreviewQuizSelected] = useState<
+    Record<string, string>
+  >({});
+  const [previewQuizChecked, setPreviewQuizChecked] = useState<
+    Record<string, boolean>
+  >({});
+
+  // FLOATING PREVIEW DESKTOP TANPA JITTER
+  useEffect(() => {
+    if (viewMode === "form" && workspaceLayout !== "split") {
+      setFloatingPreview((prev) =>
+        prev.isFloating ? { ...prev, isFloating: false } : prev
+      );
+      return;
+    }
+
+    const updateFloatingPosition = () => {
+      if (typeof window === "undefined" || window.innerWidth < 1024) {
+        setFloatingPreview((prev) =>
+          prev.isFloating ? { ...prev, isFloating: false } : prev
+        );
+        return;
+      }
+      const triggerEl = leftColumnTriggerRef.current;
+      const slotEl = previewColumnSlotRef.current;
+      if (!triggerEl || !slotEl) return;
+
+      const safeTop = 12;
+      const availableHeight = Math.max(720, window.innerHeight - 24);
+      const triggerRect = triggerEl.getBoundingClientRect();
+      const slotRect = slotEl.getBoundingClientRect();
+      const shouldFloat = triggerRect.top <= safeTop;
+
+      setFloatingPreview((prev) => {
+        if (
+          prev.isFloating === shouldFloat &&
+          Math.abs(prev.left - slotRect.left) < 1 &&
+          Math.abs(prev.width - slotRect.width) < 1 &&
+          Math.abs(prev.height - availableHeight) < 1
+        ) {
+          return prev;
+        }
+        return {
+          isFloating: shouldFloat,
+          top: safeTop,
+          left: slotRect.left,
+          width: slotRect.width,
+          height: availableHeight,
+        };
+      });
+    };
+
+    updateFloatingPosition();
+    window.addEventListener("scroll", updateFloatingPosition, {
+      passive: true,
+    });
+    window.addEventListener("resize", updateFloatingPosition, {
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener("scroll", updateFloatingPosition);
+      window.removeEventListener("resize", updateFloatingPosition);
+    };
+  }, [viewMode, workspaceLayout, contentBlocks.length, allMaterials.length]);
+
+  const handleManualPhoneScroll = useCallback(
+    (action: "top" | "up" | "down" | "bottom") => {
+      const container = previewScrollContainerRef.current;
+      if (!container) return;
+      if (action === "top") {
+        container.scrollTo({ top: 0, behavior: "smooth" });
+      } else if (action === "bottom") {
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: "smooth",
+        });
+      } else if (action === "up") {
+        container.scrollBy({ top: -260, behavior: "smooth" });
+      } else if (action === "down") {
+        container.scrollBy({ top: 260, behavior: "smooth" });
+      }
+    },
+    []
+  );
+
+  const scrollPreviewToBlock = useCallback(
+    (
+      targetNodeId: string,
+      fallbackBlockId?: string,
+      scrollToTopEdge = false,
+      customIslandLabel?: string
+    ) => {
+      const baseBlockId = fallbackBlockId || targetNodeId.split("-subnode-")[0];
+      setActiveFocusedBlockId(baseBlockId);
+      if (customIslandLabel) setPhoneActiveLabel(customIslandLabel);
+      if (!autoSyncPreviewScroll) return;
+      if (previewStage !== "detail") setPreviewStage("detail");
+
+      setPreviewCollapsedNodes((prev) => {
+        const next = { ...prev };
+        delete next[targetNodeId];
+        delete next[baseBlockId];
+        if (fallbackBlockId) delete next[fallbackBlockId];
+        const ancestors = collectAncestorIdsForNode(contentBlocks, baseBlockId);
+        if (ancestors) {
+          ancestors.forEach((ancId) => {
+            delete next[ancId];
+          });
+        }
+        return next;
+      });
+
+      if (autoScrollTimerRef.current) clearTimeout(autoScrollTimerRef.current);
+
+      autoScrollTimerRef.current = setTimeout(() => {
+        requestAnimationFrame(() => {
+          const container = previewScrollContainerRef.current;
+          if (!container) return;
+
+          if (scrollToTopEdge) {
+            container.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
+
+          const targetEl =
+            document.getElementById(`preview-node-${targetNodeId}`) ||
+            document.getElementById(`preview-node-${baseBlockId}`) ||
+            (fallbackBlockId
+              ? document.getElementById(`preview-node-${fallbackBlockId}`)
+              : null);
+
+          if (targetEl) {
+            const containerRect = container.getBoundingClientRect();
+            const targetRect = targetEl.getBoundingClientRect();
+            const currentScrollTop = container.scrollTop;
+            const offsetInsideContainer = targetRect.top - containerRect.top;
+            const desiredScrollTop = Math.max(
+              0,
+              currentScrollTop + offsetInsideContainer - 28
+            );
+            container.scrollTo({ top: desiredScrollTop, behavior: "smooth" });
+          }
+        });
+      }, 65);
+    },
+    [autoSyncPreviewScroll, previewStage, contentBlocks]
+  );
+
+  const togglePreviewCollapse = useCallback((nodeId: string) => {
+    setPreviewCollapsedNodes((prev) => ({
+      ...prev,
+      [nodeId]: !prev[nodeId],
+    }));
+  }, []);
+
+  const toggleEditorCollapse = useCallback((nodeId: string) => {
+    setCollapsedBlocks((prev) => ({
+      ...prev,
+      [nodeId]: !prev[nodeId],
+    }));
+  }, []);
+
+  const createDefaultBlock = useCallback((type: BlockType): ContentBlock => {
+    const id = generateId();
+    switch (type) {
+      case "cp_tp":
+        return {
+          id,
+          type: "cp_tp",
+          headingCode: "A",
+          title: "Identitas dan Tujuan Pembelajaran",
+          cpMainLabel: "1. Elemen CP Utama",
+          cpMain: "Bergaya Hidup Aktif",
+          cpSupportLabel: "2. Elemen Pendukung",
+          cpSupport: "Terampil Bergerak dan Memilih Hidup yang Menyehatkan",
+          learningFocusLabel: "3. Fokus Pembelajaran",
+          learningFocus: "",
+          objectivesHeader:
+            "4. Tujuan Pembelajaran — Setelah mempelajari unit ini, peserta didik diharapkan mampu:",
+          objectivesStyle: "alpha_lower",
+          objectivesList: ["", ""],
+          operationalNote: "",
+          value: "",
+        };
+      case "section_container":
+        return {
+          id,
+          type: "section_container",
+          headingCode: "B",
+          title: "",
+          sectionSummary: "",
+          value: "",
+          children: [
+            {
+              id: generateId(),
+              type: "topic_section",
+              headingCode: "1",
+              title: "",
+              value: "",
+              children: [
+                { id: generateId(), type: "paragraph", title: "", value: "" },
+              ],
+            },
+          ],
+        };
+      case "topic_section":
+        return {
+          id,
+          type: "topic_section",
+          headingCode: "1",
+          title: "",
+          value: "",
+          children: [
+            { id: generateId(), type: "paragraph", title: "", value: "" },
+          ],
+        };
+      case "paragraph":
+        return { id, type: "paragraph", title: "", value: "" };
+      case "list":
+        return ensureUnifiedListBlock({
+          id,
+          type: "list",
+          headingCode: "",
+          title: "",
+          introText: "",
+          listStyle: "alpha_lower",
+          subPointStyle: "alpha_lower",
+          subPoints: [
+            {
+              id: generateId(),
+              code: "a.",
+              title: "",
+              text: "",
+              extraParagraph: "",
+              nestedPointStyle: "paren_number",
+              nestedPoints: [],
+              attachedBlocks: [],
+            },
+            {
+              id: generateId(),
+              code: "b.",
+              title: "",
+              text: "",
+              extraParagraph: "",
+              nestedPointStyle: "paren_number",
+              nestedPoints: [],
+              attachedBlocks: [],
+            },
+          ],
+          listFooterNote: "",
+          value: "",
+        });
+      case "callout":
+        return ensureUnifiedCalloutBlock({
+          id,
+          type: "callout",
+          highlightType: "pemantik",
+          highlightCustomLabel: "Pertanyaan Pemantik",
+          title: "Pertanyaan Pemantik",
+          value: "",
+          highlightPointStyle: "bullet",
+          highlightPoints: [],
+          highlightFooterText: "",
+        });
+      case "figure":
+        return {
+          id,
+          type: "figure",
+          overline: "",
+          title: "",
+          imageUrl: "",
+          caption: "",
+          imageSource: "",
+          conclusionText: "",
+          value: "",
+        };
+      case "table":
+        return {
+          id,
+          type: "table",
+          headingCode: "",
+          tableTitle: "",
+          tableSource: "",
+          hasCategoryFilter: false,
+          value: "",
+          tableVariants: [
+            {
+              id: generateId(),
+              label: "Tabel 1",
+              headers: ["Kolom 1", "Kolom 2", "Kolom 3"],
+              rows: [["", "", ""]],
+              summaryText: "",
+              summaryBadge: "",
+            },
+          ],
+        };
+      case "formula":
+        return {
+          id,
+          type: "formula",
+          headingCode: "",
+          overline: "Rumus & Simulasi Perhitungan",
+          title: "",
+          formulaMode: "fraction",
+          formulaLeft: "IMT",
+          formulaNumerator: "Berat Badan (kg)",
+          formulaDenominator: "Tinggi Badan (m) × Tinggi Badan (m)",
+          formulaLinearExpr: "Skor Total TKJI = N1 + N2 + N3 + N4 + N5",
+          formulaCaseTitle: "Langkah Perhitungan:",
+          formulaSteps: [
+            { label: "Langkah 1", expression: "" },
+            { label: "Langkah 2", expression: "" },
+          ],
+          formulaResultLabel: "Hasil Akhir:",
+          formulaResult: "",
+          formulaCategoryBadge: "",
+          value: "",
+        };
+      case "procedure":
+        return {
+          id,
+          type: "procedure",
+          headingCode: "1",
+          procCode: "1",
+          title: "",
+          imageUrl: "",
+          imageSource: "",
+          procPurposeLabel: "a. Tujuan",
+          procPurpose: "",
+          procToolsLabel: "b. Alat & Fasilitas",
+          procTools: "",
+          procStepsHeader: "Langkah Pelaksanaan:",
+          procSteps: [
+            { label: "1. Persiapan", text: "" },
+            { label: "2. Pelaksanaan", text: "" },
+          ],
+          procMistakesLabel: "Kesalahan yang Perlu Dihindari:",
+          procMistakes: "",
+          procVariationsLabel: "Variasi untuk Pemula:",
+          procBeginnerVariations: "",
+          value: "",
+        };
+      case "case_study":
+        return {
+          id,
+          type: "case_study",
+          headingCode: "",
+          title: "Studi Kasus Perbandingan",
+          caseSubjectALabel: "Siswa A",
+          caseSubjectBLabel: "Siswa B",
+          caseRows: [
+            { aspect: "", subjectA: "", subjectB: "" },
+            { aspect: "", subjectA: "", subjectB: "" },
+          ],
+          caseKeyTakeawayLabel: "Kesimpulan Studi Kasus:",
+          caseKeyTakeaway: "",
+          value: "",
+        };
+      case "learning_activity":
+        return {
+          id,
+          type: "learning_activity",
+          headingCode: "H",
+          title: "Aktivitas Pembelajaran",
+          activityOptionATitle: "Pilihan A — Praktik Sederhana (Opsional)",
+          activityOptionAText: "",
+          activityOptionBTitle: "Pilihan B — Analisis Kasus Tanpa Praktik",
+          activityOptionBText: "",
+          activityNote: "",
+          value: "",
+        };
+      case "fitt_simulator":
+        return {
+          id,
+          type: "fitt_simulator",
+          headingCode: "",
+          overline: "Simulasi Prinsip FITT",
+          title: "Simulasi Menyusun Strategi FITT",
+          fittFrequencies: [2, 3, 4],
+          fittIntensities: ["Ringan", "Sedang", "Berat"],
+          fittDurations: [10, 15, 20],
+          fittTypes: ["Jalan cepat", "Jogging ringan", "Bersepeda"],
+          value: "",
+        };
+      case "tempo_simulator":
+        return {
+          id,
+          type: "tempo_simulator",
+          headingCode: "",
+          simulatorTitle: "Grafik Progresi Durasi Aktivitas",
+          simulatorFootnote: "",
+          value: "",
+          tempoMethods: [
+            {
+              id: generateId(),
+              name: "Progresi Durasi",
+              steps: [
+                { label: "Minggu 1 (10m)", level: 1 },
+                { label: "Minggu 2 (12m)", level: 2 },
+                { label: "Minggu 3 (15m)", level: 2 },
+                { label: "Minggu 4 (18m)", level: 3 },
+              ],
+            },
+          ],
+        };
+      case "reflection":
+        return {
+          id,
+          type: "reflection",
+          headingCode: "I",
+          title: "Refleksi Pemahaman",
+          reflectionPrompt: "",
+          reflectionGuideLabel: "Panduan Refleksi:",
+          reflectionGuide: "",
+          reflectionSampleAnswer: "",
+          value: "",
+        };
+      case "quiz":
+        return {
+          id,
+          type: "quiz",
+          headingCode: "J",
+          title: "Asesmen Formatif",
+          question: "",
+          options: [
+            { key: "A", text: "" },
+            { key: "B", text: "" },
+            { key: "C", text: "" },
+            { key: "D", text: "" },
+          ],
+          correctOption: "C",
+          explanation: "",
+          value: "",
+        };
+      case "glossary":
+        return {
+          id,
+          type: "glossary",
+          headingCode: "L",
+          title: "Glosarium",
+          value: "",
+          glossaryItems: [{ term: "", definition: "" }],
+        };
+      case "collapsible":
+        return {
+          id,
+          type: "collapsible",
+          headingCode: "",
+          title: "Rincian Tahapan",
+          value: "",
+          collapsibleItems: [{ label: "Tahap 1", text: "" }],
+        };
+      case "video":
+        return {
+          id,
+          type: "video",
+          headingCode: "",
+          title: "",
+          videoUrl: "",
+          value: "",
+        };
+      default:
+        return { id, type: "paragraph", title: "", value: "" };
+    }
+  }, []);
+
+  // ==========================================================================
+  // 5. DATA FETCHING, CACHE & CRUD SUPABASE
+  // ==========================================================================
+  const fetchMaterials = useCallback(
+    async (notifySuccess = false) => {
+      setIsLoading(true);
+      try {
+        const [matRes, refRes, progRes, videoRes] = await Promise.all([
+          supabase
+            .from("master_materials")
+            .select("*")
+            .order("grade_level", { ascending: true })
+            .order("order_index", { ascending: true })
+            .order("created_at", { ascending: true }),
+          supabase
+            .from("student_reflections")
+            .select("id, unit_name, score, grade, material_id"),
+          supabase
+            .from("student_material_progress")
+            .select("id, material_id, status"),
+          supabase
+            .from("master_practice_videos")
+            .select(
+              "id, category, title, video_url, duration_label, technique_steps, common_mistakes"
+            )
+            .order("category", { ascending: true })
+            .order("created_at", { ascending: true }),
+        ]);
+        if (matRes.error) throw matRes.error;
+        setAllMaterials(matRes.data || []);
+        setAllReflections(refRes.data || []);
+        setAllProgress(progRes.data || []);
+        setPracticeVideos(videoRes.data || []);
+
+        const nowStr = new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        setLastSyncTime(nowStr);
+
+        if (notifySuccess) {
+          triggerDynamicIsland(
+            "Pustaka Materi Disinkronkan",
+            `Pembaruan selesai pukul ${nowStr} WIB.`,
+            "success"
+          );
+        }
+      } catch (error: any) {
+        triggerDynamicIsland(
+          "Gagal Menarik Data Materi",
+          error?.message || "Periksa koneksi database.",
+          "error"
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [triggerDynamicIsland]
+  );
+
+  useEffect(() => {
+    if (viewMode === "list") fetchMaterials(false);
+  }, [viewMode, fetchMaterials]);
+
+  const materials = useMemo(() => {
+    const arr = allMaterials.filter((m) => {
+      if (Number(m.grade_level) !== Number(activeGrade)) return false;
+      if (!studioSearchQuery.trim()) return true;
+      const q = studioSearchQuery.toLowerCase();
+      return (
+        String(m.unit_name || "").toLowerCase().includes(q) ||
+        String(m.trigger_question || "").toLowerCase().includes(q)
+      );
+    });
+    return arr.sort((a, b) => {
+      const orderA = a.order_index || 0;
+      const orderB = b.order_index || 0;
+      if (orderA !== orderB && orderA > 0 && orderB > 0) return orderA - orderB;
+      const nA = a.unit_name?.toLowerCase() || "";
+      const nB = b.unit_name?.toLowerCase() || "";
+      const numA = parseInt(nA.match(/\d+/)?.[0] || "0", 10);
+      const numB = parseInt(nB.match(/\d+/)?.[0] || "0", 10);
+      if (numA !== numB) return numA - numB;
+      return nA.localeCompare(nB);
+    });
+  }, [allMaterials, activeGrade, studioSearchQuery]);
+
+  const parsedMaterialsCache = useMemo(() => {
+    const cache: Record<
+      string,
+      { blocks: ContentBlock[]; totalParts: number; chapters: number }
+    > = {};
+    allMaterials.forEach((mat) => {
+      let rawParsed: ContentBlock[] | null = null;
+      if (mat?.content_blocks) {
+        if (
+          Array.isArray(mat.content_blocks) &&
+          mat.content_blocks.length > 0
+        ) {
+          rawParsed = mat.content_blocks;
+        } else if (typeof mat.content_blocks === "string") {
+          try {
+            const parsedJson = JSON.parse(mat.content_blocks);
+            if (Array.isArray(parsedJson) && parsedJson.length > 0)
+              rawParsed = parsedJson;
+          } catch {}
+        }
+      }
+      if (!rawParsed) {
+        const fromMarker = decodeBlocksFromMarker(mat?.content_text || "");
+        rawParsed =
+          fromMarker && fromMarker.length > 0
+            ? fromMarker
+            : [createDefaultBlock("cp_tp"), createDefaultBlock("reflection")];
+      }
+      const normalized = rawParsed.map(ensureNormalizedBlockTree);
+      cache[mat.id] = {
+        blocks: normalized,
+        totalParts: countTotalBlocksRecursive(normalized),
+        chapters: normalized.filter((b) => b.type === "section_container")
+          .length,
+      };
+    });
+    return cache;
+  }, [allMaterials, createDefaultBlock]);
+
+  const parseMaterialToBlocks = useCallback(
+    (mat: any): ContentBlock[] => {
+      if (!mat) return [];
+      if (mat.id && parsedMaterialsCache[mat.id]) {
+        return parsedMaterialsCache[mat.id].blocks;
+      }
+      return [createDefaultBlock("cp_tp"), createDefaultBlock("reflection")];
+    },
+    [parsedMaterialsCache, createDefaultBlock]
+  );
+
+  const activePreviewMaterialInList = useMemo(() => {
+    if (materials.length === 0) return null;
+    if (selectedListMaterialId) {
+      const found = materials.find((m) => m.id === selectedListMaterialId);
+      if (found) return found;
+    }
+    return materials[0];
+  }, [materials, selectedListMaterialId]);
+
+  const handleSelectMaterialForLivePreview = useCallback(
+    (mat: any, openDetailInsidePhone = true) => {
+      setSelectedListMaterialId(mat.id);
+      if (viewMode === "list") {
+        setUnitName(mat.unit_name || "");
+        setImageUrl(mat.image_url || "");
+        setMediaUrl(mat.media_url || "");
+        setTriggerQuestion(mat.trigger_question || "");
+        setContentBlocks(parseMaterialToBlocks(mat));
+        setPreviewStage(openDetailInsidePhone ? "detail" : "overview");
+        setPreviewSectionFilter("all");
+        setPhoneActiveLabel(
+          openDetailInsidePhone
+            ? mat.unit_name?.split(":")[0] || "Isi Materi"
+            : `Kelas ${mat.grade_level}`
+        );
+      }
+    },
+    [viewMode, parseMaterialToBlocks]
+  );
+
+  useEffect(() => {
+    if (viewMode === "list" && activePreviewMaterialInList) {
+      setUnitName(activePreviewMaterialInList.unit_name || "");
+      setImageUrl(activePreviewMaterialInList.image_url || "");
+      setMediaUrl(activePreviewMaterialInList.media_url || "");
+      setTriggerQuestion(activePreviewMaterialInList.trigger_question || "");
+      setContentBlocks(parseMaterialToBlocks(activePreviewMaterialInList));
+    }
+  }, [viewMode, activePreviewMaterialInList, parseMaterialToBlocks]);
+
+  // ==========================================================================
+  // 6. MANIPULASI REKURSIF UNIVERSAL BLOCK TREE + UNGGAH GAMBAR
+  // ==========================================================================
+  const updateSingleBlockTree = useCallback(
+    (
+      b: ContentBlock,
+      targetId: string,
+      patch: Partial<ContentBlock>
+    ): ContentBlock => {
+      if (b.id === targetId) {
+        const merged = { ...b, ...patch };
+        if (merged.type === "list") return ensureUnifiedListBlock(merged);
+        if (merged.type === "callout") return ensureUnifiedCalloutBlock(merged);
+        return merged;
+      }
+
+      let changed = false;
+      let nextChildren = b.children;
+      if (Array.isArray(b.children) && b.children.length > 0) {
+        nextChildren = b.children.map((child) => {
+          const updatedChild = updateSingleBlockTree(child, targetId, patch);
+          if (updatedChild !== child) changed = true;
+          return updatedChild;
+        });
+      }
+
+      let nextSubPoints = b.subPoints;
+      if (Array.isArray(b.subPoints) && b.subPoints.length > 0) {
+        nextSubPoints = b.subPoints.map((sp) => {
+          if (
+            !Array.isArray(sp.attachedBlocks) ||
+            sp.attachedBlocks.length === 0
+          )
+            return sp;
+          let spChanged = false;
+          const nextAttached = sp.attachedBlocks.map((ab) => {
+            const updatedAB = updateSingleBlockTree(ab, targetId, patch);
+            if (updatedAB !== ab) spChanged = true;
+            return updatedAB;
+          });
+          if (spChanged) {
+            changed = true;
+            return { ...sp, attachedBlocks: nextAttached };
+          }
+          return sp;
+        });
+      }
+
+      if (changed) {
+        return { ...b, children: nextChildren, subPoints: nextSubPoints };
+      }
+      return b;
+    },
+    []
+  );
+
+  const updateBlock = useCallback(
+    (
+      id: string,
+      patch: Partial<ContentBlock>,
+      customLabel?: string,
+      targetSubNodeId?: string
+    ) => {
+      setContentBlocks((prev) =>
+        prev.map((b) => updateSingleBlockTree(b, id, patch))
+      );
+      scrollPreviewToBlock(targetSubNodeId || id, id, false, customLabel);
+    },
+    [updateSingleBlockTree, scrollPreviewToBlock]
+  );
+
+  const modifyContainerChildrenRecursive = useCallback(
+    (
+      blocks: ContentBlock[],
+      containerId: string,
+      updater: (children: ContentBlock[]) => ContentBlock[]
+    ): ContentBlock[] => {
+      return blocks.map((b) => {
+        if (b.id === containerId) {
+          return { ...b, children: updater(b.children || []) };
+        }
+        if (Array.isArray(b.children) && b.children.length > 0) {
+          return {
+            ...b,
+            children: modifyContainerChildrenRecursive(
+              b.children,
+              containerId,
+              updater
+            ),
+          };
+        }
+        return b;
+      });
+    },
+    []
+  );
+
+  const handleUniversalInsertToContainer = (
+    containerId: string,
+    catalogItem: (typeof UNIVERSAL_INSERT_CATALOG)[number]
+  ) => {
+    const newChild = createDefaultBlock(catalogItem.blockType);
+    setContentBlocks((prev) =>
+      modifyContainerChildrenRecursive(prev, containerId, (children) => {
+        if (newChild.type === "topic_section") {
+          const existingSubCount = children.filter(
+            (c) => c.type === "topic_section"
+          ).length;
+          newChild.headingCode = String(existingSubCount + 1);
+        }
+        return [...children, newChild];
+      })
+    );
+    setCollapsedBlocks((prev) => ({
+      ...prev,
+      [containerId]: false,
+      [newChild.id]: false,
+    }));
+    setOpenUniversalPickerId(null);
+    scrollPreviewToBlock(
+      newChild.id,
+      containerId,
+      false,
+      catalogItem.shortLabel.replace("+ ", "")
+    );
+  };
+
+  const handleUniversalInsertToPointItem = (
+    listBlock: ContentBlock,
+    subPointId: string,
+    catalogItem: (typeof UNIVERSAL_INSERT_CATALOG)[number]
+  ) => {
+    const attachedBlk = createDefaultBlock(catalogItem.blockType);
+    const normList = ensureUnifiedListBlock(listBlock);
+    const nextSps = (normList.subPoints || []).map((sp) => {
+      if (sp.id !== subPointId) return sp;
+      return {
+        ...sp,
+        attachedBlocks: [...(sp.attachedBlocks || []), attachedBlk],
+      };
+    });
+
+    setCollapsedBlocks((prev) => ({
+      ...prev,
+      [subPointId]: false,
+      [attachedBlk.id]: false,
+    }));
+    updateBlock(
+      listBlock.id,
+      { subPoints: nextSps },
+      catalogItem.shortLabel.replace("+ ", ""),
+      attachedBlk.id
+    );
+    setOpenUniversalPickerId(null);
+  };
+
+  const moveChildInContainer = (
+    containerId: string,
+    childIdx: number,
+    direction: "up" | "down"
+  ) => {
+    setContentBlocks((prev) =>
+      modifyContainerChildrenRecursive(prev, containerId, (children) => {
+        const targetIdx = direction === "up" ? childIdx - 1 : childIdx + 1;
+        if (targetIdx < 0 || targetIdx >= children.length) return children;
+        const copy = [...children];
+        const temp = copy[childIdx];
+        copy[childIdx] = copy[targetIdx];
+        copy[targetIdx] = temp;
+        return copy;
+      })
+    );
+  };
+
+  const duplicateChildInContainer = (containerId: string, childIdx: number) => {
+    let duplicatedId = "";
+    setContentBlocks((prev) =>
+      modifyContainerChildrenRecursive(prev, containerId, (children) => {
+        const cloned: ContentBlock = JSON.parse(
+          JSON.stringify(children[childIdx])
+        );
+        cloned.id = generateId();
+        duplicatedId = cloned.id;
+        const copy = [...children];
+        copy.splice(childIdx + 1, 0, cloned);
+        return copy;
+      })
+    );
+    if (duplicatedId) scrollPreviewToBlock(duplicatedId, containerId);
+  };
+
+  const removeChildFromContainer = (containerId: string, childId: string) => {
+    setContentBlocks((prev) =>
+      modifyContainerChildrenRecursive(prev, containerId, (children) =>
+        children.filter((c) => c.id !== childId)
+      )
+    );
+  };
+
+  const uploadFileToSupabase = async (file: File): Promise<string | null> => {
+    triggerDynamicIsland(
+      "Mengunggah Gambar...",
+      "Mengirim berkas ke storage publik edufit_media.",
+      "info"
+    );
+    try {
+      const cleanExt = (file.name.split(".").pop() || "jpg")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+      const filePath = `materi/${Date.now()}-${Math.random()
+        .toString(36)
+        .substring(2, 8)}.${cleanExt}`;
+      const { error: uploadError } = await supabase.storage
+        .from("edufit_media")
+        .upload(filePath, file, {
+          cacheControl: "3600",
+          upsert: true,
+          contentType: file.type || "image/jpeg",
+        });
+      if (uploadError) {
+        const compressedDataUrl = await compressImageToDataUrl(file);
+        triggerDynamicIsland(
+          "Gambar Terpasang (WebP)",
+          "Storage publik tidak merespons, gambar disimpan terkompresi.",
+          "success"
+        );
+        return compressedDataUrl;
+      }
+      const { data } = supabase.storage
+        .from("edufit_media")
+        .getPublicUrl(filePath);
+      triggerDynamicIsland(
+        "Gambar Terunggah ke HTTPS",
+        "Gambar siap tampil tajam di Web & aplikasi HP siswa.",
+        "success"
+      );
+      return data.publicUrl;
+    } catch {
+      const compressedDataUrl = await compressImageToDataUrl(file);
+      triggerDynamicIsland(
+        "Gambar Terpasang",
+        "Gambar berhasil dikompresi ke format WebP.",
+        "success"
+      );
+      return compressedDataUrl;
+    }
+  };
+
+  const handleHeroImageFile = async (file?: File) => {
+    if (!file) return;
+    setIsUploadingHero(true);
+    const url = await uploadFileToSupabase(file);
+    if (url) {
+      setImageUrl(url);
+      scrollPreviewToBlock("hero-cover", undefined, true, "Sampul Materi");
+    }
+    setIsUploadingHero(false);
+  };
+
+  const handleBlockFigureUpload = async (blockId: string, file?: File) => {
+    if (!file) return;
+    setUploadingBlockId(blockId);
+    const url = await uploadFileToSupabase(file);
+    if (url) updateBlock(blockId, { imageUrl: url }, "Gambar Materi");
+    setUploadingBlockId(null);
+  };
+
+  const handleSubPointImageUpload = async (
+    listBlock: ContentBlock,
+    spId: string,
+    file?: File
+  ) => {
+    if (!file) return;
+    setUploadingBlockId(`${listBlock.id}_${spId}`);
+    const url = await uploadFileToSupabase(file);
+    if (url) {
+      const normList = ensureUnifiedListBlock(listBlock);
+      const nextSps = (normList.subPoints || []).map((sp) =>
+        sp.id === spId ? { ...sp, imageUrl: url } : sp
+      );
+      updateBlock(
+        listBlock.id,
+        { subPoints: nextSps },
+        "Gambar Poin",
+        `${spId}-subnode-img`
+      );
+    }
+    setUploadingBlockId(null);
+  };
+
+  const renderCleanImageUploader = (
+    uniqueKey: string,
+    currentUrl: string | undefined,
+    onUrlChange: (newUrl: string) => void,
+    onFileSelected: (file?: File) => void,
+    isUploadingNow: boolean,
+    placeholderLabel = "Unggah Gambar / Infografis"
+  ) => {
+    const hasImage = Boolean(currentUrl && currentUrl.trim() !== "");
+    const isRelativeWebOnly = Boolean(
+      currentUrl && currentUrl.trim().startsWith("/")
+    );
+
+    return (
+      <div key={uniqueKey} className="space-y-2">
+        {hasImage ? (
+          <div className="p-2.5 rounded-2xl border border-hairline edufit-surface-subtle flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                onClick={() => setZoomedImageUrl(currentUrl || null)}
+                className="w-14 h-14 rounded-xl overflow-hidden bg-[var(--role-panel-bg)] border border-hairline cursor-zoom-in shrink-0 flex items-center justify-center relative"
+              >
+                <img
+                  src={currentUrl}
+                  alt="Pratinjau"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
+                  className="w-full h-full object-cover"
+                />
+                <ImageIcon
+                  size={16}
+                  className="text-[var(--role-panel-accent)] absolute -z-1"
+                />
+              </div>
+              <div className="min-w-0">
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[9.5px] font-bold ${
+                    isRelativeWebOnly ? "badge-tint-rose" : "badge-tint-role"
+                  }`}
+                >
+                  <Check size={10} />{" "}
+                  {isRelativeWebOnly
+                    ? "Path Lokal Web (Ganti ke Unggah)"
+                    : "Terpasang HTTPS"}
+                </span>
+                <p className="text-xs font-bold truncate mt-0.5">
+                  {getFriendlyImageName(currentUrl)}
+                </p>
+                <span className="text-[10px] opacity-60 block">
+                  {isRelativeWebOnly
+                    ? "Unggah file gambar agar tampil di aplikasi HP siswa"
+                    : "Tersinkron ke HP siswa · Klik gambar untuk perbesar"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <label className="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer btn-role-primary flex items-center gap-1.5">
+                <UploadCloud size={13} />
+                <span>{isUploadingNow ? "Mengunggah..." : "Ganti"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => onFileSelected(e.target.files?.[0])}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => onUrlChange("")}
+                className="p-2 rounded-xl badge-tint-rose cursor-pointer"
+                title="Hapus Gambar"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="p-3 rounded-2xl border border-dashed border-hairline edufit-surface-subtle flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-[var(--role-panel-bg)] text-[var(--role-panel-accent)] flex items-center justify-center shrink-0">
+                <ImageIcon size={16} />
+              </div>
+              <div>
+                <span className="text-xs font-bold block">
+                  {placeholderLabel}
+                </span>
+                <span className="text-[10.5px] opacity-60 block">
+                  Unggah gambar (JPG/PNG/WebP) ke HTTPS agar tampil di HP siswa
+                </span>
+              </div>
+            </div>
+
+            <label className="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer btn-role-primary flex items-center gap-1.5">
+              <UploadCloud size={13} />
+              <span>{isUploadingNow ? "Mengunggah..." : "Pilih Gambar"}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => onFileSelected(e.target.files?.[0])}
+              />
+            </label>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ==========================================================================
+  // 7. PRESET CONTOH KELAS 10, 11, & 12 (BEBAS PATH LOKAL) + IMPOR WORD
+  // ==========================================================================
+  const applySingleClassPreset = (targetGrade: 10 | 11 | 12) => {
+    setActiveGrade(targetGrade);
+    // Kosongkan imageUrl agar admin mengunggah sampul HTTPS publik yang valid di mobile
+    setImageUrl("");
+
+    if (targetGrade === 10) {
+      const title =
+        "Unit 1: Konsep Dasar Kebugaran Jasmani dan Keselamatan Aktivitas Fisik";
+      const refl =
+        "Mengapa dua siswa dengan jumlah nilai TKJI yang sama belum tentu membutuhkan prioritas latihan yang sama?";
+      setUnitName(title);
+      setTriggerQuestion(refl);
+
+      const cp: ContentBlock = {
+        ...createDefaultBlock("cp_tp"),
+        headingCode: "A",
+        title: "Identitas dan Tujuan Pembelajaran",
+        learningFocus:
+          "Memahami konsep dasar kebugaran jasmani, mengenali komponen kebugaran terkait kesehatan dan keterampilan, mengidentifikasi faktor yang memengaruhi kebugaran, serta mengevaluasi prinsip keselamatan aktivitas fisik.",
+        objectivesStyle: "alpha_lower",
+        objectivesList: [
+          "Menjelaskan pengertian kebugaran jasmani dan manfaatnya bagi kesehatan serta kehidupan sehari-hari.",
+          "Membedakan komponen kebugaran terkait kesehatan dan keterampilan.",
+          "Mengidentifikasi karakteristik dan contoh aktivitas yang berkaitan dengan setiap komponen kebugaran.",
+          "Menganalisis hubungan kebugaran jasmani dengan kemampuan melakukan aktivitas sehari-hari.",
+          "Mengidentifikasi faktor-faktor yang memengaruhi kebugaran jasmani.",
+          "Menjelaskan prinsip keselamatan sebelum, selama, dan setelah aktivitas fisik.",
+        ],
+        operationalNote:
+          "Tujuan tersebut merupakan rumusan operasional EduFit selaras Capaian Pembelajaran Fase E.",
+      };
+
+      const babB: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "B",
+        title: "Pengantar: Mengapa Setiap Orang Memiliki Kebugaran Berbeda?",
+        sectionSummary: "",
+        value: "",
+        children: [
+          {
+            id: generateId(),
+            type: "paragraph",
+            title: "",
+            value:
+              "Bayangkan tiga siswa kelas X mengikuti kegiatan olahraga di sekolah. Andi mampu berlari cepat, tetapi mudah lelah ketika melakukan jogging cukup lama. Budi mampu berjalan cepat atau jogging lebih lama, tetapi kesulitan melakukan latihan kekuatan tubuh bagian atas.\n\nApakah salah satu dari ketiganya pasti memiliki kebugaran paling baik? Belum tentu. Ketiganya memiliki kemampuan yang berbeda pada komponen kebugaran tertentu.",
+          },
+          ensureUnifiedCalloutBlock({
+            id: generateId(),
+            type: "callout",
+            highlightType: "pemantik",
+            highlightCustomLabel: "Pertanyaan Pemantik",
+            value:
+              "Mengapa seorang siswa yang mampu melakukan banyak push-up belum tentu mampu berlari dalam waktu lama?",
+            highlightFooterText:
+              "Untuk menjawab pertanyaan tersebut, kita perlu memahami konsep dan komponen kebugaran jasmani.",
+          }),
+        ],
+      };
+
+      const babC: ContentBlock = {
+        id: generateId(),
+        type: "section_container",
+        headingCode: "C",
+        title: "Pengertian dan Manfaat Kebugaran Jasmani",
+        sectionSummary: "",
+        value: "",
+        children: [
+          {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: "1",
+            title: "Apa itu kebugaran jasmani?",
+            value: "",
+            children: [
+              {
+                id: generateId(),
+                type: "paragraph",
+                title: "",
+                value:
+                  "Kebugaran jasmani (physical fitness) merupakan kemampuan tubuh memenuhi tuntutan aktivitas fisik secara efektif, dengan kapasitas yang memadai untuk melakukan kegiatan sehari-hari.",
+              },
+            ],
+          },
+          {
+            id: generateId(),
+            type: "topic_section",
+            headingCode: "2",
+            title:
+              "Perbedaan aktivitas fisik, latihan fisik, dan kebugaran jasmani",
+            value: "",
+            children: [
+              {
+                ...createDefaultBlock("table"),
+                tableTitle: "Perbandingan Tiga Konsep Dasar",
+                tableSource: "Sumber: EduFit PJOK",
+                tableVariants: [
+                  {
+                    id: generateId(),
+                    label: "Konsep",
+                    headers: ["Istilah", "Pengertian", "Contoh"],
+                    rows: [
+                      [
+                        "Aktivitas Fisik",
+                        "Gerakan tubuh yang dihasilkan otot rangka dan membutuhkan pengeluaran energi.",
+                        "Berjalan, bermain, bersepeda",
+                      ],
+                      [
+                        "Latihan Fisik",
+                        "Aktivitas fisik yang direncanakan, terstruktur, dan dilakukan untuk mengembangkan kebugaran.",
+                        "Jogging teratur, latihan kekuatan",
+                      ],
+                      [
+                        "Kebugaran Jasmani",
+                        "Kemampuan atau karakteristik fisik yang mendukung pelaksanaan aktivitas.",
+                        "Daya tahan, kekuatan, kelenturan",
+                      ],
+                    ],
+                    summaryText:
+                      "Tips EduFit: Latihan fisik terstruktur secara rutin akan meningkatkan kebugaran jasmanimu.",

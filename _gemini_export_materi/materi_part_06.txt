@@ -1,0 +1,1064 @@
+=== FILE: components\admin\materi\MateriPage.tsx | PART 6 | LINES 6127-7189 (of 11371) ===
+                      {/* Daftar Unit Bersih dalam 1 Kartu Putih Terpadu (Identik Profil & Pengaturan) */}
+                      <div className="rounded-[26px] p-4.5 mp-card space-y-2">
+                        <div className="flex items-center justify-between pb-1">
+                          <span className="text-[14.5px] font-semibold mp-text-main">
+                            Daftar Unit ({phoneFilteredMaterials.length})
+                          </span>
+                          {phoneBrowseCategory !== "Semua" && (
+                            <button
+                              type="button"
+                              onClick={() => setPhoneBrowseCategory("Semua")}
+                              className="text-[11px] font-semibold mp-text-orange cursor-pointer"
+                            >
+                              Semua
+                            </button>
+                          )}
+                        </div>
+
+                        {phoneFilteredMaterials.length === 0 ? (
+                          <p className="py-6 text-center text-xs mp-text-muted">
+                            Tidak ada unit materi yang cocok.
+                          </p>
+                        ) : (
+                          <div className="mp-divide-y">
+                            {phoneFilteredMaterials.map((mat, mIdx) => {
+                              const isSelected =
+                                activePreviewMaterialInList?.id === mat.id;
+                              const cached = parsedMaterialsCache[mat.id] || {
+                                totalParts: 4,
+                                chapters: 2,
+                              };
+                              const readCnt =
+                                completedProgressByMaterialMap[mat.id] || 0;
+
+                              return (
+                                <div
+                                  key={mat.id}
+                                  onClick={() =>
+                                    handleSelectMaterialForLivePreview(
+                                      mat,
+                                      true
+                                    )
+                                  }
+                                  className="py-3.5 flex items-center gap-3 cursor-pointer group"
+                                >
+                                  <div
+                                    className={`w-12 h-12 rounded-[15px] flex items-center justify-center font-mono font-semibold text-xs overflow-hidden relative shrink-0 ${
+                                      isSelected
+                                        ? "mp-pill-orange"
+                                        : "mp-tag-orange"
+                                    }`}
+                                  >
+                                    {isValidMobileImageUrl(mat.image_url) && (
+                                      <img
+                                        src={mat.image_url}
+                                        alt={mat.unit_name}
+                                        onError={(e) => {
+                                          (
+                                            e.currentTarget as HTMLImageElement
+                                          ).style.display = "none";
+                                        }}
+                                        className="w-full h-full object-cover absolute inset-0"
+                                      />
+                                    )}
+                                    <span>U{mIdx + 1}</span>
+                                  </div>
+
+                                  <div className="min-w-0 flex-1">
+                                    <h4 className="text-[13px] font-semibold leading-snug line-clamp-2 mp-text-main">
+                                      {mat.unit_name}
+                                    </h4>
+                                    <p className="text-[11px] mp-text-muted mt-0.5 truncate">
+                                      {cached.chapters} Bab ·{" "}
+                                      {cached.totalParts} Bagian · {readCnt}{" "}
+                                      Siswa
+                                    </p>
+                                  </div>
+
+                                  <ChevronRight
+                                    size={16}
+                                    className="mp-text-muted shrink-0 group-hover:translate-x-0.5 transition-transform"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* BOTTOM NAVIGATION BAR 1:1 MOBILE EDUFIT (Beranda | Belajar | Latihan | Profil) */}
+                <div className="shrink-0 w-full px-3 pt-2 pb-2.5 rounded-t-[22px] mp-bottom-nav grid grid-cols-4 items-center text-center select-none">
+                  {[
+                    { label: "Beranda", icon: Home, active: false },
+                    { label: "Belajar", icon: BookOpen, active: true },
+                    { label: "Latihan", icon: Dumbbell, active: false },
+                    { label: "Profil", icon: User, active: false },
+                  ].map((nav) => {
+                    const NavIcon = nav.icon;
+                    return (
+                      <div
+                        key={nav.label}
+                        className="flex flex-col items-center gap-0.5"
+                      >
+                        <div
+                          className={`w-11 h-7 rounded-full flex items-center justify-center ${
+                            nav.active
+                              ? "mp-bottom-nav-pill"
+                              : "mp-text-muted"
+                          }`}
+                        >
+                          <NavIcon size={16} strokeWidth={2} />
+                        </div>
+                        <span
+                          className={`text-[10px] font-medium ${
+                            nav.active
+                              ? "mp-bottom-nav-active-label font-semibold"
+                              : "mp-text-muted"
+                          }`}
+                        >
+                          {nav.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              /* LAYAR 2: RUANG BACA CLEAN EDITORIAL (1 BARIS HEADER + 1 GARIS PROGRES) */
+              <>
+                <div className="shrink-0 w-full px-4 pt-1 pb-2.5 flex items-center gap-2.5 z-20 mp-bar">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewStage("overview")}
+                    className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 mp-circle-btn"
+                    title="Kembali ke Pustaka"
+                  >
+                    <ChevronLeft size={17} />
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[13.5px] font-semibold truncate block mp-text-main leading-tight">
+                      {unitName || "Isi Materi"}
+                    </span>
+                    <span className="text-[10.8px] mp-text-muted block mt-0.5 truncate">
+                      Kelas {activeGrade} · {phoneScrollPct}% dibaca
+                      {previewSectionFilter !== "all"
+                        ? ` · Filter aktif`
+                        : ""}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhoneIslandExpanded(!phoneIslandExpanded)
+                    }
+                    className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 ${
+                      phoneIslandExpanded
+                        ? "mp-pill-orange"
+                        : "mp-circle-btn"
+                    }`}
+                    title="Pengaturan Baca & Lompat Bab"
+                  >
+                    {phoneIslandExpanded ? (
+                      <X size={15} />
+                    ) : (
+                      <Sliders size={15} />
+                    )}
+                  </button>
+                </div>
+
+                {/* Single Clean 2.5px Progress Line */}
+                <div className="shrink-0 w-full h-[2.5px] mp-track-bg">
+                  <div
+                    className="h-full bg-[#FF6B00] transition-all duration-150"
+                    style={{ width: `${Math.max(4, phoneScrollPct)}%` }}
+                  />
+                </div>
+
+                {/* Popover Pengaturan Baca, Filter, & Lompat Bab (Terbuka hanya saat diklik) */}
+                {phoneIslandExpanded && (
+                  <div className="mx-4 mt-2.5 mb-1 p-4 rounded-[22px] mp-card shadow-xl z-30 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-semibold mp-text-main">
+                        Pengaturan Baca &amp; Navigasi
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (hasAnyClosedChapters) {
+                            setPreviewCollapsedNodes({});
+                          } else {
+                            const map: Record<string, boolean> = {};
+                            contentBlocks.forEach((b) => {
+                              map[b.id] = true;
+                            });
+                            setPreviewCollapsedNodes(map);
+                          }
+                        }}
+                        className="text-[11px] font-semibold mp-text-orange cursor-pointer"
+                      >
+                        {hasAnyClosedChapters
+                          ? "Buka Semua Bab"
+                          : "Lipat Semua Bab"}
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewTextAlign(
+                            previewTextAlign === "left" ? "justify" : "left"
+                          )
+                        }
+                        className={`flex-1 py-2 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                          previewTextAlign === "justify"
+                            ? "mp-pill-azure"
+                            : "mp-card-sub mp-text-sub"
+                        }`}
+                      >
+                        {previewTextAlign === "justify" ? (
+                          <AlignJustify size={12} />
+                        ) : (
+                          <AlignLeft size={12} />
+                        )}
+                        <span>
+                          {previewTextAlign === "justify"
+                            ? "Rata Kiri-Kanan"
+                            : "Rata Kiri"}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewParagraphIndent(!previewParagraphIndent)
+                        }
+                        className={`flex-1 py-2 rounded-full text-[11px] font-semibold cursor-pointer ${
+                          previewParagraphIndent
+                            ? "mp-pill-azure"
+                            : "mp-card-sub mp-text-sub"
+                        }`}
+                      >
+                        Indentasi: {previewParagraphIndent ? "Aktif" : "Mati"}
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider mp-text-muted block">
+                        Lompat Bab ({contentBlocks.length})
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {contentBlocks.map((blk, bIdx) => (
+                          <button
+                            key={blk.id}
+                            type="button"
+                            onClick={() => {
+                              setPhoneIslandExpanded(false);
+                              setPreviewSectionFilter("all");
+                              scrollPreviewToBlock(
+                                blk.id,
+                                undefined,
+                                false,
+                                blk.headingCode || `#${bIdx + 1}`
+                              );
+                            }}
+                            className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold font-mono cursor-pointer ${
+                              activeFocusedBlockId === blk.id
+                                ? "mp-pill-orange"
+                                : "mp-card-sub mp-text-main"
+                            }`}
+                          >
+                            {blk.headingCode || `#${bIdx + 1}`}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider mp-text-muted block">
+                        Filter Konten
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {granularFilterTabs.map((tab) => (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            onClick={() => {
+                              setPreviewSectionFilter(tab.key);
+                              setPhoneIslandExpanded(false);
+                            }}
+                            className={`px-2.5 py-1 rounded-full text-[10.5px] font-semibold cursor-pointer ${
+                              previewSectionFilter === tab.key
+                                ? "mp-pill-orange"
+                                : "mp-card-sub mp-text-sub"
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Konten Bacaan Editorial */}
+                <div
+                  ref={previewScrollContainerRef}
+                  onScroll={handlePhoneScroll}
+                  className="materi-phone-screen flex-1 min-h-0 overflow-y-auto overflow-x-hidden pb-10"
+                >
+                  <div
+                    className={`${
+                      isCompact320 ? "px-3" : "px-4"
+                    } pt-3.5 space-y-3.5`}
+                  >
+                    {/* Hero Unit Adaptif (Putih Bersih di Light Mode, Obsidian di Dark Mode) */}
+                    <div
+                      id="preview-node-hero-cover"
+                      className="rounded-[24px] overflow-hidden mp-hero-adaptive"
+                    >
+                      {isValidMobileImageUrl(imageUrl) && (
+                        <div className="relative h-40 w-full mp-card-sub">
+                          <img
+                            src={imageUrl}
+                            alt="Sampul"
+                            onError={(e) => {
+                              (
+                                e.currentTarget as HTMLImageElement
+                              ).style.display = "none";
+                            }}
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      )}
+
+                      <div className="p-4.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 text-[10px] font-semibold mp-tag-orange">
+                            Fase {activeGrade === 10 ? "E" : "F"} · Kelas{" "}
+                            {activeGrade}
+                          </span>
+                          <span className="text-[11px] font-mono mp-text-muted">
+                            ~{estimatedReadMinutes} mnt baca
+                          </span>
+                        </div>
+                        <h2 className="text-[16px] font-semibold leading-snug tracking-tight mp-text-main">
+                          {unitName || "Judul Unit Pembelajaran"}
+                        </h2>
+                        <p className="text-[11.5px] mp-text-sub">
+                          {chapterCount} Bab Utama · {totalAllCount} Bagian
+                          Materi
+                        </p>
+                      </div>
+                    </div>
+
+                    {previewSectionFilter !== "all" && (
+                      <div className="flex items-center justify-between px-3.5 py-2 rounded-full mp-tag-orange text-[11px] font-semibold">
+                        <span>
+                          Filter:{" "}
+                          {granularFilterTabs.find(
+                            (t) => t.key === previewSectionFilter
+                          )?.label || previewSectionFilter}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewSectionFilter("all")}
+                          className="underline cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      </div>
+                    )}
+
+                    {mediaUrl && previewSectionFilter === "all" && (
+                      <div>
+                        {renderYouTubeAttachmentPreview(
+                          mediaUrl,
+                          "Video Pengantar Unit",
+                          "",
+                          "intro_hero_video"
+                        )}
+                      </div>
+                    )}
+
+                    {filteredPreviewBlocks.length === 0 ? (
+                      <div className="rounded-[24px] p-6 text-center space-y-2.5 mp-card">
+                        <p className="text-xs font-medium mp-text-main">
+                          Belum ada bagian pada filter ini.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewSectionFilter("all")}
+                          className="px-4 py-1.5 rounded-full text-[11px] font-semibold cursor-pointer mp-pill-orange"
+                        >
+                          Tampilkan Semua
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3.5 pb-4">
+                        {filteredPreviewBlocks.map((b, idx) =>
+                          renderPreviewBlockNode(b, idx, false)
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* TOMBOL GULIR MANUAL & AUTO-SCROLL */}
+          <div className="absolute right-3 bottom-5 z-40 flex flex-col items-center gap-1.5 p-1.5 rounded-full bg-[#18181b]/90 text-white shadow-xl backdrop-blur-md border border-white/15">
+            <button
+              type="button"
+              onClick={() => handleManualPhoneScroll("top")}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              title="Ke Paling Atas"
+            >
+              <ChevronsUp size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleManualPhoneScroll("up")}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              title="Gulir Naik"
+            >
+              <ChevronUp size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoSyncPreviewScroll(!autoSyncPreviewScroll)}
+              className={`w-7 h-7 rounded-full flex items-center justify-center cursor-pointer text-[8px] font-mono font-bold ${
+                autoSyncPreviewScroll
+                  ? "bg-gradient-to-br from-[#FF831F] to-[#FF6B00] text-white"
+                  : "bg-white/15 text-white/60"
+              }`}
+              title={
+                autoSyncPreviewScroll
+                  ? "Gulir Otomatis Aktif (Klik untuk Matikan)"
+                  : "Gulir Otomatis Mati (Klik untuk Aktifkan)"
+              }
+            >
+              AUTO
+            </button>
+            <button
+              type="button"
+              onClick={() => handleManualPhoneScroll("down")}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              title="Gulir Turun"
+            >
+              <ChevronDown size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => handleManualPhoneScroll("bottom")}
+              className="w-7 h-7 rounded-full hover:bg-white/15 flex items-center justify-center cursor-pointer"
+              title="Ke Paling Bawah"
+            >
+              <ChevronsDown size={14} />
+            </button>
+          </div>
+        </div>
+
+        {/* LIGHTBOX PERBESAR GAMBAR */}
+        <AnimatePresence>
+          {zoomedImageUrl && (
+            <div
+              onClick={() => setZoomedImageUrl(null)}
+              className="fixed inset-0 z-[140] bg-black/88 backdrop-blur-sm flex items-center justify-center p-4 cursor-zoom-out"
+            >
+              <div className="relative max-w-3xl w-full">
+                <button
+                  type="button"
+                  onClick={() => setZoomedImageUrl(null)}
+                  className="absolute -top-11 right-0 px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1 cursor-pointer bg-gradient-to-br from-[#FF831F] to-[#FF6B00] text-white shadow-lg"
+                >
+                  <X size={14} /> Tutup Gambar
+                </button>
+                <img
+                  src={zoomedImageUrl}
+                  alt="Perbesar Gambar"
+                  className="w-full max-h-[82vh] object-contain rounded-2xl bg-[#161619] p-2"
+                />
+              </div>
+            </div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
+
+  // ==========================================================================
+  // 10. EDITOR UNIVERSAL BLOCK TREE (ADMIN COOL ARCHITECTURAL EMERALD)
+  // ==========================================================================
+  const renderPointStyleSelector = (
+    currentStyle: SubPointStyle | undefined,
+    onSelectStyle: (style: SubPointStyle) => void
+  ) => {
+    const activeStyle = currentStyle || "alpha_lower";
+    return (
+      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl edufit-surface-subtle">
+        <span className="text-[10px] font-bold uppercase opacity-60 px-2">
+          Penomoran:
+        </span>
+        {POINT_STYLE_OPTIONS.map((opt) => {
+          const active = activeStyle === opt.key;
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectStyle(opt.key);
+              }}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold font-mono cursor-pointer ${
+                active ? "seg-btn-active shadow-2xs" : "seg-btn-idle"
+              }`}
+              title={opt.label}
+            >
+              {opt.sample}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderBulkConverterBox = (
+    helperKey: string,
+    buttonText: string,
+    helperTitle: string,
+    placeholderText: string,
+    onApplyBulkText: (rawText: string) => void
+  ) => {
+    const isOpen = openBulkHelperKey === helperKey;
+    const bufferVal = bulkPasteBuffer[helperKey] || "";
+
+    return (
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpenBulkHelperKey(isOpen ? null : helperKey);
+          }}
+          className={`px-3 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer ${
+            isOpen ? "btn-role-primary" : "badge-tint-role"
+          }`}
+        >
+          <ClipboardPaste size={12} />
+          <span>{isOpen ? `Tutup ${buttonText}` : buttonText}</span>
+        </button>
+
+        {isOpen && (
+          <div className="p-3.5 rounded-2xl border border-hairline edufit-card-secondary space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[10px] font-bold uppercase text-role-accent">
+                {helperTitle}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!bufferVal.trim()) {
+                    triggerDynamicIsland(
+                      "Kotak Teks Kosong",
+                      "Tempelkan teks terlebih dahulu sebelum menerapkan.",
+                      "error"
+                    );
+                    return;
+                  }
+                  onApplyBulkText(bufferVal);
+                  setBulkPasteBuffer({
+                    ...bulkPasteBuffer,
+                    [helperKey]: "",
+                  });
+                  setOpenBulkHelperKey(null);
+                }}
+                className="px-3.5 py-1.5 rounded-xl text-[10px] font-bold uppercase cursor-pointer btn-role-primary"
+              >
+                Terapkan Sekarang
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              value={bufferVal}
+              onChange={(e) =>
+                setBulkPasteBuffer({
+                  ...bulkPasteBuffer,
+                  [helperKey]: e.target.value,
+                })
+              }
+              placeholder={placeholderText}
+              className="w-full p-2.5 rounded-xl text-xs font-mono leading-relaxed outline-none edufit-card-primary"
+            />
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderUniversalInsertPicker = (
+    pickerId: string,
+    buttonLabel: string,
+    onSelect: (item: (typeof UNIVERSAL_INSERT_CATALOG)[number]) => void
+  ) => {
+    const isOpen = openUniversalPickerId === pickerId;
+    return (
+      <div className="space-y-2 pt-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {UNIVERSAL_INSERT_CATALOG.slice(0, 8).map((item) => {
+            const IconComp = item.icon;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect(item);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 cursor-pointer transition-transform hover:scale-[1.02] ${item.badgeClass}`}
+              >
+                <IconComp size={12} />
+                <span>{item.shortLabel}</span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpenUniversalPickerId(isOpen ? null : pickerId);
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1 cursor-pointer ${
+              isOpen ? "btn-role-primary" : "edufit-card-primary !rounded-xl"
+            }`}
+          >
+            <Plus size={12} />
+            <span>{isOpen ? "Tutup Pilihan" : buttonLabel}</span>
+          </button>
+        </div>
+
+        {isOpen && (
+          <div className="p-3 rounded-2xl border border-hairline edufit-card-secondary grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {UNIVERSAL_INSERT_CATALOG.map((item) => {
+              const IconComp = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(item);
+                  }}
+                  className="p-2.5 rounded-xl text-left flex items-center gap-2 text-[11px] font-bold cursor-pointer edufit-card-primary !rounded-xl hover:opacity-85"
+                >
+                  <IconComp size={13} className="text-role-accent shrink-0" />
+                  <span className="truncate">
+                    {item.shortLabel.replace("+ ", "")}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderUnifiedBlockHeaderInputs = (
+    block: ContentBlock,
+    codeLabel = "Kode / Nomor (Opsional)",
+    codePlaceholder = "B / 1 / K",
+    titleLabel = "Judul Bagian (Opsional)",
+    titlePlaceholder = "Ketik judul bagian...",
+    useTableTitleField = false
+  ) => {
+    const currentCode =
+      block.type === "procedure"
+        ? block.headingCode ?? block.procCode ?? ""
+        : block.headingCode ?? "";
+    const currentTitle = useTableTitleField
+      ? block.tableTitle ?? block.title ?? ""
+      : block.type === "tempo_simulator"
+      ? block.simulatorTitle ?? block.title ?? ""
+      : block.title ?? "";
+
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 sm:gap-3">
+        <div className="sm:col-span-3">
+          <label className="text-[10px] font-bold uppercase opacity-60 block mb-1">
+            {codeLabel}
+          </label>
+          <input
+            type="text"
+            value={currentCode}
+            onFocus={() =>
+              scrollPreviewToBlock(
+                block.id,
+                block.id,
+                false,
+                getBlockSummaryPreview(block)
+              )
+            }
+            onChange={(e) => {
+              const val = e.target.value;
+              if (block.type === "procedure") {
+                updateBlock(
+                  block.id,
+                  { headingCode: val, procCode: val },
+                  val || "Prosedur"
+                );
+              } else {
+                updateBlock(
+                  block.id,
+                  { headingCode: val },
+                  val || getBlockTypeMeta(block.type).zoneLabel
+                );
+              }
+            }}
+            placeholder={codePlaceholder}
+            className="w-full p-2.5 rounded-xl text-xs font-bold font-mono text-center outline-none edufit-surface-subtle"
+          />
+        </div>
+        <div className="sm:col-span-9">
+          <label className="text-[10px] font-bold uppercase opacity-60 block mb-1">
+            {titleLabel}
+          </label>
+          <input
+            type="text"
+            value={currentTitle}
+            onFocus={() =>
+              scrollPreviewToBlock(
+                block.id,
+                block.id,
+                false,
+                getBlockSummaryPreview(block)
+              )
+            }
+            onChange={(e) => {
+              const val = e.target.value;
+              if (useTableTitleField) {
+                updateBlock(
+                  block.id,
+                  { tableTitle: val, title: val },
+                  val || "Tabel Data"
+                );
+              } else if (block.type === "tempo_simulator") {
+                updateBlock(
+                  block.id,
+                  { simulatorTitle: val, title: val },
+                  val || "Grafik"
+                );
+              } else {
+                updateBlock(
+                  block.id,
+                  { title: val },
+                  val || getBlockTypeMeta(block.type).zoneLabel
+                );
+              }
+            }}
+            placeholder={titlePlaceholder}
+            className="w-full p-2.5 rounded-xl text-xs font-bold outline-none edufit-surface-subtle"
+          />
+        </div>
+      </div>
+    );
+  };
+
+  function renderBlockFieldsEditor(
+    block: ContentBlock,
+    idx: number,
+    isChildBlock = false
+  ) {
+    return (
+      <div
+        onClick={(e) => {
+          e.stopPropagation();
+          scrollPreviewToBlock(
+            block.id,
+            block.id,
+            false,
+            getBlockSummaryPreview(block)
+          );
+        }}
+        className="space-y-4 pt-3 border-t border-hairline"
+      >
+        {/* 1. IDENTITAS & TUJUAN PEMBELAJARAN (`cp_tp`) */}
+        {block.type === "cp_tp" && (
+          <div className="space-y-3.5">
+            {renderUnifiedBlockHeaderInputs(
+              block,
+              "Kode Huruf",
+              "A",
+              "Judul Identitas",
+              "Identitas dan Tujuan Pembelajaran"
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 rounded-2xl space-y-1.5 edufit-surface-subtle">
+                <input
+                  type="text"
+                  value={block.cpMainLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-cpmain`,
+                      block.id,
+                      false,
+                      "CP Utama"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { cpMainLabel: e.target.value },
+                      "CP Utama",
+                      `${block.id}-subnode-cpmain`
+                    )
+                  }
+                  placeholder="Judul Label 1..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none"
+                />
+                <input
+                  type="text"
+                  value={block.cpMain ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-cpmain`,
+                      block.id,
+                      false,
+                      "CP Utama"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { cpMain: e.target.value },
+                      "CP Utama",
+                      `${block.id}-subnode-cpmain`
+                    )
+                  }
+                  placeholder="Isi Elemen CP Utama..."
+                  className="w-full p-2 rounded-xl text-xs font-bold outline-none edufit-card-primary !rounded-xl"
+                />
+              </div>
+              <div className="p-3 rounded-2xl space-y-1.5 edufit-surface-subtle">
+                <input
+                  type="text"
+                  value={block.cpSupportLabel ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-cpsupport`,
+                      block.id,
+                      false,
+                      "CP Pendukung"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { cpSupportLabel: e.target.value },
+                      "CP Pendukung",
+                      `${block.id}-subnode-cpsupport`
+                    )
+                  }
+                  placeholder="Judul Label 2..."
+                  className="w-full bg-transparent text-[10px] font-bold uppercase text-sky-accent outline-none"
+                />
+                <input
+                  type="text"
+                  value={block.cpSupport ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-cpsupport`,
+                      block.id,
+                      false,
+                      "CP Pendukung"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { cpSupport: e.target.value },
+                      "CP Pendukung",
+                      `${block.id}-subnode-cpsupport`
+                    )
+                  }
+                  placeholder="Isi Elemen Pendukung..."
+                  className="w-full p-2 rounded-xl text-xs font-bold outline-none edufit-card-primary !rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl space-y-1.5 edufit-surface-subtle">
+              <input
+                type="text"
+                value={block.learningFocusLabel ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-focus`,
+                    block.id,
+                    false,
+                    "Fokus Pembelajaran"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { learningFocusLabel: e.target.value },
+                    "Fokus Pembelajaran",
+                    `${block.id}-subnode-focus`
+                  )
+                }
+                placeholder="Judul Fokus Pembelajaran..."
+                className="w-full bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none"
+              />
+              <textarea
+                rows={2}
+                value={block.learningFocus ?? ""}
+                onFocus={() =>
+                  scrollPreviewToBlock(
+                    `${block.id}-subnode-focus`,
+                    block.id,
+                    false,
+                    "Fokus Pembelajaran"
+                  )
+                }
+                onChange={(e) =>
+                  updateBlock(
+                    block.id,
+                    { learningFocus: e.target.value },
+                    "Fokus Pembelajaran",
+                    `${block.id}-subnode-focus`
+                  )
+                }
+                placeholder="Isi fokus pembelajaran unit ini..."
+                className="w-full p-2.5 rounded-xl text-xs outline-none edufit-card-primary !rounded-xl"
+              />
+            </div>
+
+            <div className="p-3.5 rounded-2xl space-y-2.5 edufit-surface-subtle">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="text"
+                  value={block.objectivesHeader ?? ""}
+                  onFocus={() =>
+                    scrollPreviewToBlock(
+                      `${block.id}-subnode-objheader`,
+                      block.id,
+                      false,
+                      "Tujuan Pembelajaran"
+                    )
+                  }
+                  onChange={(e) =>
+                    updateBlock(
+                      block.id,
+                      { objectivesHeader: e.target.value },
+                      "Tujuan Pembelajaran",
+                      `${block.id}-subnode-objheader`
+                    )
+                  }
+                  placeholder="Kalimat Pengantar Tujuan Pembelajaran..."
+                  className="flex-1 bg-transparent text-[10px] font-bold uppercase text-role-accent outline-none min-w-[180px]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = (block.objectivesList || []).length;
+                    updateBlock(
+                      block.id,
+                      {
+                        objectivesList: [...(block.objectivesList || []), ""],
+                      },
+                      `Tujuan #${nextIdx + 1}`,
+                      `${block.id}-subnode-obj-${nextIdx}`
+                    );
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-[10px] font-bold cursor-pointer btn-role-primary shrink-0"
+                >
+                  + Tambah Tujuan
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {renderPointStyleSelector(block.objectivesStyle, (st) =>
+                  updateBlock(
+                    block.id,
+                    { objectivesStyle: st },
+                    "Tujuan Pembelajaran",
+                    `${block.id}-subnode-objheader`
+                  )
+                )}
+                {renderBulkConverterBox(
+                  `tp_bulk_${block.id}`,
+                  "Tempel Poin",
+                  "Tempel Daftar Tujuan Pembelajaran dari Word/PDF (1 Baris = 1 Poin):",
+                  "a. Menjelaskan pengertian kebugaran jasmani...\nb. Membedakan komponen kebugaran...",
+                  (raw) => {
+                    const pts = parseTextToStringPoints(raw);
+                    if (pts.length > 0) {
+                      updateBlock(
+                        block.id,
+                        { objectivesList: pts },
+                        "Tujuan Pembelajaran",
+                        `${block.id}-subnode-obj-0`
+                      );
+                      triggerDynamicIsland(
+                        "Tujuan Pembelajaran Dibuat",
+                        `${pts.length} butir tujuan berhasil dimasukkan.`,
+                        "success"
+                      );
+                    }
+                  }
+                )}
+              </div>
+
+              {(block.objectivesList || []).map((obj, oIdx) => {
+                const badgeTxt = formatPointBadge(
+                  block.objectivesStyle || "alpha_lower",
+                  oIdx
+                );
+                return (
+                  <div key={oIdx} className="flex items-center gap-2">
+                    {badgeTxt !== "" && (
+                      <span className="w-7 h-7 rounded-xl text-xs font-bold font-mono flex items-center justify-center shrink-0 telemetry-bar-primary">
+                        {badgeTxt}
+                      </span>
+                    )}
+                    <input
+                      type="text"
+                      value={obj}
+                      onFocus={() =>
+                        scrollPreviewToBlock(
+                          `${block.id}-subnode-obj-${oIdx}`,
+                          block.id,
+                          false,
+                          `Tujuan ${badgeTxt || oIdx + 1}`
+                        )
+                      }
+                      onChange={(e) => {
+                        const next = [...(block.objectivesList || [])];
+                        next[oIdx] = e.target.value;
+                        updateBlock(
+                          block.id,
+                          { objectivesList: next },
+                          `Tujuan ${badgeTxt || oIdx + 1}`,
+                          `${block.id}-subnode-obj-${oIdx}`
+                        );
+                      }}
+                      placeholder={`Butir Tujuan Pembelajaran #${oIdx + 1}...`}
+                      className="flex-1 p-2 rounded-xl text-xs outline-none edufit-card-primary !rounded-xl"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateBlock(block.id, {
+                          objectivesList: (block.objectivesList || []).filter(
+                            (_, i) => i !== oIdx
+                          ),

@@ -1,0 +1,56 @@
+=== FILE: components\admin\materi\MateriPage.tsx | PART 11 | LINES 11317-11371 (of 11371) ===
+                  <X size={17} />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-bold font-mono uppercase tracking-widest text-rose-500 block">
+                  Konfirmasi Hapus Kurikulum · Kelas {activeGrade}
+                </span>
+                <h3 className="text-xl sm:text-2xl font-light tracking-tight">
+                  Hapus <span className="font-semibold">Unit Materi?</span>
+                </h3>
+                <p className="text-xs sm:text-sm opacity-70 leading-relaxed break-words">
+                  Unit &quot;{deleteTarget.name}&quot; akan dihapus permanen
+                  dari pustaka materi web dan aplikasi mobile siswa.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={() => setDeleteTarget(null)}
+                  className="py-3 rounded-2xl text-xs font-bold uppercase tracking-wider cursor-pointer edufit-surface-subtle"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeleting}
+                  onClick={handleConfirmDelete}
+                  className="py-3 rounded-2xl text-xs font-bold uppercase tracking-wider cursor-pointer bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50"
+                >
+                  {isDeleting ? "Menghapus..." : "Ya, Hapus"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* MODAL IMPOR DOKUMEN LANGSUNG DARI DAFTAR PUSTAKA */}
+      <DocumentImportModal
+        isOpen={isWordImporterOpen}
+        defaultGrade={activeGrade}
+        onClose={() => setIsWordImporterOpen(false)}
+        onApplyImport={handleApplyStructuredDocumentImport}
+        onNotify={triggerDynamicIsland}
+        onApplyLegacyRawText={(rawText) => {
+          setRawWordDocumentText(rawText);
+          handleSmartWordDocumentImport(rawText);
+        }}
+      />
+    </div>
+  );
+}

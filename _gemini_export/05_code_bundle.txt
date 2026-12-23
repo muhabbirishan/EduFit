@@ -1,0 +1,651 @@
+================================================================================
+FILE: lib\serverAuth.ts
+================================================================================
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+
+export type EdufitRole = "admin" | "guru" | "siswa";
+
+export interface VerifiedApiCaller {
+  id: string;
+  email: string;
+  full_name: string;
+  role: EdufitRole;
+  school_id: string | null;
+}
+
+export type AuthGuardResult =
+  | {
+      ok: true;
+      caller: VerifiedApiCaller;
+      supabaseAdmin: SupabaseClient;
+    }
+  | {
+      ok: false;
+      response: NextResponse;
+    };
+
+let cachedAdminClient: SupabaseClient | null = null;
+
+export function getSupabaseAdminClient(): SupabaseClient {
+  if (cachedAdminClient) return cachedAdminClient;
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    throw new Error(
+      "Konfigurasi server tidak lengkap: NEXT_PUBLIC_SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diatur."
+    );
+  }
+
+  cachedAdminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
+
+  return cachedAdminClient;
+}
+
+export function isValidEmail(raw: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw.trim());
+}
+
+export function isValidUuid(raw: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    raw.trim()
+  );
+}
+
+export function normalizeGender(raw: unknown): "L" | "P" | null {
+  if (typeof raw !== "string") return null;
+  const clean = raw.trim().toUpperCase();
+  if (clean === "L" || clean === "PUTRA" || clean === "LAKI-LAKI") return "L";
+  if (clean === "P" || clean === "PUTRI" || clean === "PEREMPUAN") return "P";
+  return null;
+}
+
+export function normalizeBirthDate(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const clean = raw.trim();
+  if (!clean) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+
+  const parsed = new Date(`${clean}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  const year = parsed.getUTCFullYear();
+  const currentYear = new Date().getUTCFullYear();
+  if (year < 1990 || year > currentYear - 8) return null;
+
+  return clean;
+}
+
+export async function requireApiRole(
+  req: Request,
+  allowedRoles: EdufitRole[]
+): Promise<AuthGuardResult> {
+  let supabaseAdmin: SupabaseClient;
+  try {
+    supabaseAdmin = getSupabaseAdminClient();
+  } catch (err: unknown) {
+    const message =
+      err instanceof Error ? err.message : "Konfigurasi server bermasalah.";
+    return {
+      ok: false,
+      response: NextResponse.json({ error: message }, { status: 500 }),
+    };
+  }
+
+  const authHeader =
+    req.headers.get("authorization") ?? req.headers.get("Authorization") ?? "";
+  const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+  const accessToken = tokenMatch?.[1]?.trim() ?? "";
+
+  if (!accessToken) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Akses ditolak: sesi autentikasi tidak ditemukan." },
+        { status: 401 }
+      ),
+    };
+  }
+
+  const { data: userData, error: userError } =
+    await supabaseAdmin.auth.getUser(accessToken);
+
+  if (userError || !userData?.user) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Sesi tidak valid atau telah kedaluwarsa. Silakan masuk ulang." },
+        { status: 401 }
+      ),
+    };
+  }
+
+  const { data: profile, error: profileError } = await supabaseAdmin
+    .from("user_profiles")
+    .select("id, email, full_name, role, school_id")
+    .eq("id", userData.user.id)
+    .maybeSingle();
+
+  if (profileError || !profile) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: "Profil pengguna tidak terdaftar di sistem EduFit." },
+        { status: 403 }
+      ),
+    };
+  }
+
+  const normalizedRole = String(profile.role ?? "")
+    .trim()
+    .toLowerCase() as EdufitRole;
+
+  if (!allowedRoles.includes(normalizedRole)) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error:
+            "Akses ditolak: akun Anda tidak memiliki izin untuk menjalankan tindakan ini.",
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return {
+    ok: true,
+    supabaseAdmin,
+    caller: {
+      id: String(profile.id),
+      email: String(profile.email ?? userData.user.email ?? ""),
+      full_name: String(profile.full_name ?? ""),
+      role: normalizedRole,
+      school_id: profile.school_id ? String(profile.school_id) : null,
+    },
+  };
+}
+
+================================================================================
+FILE: lib\supabase.ts
+================================================================================
+// lib/supabase.ts
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+export const supabase = createClient(supabaseUrl, supabaseKey);
+
+================================================================================
+FILE: app\(dashboard)\admin\arsip\page.tsx
+================================================================================
+import ArsipPage from "@/components/admin/arsip/ArsipPage";
+
+export const instant = false;
+
+export const metadata = {
+  title: "Arsip, Kelulusan & Riset | EduFit",
+  description:
+    "Pusat evaluasi kenaikan kelas, penyimpanan arsip tahun ajaran, dan unduh data penelitian PJOK.",
+};
+
+export default function AdminArsipRoutePage() {
+  return <ArsipPage />;
+}
+
+================================================================================
+FILE: app\(dashboard)\admin\evaluasi\page.tsx
+================================================================================
+// app/(dashboard)/admin/evaluasi/page.tsx
+import EvaluasiPage from "@/components/admin/evaluasi/EvaluasiPage";
+
+export const instant = false;
+
+export const metadata = {
+    title: "Kelola Evaluasi | EduFit Admin",
+    description: "Manajemen Pretest, Posttest, dan Bank Soal.",
+};
+
+export default function Page() {
+    return <EvaluasiPage />;
+}
+
+================================================================================
+FILE: app\(dashboard)\admin\institusi\page.tsx
+================================================================================
+// app/(dashboard)/admin/institusi/page.tsx
+import InstitusiPage from "@/components/admin/institusi/InstitusiPage";
+
+// Mematikan validasi Turbopack untuk instant navigation
+export const instant = false;
+
+export const metadata = {
+    title: "Kelola Institusi | EduFit Admin",
+    description: "Manajemen sekolah, tingkatan, dan pendaftaran akun guru.",
+};
+
+export default function Page() {
+    return <InstitusiPage />;
+}
+
+================================================================================
+FILE: app\(dashboard)\admin\instrumen\page.tsx
+================================================================================
+import InstrumenPage from "@/components/admin/instrumen/InstrumenPage";
+
+export const instant = false;
+
+export const metadata = { title: "Rancangan & Instrumen | EduFit Admin" };
+export default function Page() { return <InstrumenPage />; }
+
+================================================================================
+FILE: app\(dashboard)\admin\materi\page.tsx
+================================================================================
+// app/(dashboard)/admin/materi/page.tsx
+import MateriPage from "@/components/admin/materi/MateriPage";
+
+export const instant = false;
+
+export const metadata = {
+  title: "Materi & Refleksi | EduFit Admin",
+  description: "Kelola konten bahan ajar, media interaktif, tabel norma, dan pertanyaan pemantik untuk refleksi siswa.",
+};
+
+export default function Page() {
+  return <MateriPage />;
+}
+
+================================================================================
+FILE: app\(dashboard)\admin\page.tsx
+================================================================================
+import AdminDashboard from "@/components/admin/AdminDashboard";
+export const instant = false;
+
+export const metadata = {
+  title: "Dashboard Admin | EduFit",
+  description: "Pantau pemahaman dan rancangan siswa.",
+};
+
+export default function AdminPage() {
+  return <AdminDashboard />;
+}
+
+================================================================================
+FILE: app\(dashboard)\admin\praktik\page.tsx
+================================================================================
+// app/(dashboard)/admin/praktik/page.tsx
+import PraktikPage from "@/components/admin/praktik/PraktikPage";
+
+export const instant = false;
+
+export const metadata = {
+    title: "Praktik Opsional | EduFit Admin",
+    description: "Rekapitulasi kegiatan praktik lapangan opsional dari seluruh kelas.",
+};
+
+export default function Page() {
+    return <PraktikPage />;
+}
+
+================================================================================
+FILE: app\(dashboard)\admin\program\page.tsx
+================================================================================
+import ProgramPage from "@/components/admin/program/ProgramPage";
+
+export const instant = false;
+
+export const metadata = { title: "Program Kebugaran | EduFit Admin" };
+export default function Page() { return <ProgramPage />; }
+
+================================================================================
+FILE: app\(dashboard)\layout.tsx
+================================================================================
+"use client";
+
+import Sidebar from "@/components/dashboard/Sidebar";
+import { supabase } from "@/lib/supabase";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const [isAllowed, setIsAllowed] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const verifyAdminAccess = async () => {
+      try {
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser();
+
+        if (!active) return;
+
+        if (userError || !user) {
+          router.replace("/login");
+          return;
+        }
+
+        const { data: profile, error: profileError } = await supabase
+          .from("user_profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (!active) return;
+
+        const role = String(profile?.role ?? "")
+          .trim()
+          .toLowerCase();
+
+        if (profileError || role !== "admin") {
+          await supabase.auth.signOut();
+          if (active) {
+            setIsAllowed(false);
+            router.replace("/login");
+          }
+          return;
+        }
+
+        setIsAllowed(true);
+      } catch {
+        if (active) {
+          setIsAllowed(false);
+          router.replace("/login");
+        }
+      }
+    };
+
+    verifyAdminAccess();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT" && active) {
+        setIsAllowed(false);
+        router.replace("/login");
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [router]);
+
+  if (!isAllowed) {
+    return (
+      <div className="edufit-admin-theme fixed inset-0 bg-[var(--ref-canvas-bg)]" />
+    );
+  }
+
+  return (
+    <div className="edufit-admin-theme min-h-screen transition-colors duration-300 relative overflow-x-clip flex flex-col bg-[var(--ref-canvas-bg)] text-[var(--ref-text-primary)]">
+      <Sidebar
+        isMobileOpen={isMobileMenuOpen}
+        closeMobile={() => setIsMobileMenuOpen(false)}
+        isCollapsed={isDesktopCollapsed}
+        setIsCollapsed={setIsDesktopCollapsed}
+      />
+
+      {/* Tanpa z-index pada <main> agar modal z-[100] tetap tampil di atas sticky navbar */}
+      <main className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-12 pt-5 sm:pt-6 lg:pt-8 pb-16">
+        {children}
+      </main>
+    </div>
+  );
+}
+
+
+================================================================================
+FILE: app\api\create-teacher\route.ts
+================================================================================
+import {
+    isValidEmail,
+    isValidUuid,
+    requireApiRole,
+} from "@/lib/serverAuth";
+import { NextResponse } from "next/server";
+
+interface CreateTeacherBody {
+  email?: unknown;
+  password?: unknown;
+  full_name?: unknown;
+  school_id?: unknown;
+}
+
+export async function POST(req: Request) {
+  const guard = await requireApiRole(req, ["admin"]);
+  if (!guard.ok) return guard.response;
+
+  const { supabaseAdmin } = guard;
+
+  let body: CreateTeacherBody;
+  try {
+    body = (await req.json()) as CreateTeacherBody;
+  } catch {
+    return NextResponse.json(
+      { error: "Format payload JSON tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  const email =
+    typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const fullName =
+    typeof body.full_name === "string" ? body.full_name.trim() : "";
+  const schoolId =
+    typeof body.school_id === "string" ? body.school_id.trim() : "";
+
+  if (!fullName || fullName.length < 2) {
+    return NextResponse.json(
+      { error: "Nama lengkap guru wajib diisi minimal 2 karakter." },
+      { status: 400 }
+    );
+  }
+
+  if (!email || !isValidEmail(email)) {
+    return NextResponse.json(
+      { error: "Format alamat email guru tidak valid." },
+      { status: 400 }
+    );
+  }
+
+  if (!password || password.length < 6) {
+    return NextResponse.json(
+      { error: "Kata sandi minimal 6 karakter." },
+      { status: 400 }
+    );
+  }
+
+  if (!schoolId || !isValidUuid(schoolId)) {
+    return NextResponse.json(
+      { error: "Sekolah tujuan wajib dipilih secara valid." },
+      { status: 400 }
+    );
+  }
+
+  let createdUserId: string | null = null;
+
+  try {
+    // Pastikan sekolah tujuan benar-benar ada
+    const { data: schoolRow, error: schoolError } = await supabaseAdmin
+      .from("schools")
+      .select("id, name")
+      .eq("id", schoolId)
+      .maybeSingle();
+
+    if (schoolError) {
+      throw new Error(`Gagal memverifikasi sekolah: ${schoolError.message}`);
+    }
+
+    if (!schoolRow) {
+      return NextResponse.json(
+        { error: "Sekolah tujuan tidak ditemukan di database." },
+        { status: 404 }
+      );
+    }
+
+    // 1. Buat user di Supabase Auth (langsung terverifikasi)
+    const { data: authData, error: authError } =
+      await supabaseAdmin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          full_name: fullName,
+          role: "guru",
+        },
+      });
+
+    if (authError) {
+      const lower = authError.message.toLowerCase();
+      if (
+        lower.includes("already") ||
+        lower.includes("registered") ||
+        lower.includes("exists")
+      ) {
+        return NextResponse.json(
+          { error: "Email tersebut sudah terdaftar pada akun lain." },
+          { status: 409 }
+        );
+      }
+      return NextResponse.json(
+        { error: `Gagal membuat akun autentikasi: ${authError.message}` },
+        { status: 400 }
+      );
+    }
+
+    if (!authData.user?.id) {
+      throw new Error("Gagal mendapatkan ID akun autentikasi baru.");
+    }
+
+    createdUserId = authData.user.id;
+
+    // 2. Simpan profil guru ke public.user_profiles
+    const { error: profileError } = await supabaseAdmin
+      .from("user_profiles")
+      .upsert(
+        {
+          id: createdUserId,
+          school_id: schoolRow.id,
+          full_name: fullName,
+          email,
+          role: "guru",
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+
+    if (profileError) {
+      throw new Error(`Gagal menyimpan profil guru: ${profileError.message}`);
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Akun guru berhasil dibuat.",
+        user: {
+          id: createdUserId,
+          email,
+          full_name: fullName,
+          role: "guru",
+          school_id: schoolRow.id,
+          school_name: schoolRow.name,
+        },
+      },
+      { status: 201 }
+    );
+  } catch (err: unknown) {
+    // Rollback penuh agar tidak ada akun yatim di Auth
+    if (createdUserId) {
+      await supabaseAdmin.from("user_profiles").delete().eq("id", createdUserId);
+      await supabaseAdmin.auth.admin.deleteUser(createdUserId);
+    }
+
+    const message =
+      err instanceof Error ? err.message : "Terjadi kesalahan saat membuat akun guru.";
+    console.error("[API /api/create-teacher] Error:", message);
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+================================================================================
+FILE: app\edufit-meridian.css
+================================================================================
+/* ============================================================================
+ * EDUFIT MERIDIAN COMPATIBILITY LAYER
+ * Sumber token warna utama berada di `app/globals.css`.
+ * File ini hanya menyimpan variasi kartu tambahan yang dibungkus `@layer components`
+ * agar tidak pernah menimpa token warna Role Admin & Guru di `globals.css`.
+ * ============================================================================ */
+
+@layer components {
+  .edufit-athletic-card {
+    background: var(--ref-card-solid);
+    border: 1px solid var(--ref-card-border);
+    border-radius: 22px;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease;
+  }
+
+  .edufit-athletic-card:hover {
+    border-color: var(--role-accent-solid);
+    transform: translateY(-2px);
+  }
+
+  .edufit-roster-strip {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  .edufit-roster-strip:hover {
+    border-color: var(--ref-border-strong);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.14);
+  }
+
+  .edufit-book-card,
+  .edufit-media-card,
+  .edufit-exam-ledger,
+  .edufit-fitt-matrix {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease;
+  }
+
+  .edufit-book-card:hover,
+  .edufit-media-card:hover,
+  .edufit-fitt-matrix:hover {
+    border-color: var(--ref-border-strong);
+    transform: translateY(-1px);
+  }
+
+  .edufit-exam-ledger:hover {
+    border-color: var(--role-accent-solid);
+    transform: translateY(-1px);
+  }
+}
+

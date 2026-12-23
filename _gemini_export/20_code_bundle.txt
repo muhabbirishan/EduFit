@@ -1,0 +1,729 @@
+================================================================================
+FILE: components\landing\AppScreensCarouselSection.tsx
+================================================================================
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Timer,
+  Users,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import SmartImage from "./SmartImage";
+import { APP_SCREEN_CARDS, type AppScreenFacilityCard } from "./landingData";
+
+function PhoneMockupOverlay({ card }: { card: AppScreenFacilityCard }) {
+  return (
+    <div className="relative w-full h-full">
+      <SmartImage
+        src={card.backdrop.src}
+        fallbackSrc={card.backdrop.fallback}
+        alt={card.backdrop.alt}
+        className="w-full h-full object-cover object-center"
+      />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.08) 42%, rgba(0,0,0,0.62) 100%)",
+        }}
+      />
+
+      {/* Crisp compact phone frame inside card */}
+      <div className="absolute inset-x-4 top-12 bottom-[106px] flex items-center justify-center">
+        <div className="w-full max-w-[168px] h-full rounded-[18px] bg-white text-[#111111] border-[3px] border-[#111111] shadow-2xl p-2.5 flex flex-col justify-between overflow-hidden">
+          {card.id === "tkji-siswa" && (
+            <>
+              <div>
+                <div className="flex items-center justify-between text-[7.5px] font-semibold uppercase text-[#5A5D5E]">
+                  <span>EduFit Live</span>
+                  <span className="text-[#C76D45]">GPS</span>
+                </div>
+                <div className="mt-1.5 rounded-xl bg-[#111111] text-white p-2 text-center">
+                  <span className="text-[7px] uppercase tracking-wider text-white/65 block">
+                    Pos 01 · Lari 60m
+                  </span>
+                  <span className="text-lg font-semibold tabular-nums">
+                    00:07.8
+                  </span>
+                </div>
+                <div className="mt-1.5 space-y-1">
+                  {["60m · 4", "Gantung · 4", "Sit-Up · 4"].map((t) => (
+                    <div
+                      key={t}
+                      className="rounded bg-[#F4F4F3] px-1.5 py-0.5 text-[7.5px] font-medium flex justify-between"
+                    >
+                      <span>{t.split(" · ")[0]}</span>
+                      <span>Nilai {t.split(" · ")[1]}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-center gap-1 text-[7px] text-[#5A5D5E]">
+                <Timer className="w-2.5 h-2.5 text-[#C76D45]" />
+                <span>tkji-siswa.png</span>
+              </div>
+            </>
+          )}
+
+          {card.id === "tkji-guru" && (
+            <>
+              <div>
+                <div className="flex items-center justify-between text-[7.5px] font-semibold uppercase text-[#5A5D5E]">
+                  <span>Panel Guru</span>
+                  <Users className="w-2.5 h-2.5 text-[#111111]" />
+                </div>
+                <div className="mt-1.5 rounded-xl bg-[#C76D45] text-white p-2">
+                  <span className="text-[7.5px] font-semibold block">
+                    Gelombang 1
+                  </span>
+                  <span className="text-[7px] text-white/85 block">
+                    5 Siswa · TKJI &amp; IMT
+                  </span>
+                </div>
+                <div className="mt-1.5 space-y-1">
+                  {[
+                    ["Siswa 01", "7.6s"],
+                    ["Siswa 02", "8.1s"],
+                    ["Siswa 03", "7.9s"],
+                  ].map(([n, v]) => (
+                    <div
+                      key={n}
+                      className="rounded bg-[#F4F4F3] px-1.5 py-0.5 text-[7.5px] font-medium flex justify-between"
+                    >
+                      <span>{n}</span>
+                      <span className="tabular-nums">{v}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="text-center text-[7px] text-[#5A5D5E]">
+                tkji-guru.png
+              </div>
+            </>
+          )}
+
+          {card.id === "materi-siswa" && (
+            <>
+              <div>
+                <div className="flex items-center justify-between text-[7.5px] font-semibold uppercase text-[#5A5D5E]">
+                  <span>Modul</span>
+                  <span className="text-[#2C705C]">Unit 02</span>
+                </div>
+                <div className="mt-1.5 rounded-xl bg-[#F4F4F3] p-2">
+                  <span className="text-[9px] font-semibold leading-tight block">
+                    Prinsip FITT &amp; Kebugaran
+                  </span>
+                </div>
+                <div className="mt-1.5 space-y-1">
+                  {["Frekuensi 3–5×", "Cek denyut nadi", "Durasi 15–30m"].map(
+                    (it) => (
+                      <div
+                        key={it}
+                        className="flex items-center gap-1 text-[7.5px]"
+                      >
+                        <CheckCircle2 className="w-2.5 h-2.5 text-[#2C705C] shrink-0" />
+                        <span className="truncate">{it}</span>
+                      </div>
+                    )
+                  )}
+                </div>
+              </div>
+              <div className="text-center text-[7px] text-[#5A5D5E]">
+                materi-siswa.png
+              </div>
+            </>
+          )}
+
+          {card.id === "grafik-pemahaman" && (
+            <>
+              <div>
+                <div className="flex items-center justify-between text-[7.5px] font-semibold uppercase text-[#5A5D5E]">
+                  <span>Statistik</span>
+                  <BarChart3 className="w-2.5 h-2.5 text-[#2C705C]" />
+                </div>
+                <div className="mt-1.5 rounded-xl bg-[#111111] text-white p-2">
+                  <span className="text-[6.5px] uppercase text-white/65 block">
+                    Peningkatan
+                  </span>
+                  <span className="text-base font-semibold text-[#F17C42]">
+                    +26 Poin
+                  </span>
+                  <svg viewBox="0 0 120 34" className="w-full h-8 mt-0.5">
+                    <path
+                      d="M6 28 L38 22 L76 13 L112 5"
+                      fill="none"
+                      stroke="#F17C42"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                    <circle cx="6" cy="28" r="2.5" fill="#fff" />
+                    <circle cx="112" cy="5" r="3" fill="#F17C42" />
+                  </svg>
+                </div>
+                <div className="mt-1 grid grid-cols-2 gap-1 text-center text-[7px]">
+                  <div className="rounded bg-[#F4F4F3] py-0.5 font-semibold">
+                    Pre 62
+                  </div>
+                  <div className="rounded bg-[#2C705C] text-white py-0.5 font-semibold">
+                    Post 88
+                  </div>
+                </div>
+              </div>
+              <div className="text-center text-[7px] text-[#5A5D5E]">
+                grafik-pemahaman.png
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function AppScreensCarouselSection({
+  availableScreens = {},
+}: {
+  availableScreens?: Record<string, boolean>;
+}) {
+  const [failedScreens, setFailedScreens] = useState<Record<string, boolean>>(
+    {}
+  );
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  const canRenderRealImage = (cardId: string) =>
+    availableScreens[cardId] === true && failedScreens[cardId] !== true;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (lightboxIdx === null) return;
+      if (e.key === "Escape") setLightboxIdx(null);
+      if (e.key === "ArrowRight") {
+        setLightboxIdx((prev) =>
+          prev === null ? null : (prev + 1) % APP_SCREEN_CARDS.length
+        );
+      }
+      if (e.key === "ArrowLeft") {
+        setLightboxIdx((prev) =>
+          prev === null
+            ? null
+            : (prev - 1 + APP_SCREEN_CARDS.length) % APP_SCREEN_CARDS.length
+        );
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxIdx]);
+
+  const activeLightbox =
+    lightboxIdx !== null ? APP_SCREEN_CARDS[lightboxIdx] : null;
+
+  return (
+    <section
+      id="layar"
+      className="px-2.5 sm:px-4 lg:px-5 max-w-[1380px] mx-auto"
+    >
+      {/* Signature Elevated Soft Rounded Container (Rallyo "Explore Our Facilities") */}
+      <div className="rounded-[24px] sm:rounded-[30px] bg-[#F4F4F3] px-4 sm:px-8 lg:px-10 py-10 sm:py-14">
+        {/* Header Row: Left Pill + Centered Heading */}
+        <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8 sm:mb-10">
+          <span className="rc-tag-pill">Tampilan Aplikasi</span>
+
+          <h2 className="lg:absolute lg:left-1/2 lg:-translate-x-1/2 text-[26px] min-[375px]:text-[30px] sm:text-[34px] lg:text-[42px] font-medium tracking-[-0.035em] text-[#111111] lg:whitespace-nowrap">
+            Jelajahi Layar Aplikasi
+          </h2>
+
+          <div className="hidden lg:block w-24" aria-hidden="true" />
+        </div>
+
+        {/* 4 Rounded Portrait Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {APP_SCREEN_CARDS.map((card, idx) => {
+            const showReal = canRenderRealImage(card.id);
+            const isFocused = activeIdx === idx;
+            return (
+              <article
+                key={card.id}
+                onMouseEnter={() => setActiveIdx(idx)}
+                onClick={() => setLightboxIdx(idx)}
+                className={`group relative h-[370px] sm:h-[380px] lg:h-[390px] rounded-[20px] overflow-hidden cursor-pointer transition-all duration-300 ${
+                  isFocused
+                    ? "ring-2 ring-[#111111]/20 shadow-lg"
+                    : "hover:shadow-md"
+                }`}
+              >
+                {showReal ? (
+                  <>
+                    <img
+                      src={card.src}
+                      alt={card.title}
+                      loading="lazy"
+                      onError={() =>
+                        setFailedScreens((prev) => ({
+                          ...prev,
+                          [card.id]: true,
+                        }))
+                      }
+                      className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          "linear-gradient(180deg, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.58) 100%)",
+                      }}
+                    />
+                  </>
+                ) : (
+                  <PhoneMockupOverlay card={card} />
+                )}
+
+                {/* Top-Right Glass Pill Tag */}
+                <span className="rc-glass-pill absolute top-3.5 right-3.5 text-[10px]">
+                  {card.topRightTag}
+                </span>
+
+                {/* Bottom Frosted Glass Card Box matching Rallyo Club */}
+                <div className="absolute inset-x-2.5 bottom-2.5 rounded-[14px] bg-black/38 backdrop-blur-md border border-white/25 p-3 text-white">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full border border-white/55 text-[9.5px] font-medium">
+                      {card.pillTag}
+                    </span>
+                    <span className="w-7 h-7 rounded-full bg-[#111111] group-hover:bg-white text-white group-hover:text-[#111111] flex items-center justify-center transition-colors shrink-0">
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <h3 className="text-[13.5px] font-medium leading-snug">
+                    {card.title}
+                  </h3>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* Bottom Caption + Circular Arrows */}
+        <div className="mt-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs text-[#5A5D5E] max-w-[340px] leading-relaxed">
+            <strong className="text-[#111111]">
+              {APP_SCREEN_CARDS[activeIdx].topRightTag}:
+            </strong>{" "}
+            {APP_SCREEN_CARDS[activeIdx].caption}
+          </p>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              aria-label="Layar sebelumnya"
+              onClick={() =>
+                setActiveIdx(
+                  (prev) =>
+                    (prev - 1 + APP_SCREEN_CARDS.length) %
+                    APP_SCREEN_CARDS.length
+                )
+              }
+              className="w-9 h-9 rounded-full border border-[#111111]/30 hover:bg-white text-[#111111] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 stroke-[1.7]" />
+            </button>
+            <button
+              type="button"
+              aria-label="Layar berikutnya"
+              onClick={() =>
+                setActiveIdx((prev) => (prev + 1) % APP_SCREEN_CARDS.length)
+              }
+              className="w-9 h-9 rounded-full bg-[#111111] hover:bg-[#262626] text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ArrowRight className="w-4 h-4 stroke-[1.7]" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Lightbox Modal */}
+      <AnimatePresence>
+        {activeLightbox && lightboxIdx !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setLightboxIdx(null)}
+            className="fixed inset-0 z-[70] bg-black/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
+          >
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              transition={{ duration: 0.22 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[420px] max-h-[92svh] overflow-y-auto rounded-[24px] bg-white text-[#111111] shadow-2xl"
+            >
+              <div className="relative h-[50svh] min-h-[320px] bg-[#F4F4F3] overflow-hidden">
+                {canRenderRealImage(activeLightbox.id) ? (
+                  <img
+                    src={activeLightbox.src}
+                    alt={activeLightbox.title}
+                    onError={() =>
+                      setFailedScreens((prev) => ({
+                        ...prev,
+                        [activeLightbox.id]: true,
+                      }))
+                    }
+                    className="w-full h-full object-contain p-3"
+                  />
+                ) : (
+                  <PhoneMockupOverlay card={activeLightbox} />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLightboxIdx(null)}
+                  aria-label="Tutup pratinjau"
+                  className="absolute top-3 right-3 w-9 h-9 rounded-full bg-[#111111] text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 flex items-start sm:items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <span className="rc-tag-pill">
+                    {activeLightbox.topRightTag}
+                  </span>
+                  <h4 className="mt-2 text-lg font-medium leading-tight">
+                    {activeLightbox.title}
+                  </h4>
+                  <p className="mt-1 text-xs text-[#5A5D5E] leading-relaxed">
+                    {activeLightbox.caption}
+                  </p>
+                  <p className="mt-2 text-[10px] text-[#7A7D7E] break-all">
+                    Slot file: {activeLightbox.fileHint}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    aria-label="Sebelumnya"
+                    onClick={() =>
+                      setLightboxIdx(
+                        (lightboxIdx - 1 + APP_SCREEN_CARDS.length) %
+                          APP_SCREEN_CARDS.length
+                      )
+                    }
+                    className="w-8 h-8 rounded-full border border-black/20 flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Berikutnya"
+                    onClick={() =>
+                      setLightboxIdx(
+                        (lightboxIdx + 1) % APP_SCREEN_CARDS.length
+                      )
+                    }
+                    className="w-8 h-8 rounded-full bg-[#111111] text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
+  );
+}
+
+
+================================================================================
+FILE: components\landing\AppScreensShowcase.tsx
+================================================================================
+
+
+================================================================================
+FILE: components\landing\ConfidenceBentoSection.tsx
+================================================================================
+"use client";
+
+import { ArrowUpRight, Award, Plus } from "lucide-react";
+import { useState } from "react";
+import SmartImage from "./SmartImage";
+import { BENTO_MEDIA } from "./landingData";
+
+export default function ConfidenceBentoSection() {
+  const [activeNote, setActiveNote] = useState<string | null>(null);
+
+  const scrollTo = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth" });
+  };
+
+  return (
+    <section className="px-4 sm:px-8 lg:px-10 py-14 sm:py-20 max-w-[1380px] mx-auto">
+      {/* Left-aligned clean neo-grotesque heading */}
+      <h2 className="text-[28px] min-[375px]:text-[32px] sm:text-[40px] lg:text-[44px] font-medium tracking-[-0.035em] leading-[1.08] text-[#111111] max-w-[540px] mb-8 sm:mb-10">
+        Kami membantu siswa memahami kebugaran dengan percaya diri
+      </h2>
+
+      {/* Asymmetric Horizontal Bento Row matching Rallyo Club */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-start">
+        {/* Card 1: Large Sky-Blue Photo Card ("Experience" -> "Pemahaman") */}
+        <div className="md:col-span-6 lg:col-span-5">
+          <div className="group relative h-[300px] sm:h-[330px] rounded-[24px] overflow-hidden bg-[#5F95BD]">
+            <SmartImage
+              src={BENTO_MEDIA.experience.src}
+              fallbackSrc={BENTO_MEDIA.experience.fallback}
+              alt={BENTO_MEDIA.experience.alt}
+              className="w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-105"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(180deg, rgba(15,48,80,0.16) 0%, rgba(15,48,80,0.08) 45%, rgba(12,32,56,0.72) 100%)",
+              }}
+            />
+
+            {/* Top-left subtle glass badge */}
+            <div className="absolute top-4 left-4 w-9 h-9 rounded-full border border-white/55 bg-white/15 backdrop-blur-md text-white flex items-center justify-center">
+              <Award className="w-4 h-4 stroke-[1.8]" />
+            </div>
+
+            {/* Overlapping Avatar Cluster Pill */}
+            <div className="absolute top-16 left-4 inline-flex items-center -space-x-2 rounded-full bg-white/95 p-1 pr-2.5 shadow-md">
+              {BENTO_MEDIA.avatars.map((av) => (
+                <SmartImage
+                  key={av.alt}
+                  src={av.src}
+                  fallbackSrc={av.fallback}
+                  alt={av.alt}
+                  className="w-7 h-7 rounded-full object-cover object-top border-2 border-white"
+                />
+              ))}
+              <span className="w-6 h-6 rounded-full bg-[#111111] text-white flex items-center justify-center ml-1">
+                <Plus className="w-3 h-3" />
+              </span>
+            </div>
+
+            {/* Bottom Content */}
+            <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
+              <div className="text-white max-w-[260px]">
+                <h3 className="text-2xl sm:text-[28px] font-medium tracking-[-0.025em] leading-none">
+                  Pemahaman
+                </h3>
+                <p className="mt-2 text-[11.5px] text-white/85 leading-snug">
+                  Fokus utama EduFit adalah penguasaan materi Penjas Kelas X,
+                  XI, dan XII secara bertahap.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => scrollTo("program")}
+                aria-label="Lihat materi pemahaman"
+                className="w-11 h-11 rounded-full bg-white hover:bg-[#111111] text-[#111111] hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+              >
+                <ArrowUpRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Side Nested Column: 3 Compact Cards + Teal Highlight Statement */}
+        <div className="md:col-span-6 lg:col-span-7 flex flex-col justify-between gap-7">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
+            {/* Card 2: White Radial Dial Card ("Comprehensive Solutions" -> "Statistik") */}
+            <div className="lg:col-span-5 rounded-[22px] bg-[#F7F7F6] p-5 flex flex-col justify-between min-h-[200px] lg:min-h-[210px] border border-black/[0.04]">
+              <div className="flex items-center justify-center pt-1">
+                <div className="relative w-28 h-28 flex items-center justify-center">
+                  <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+                    <defs>
+                      <linearGradient id="rcDialGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#F17C42" />
+                        <stop offset="65%" stopColor="#F6C8A8" />
+                        <stop offset="100%" stopColor="#ECECEB" />
+                      </linearGradient>
+                    </defs>
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="46"
+                      fill="none"
+                      stroke="#ECECEB"
+                      strokeWidth="12"
+                    />
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="46"
+                      fill="none"
+                      stroke="url(#rcDialGrad)"
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                      strokeDasharray="289"
+                      strokeDashoffset="76"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-sm font-semibold text-[#111111]">
+                      N-Gain
+                    </span>
+                    <span className="text-[10px] text-[#5A5D5E]">
+                      Pre → Post
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="text-[13px] font-medium text-[#111111] leading-snug mt-3">
+                Evaluasi Statistik Terukur
+              </div>
+            </div>
+
+            {/* Card 3: Olive Photo Card ("Attention to Details" -> "Tes TKJI & IMT") */}
+            <button
+              type="button"
+              onClick={() =>
+                setActiveNote(activeNote === "tkji" ? null : "tkji")
+              }
+              className="lg:col-span-5 relative rounded-[22px] overflow-hidden min-h-[180px] lg:min-h-[210px] text-left bg-[#2E4021] group cursor-pointer"
+            >
+              <SmartImage
+                src={BENTO_MEDIA.attention.src}
+                fallbackSrc={BENTO_MEDIA.attention.fallback}
+                alt={BENTO_MEDIA.attention.alt}
+                className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#1D2B14]/85 via-[#1D2B14]/35 to-[#1D2B14]/25" />
+
+              <span className="absolute top-3.5 left-3.5 w-7 h-7 rounded-full border border-white/55 text-white flex items-center justify-center">
+                <Plus className="w-3.5 h-3.5" />
+              </span>
+
+              <div className="absolute top-3 right-3 w-11 h-11 rounded-full overflow-hidden border-2 border-white/80">
+                <SmartImage
+                  src={BENTO_MEDIA.avatars[1].src}
+                  fallbackSrc={BENTO_MEDIA.avatars[1].fallback}
+                  alt="Aktivitas tes fisik"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+
+              <div className="absolute inset-x-4 bottom-4 text-white">
+                <div className="text-sm font-medium leading-snug">
+                  Tes TKJI &amp; IMT
+                </div>
+                {activeNote === "tkji" && (
+                  <p className="mt-1 text-[10.5px] text-white/85 leading-snug">
+                    5 pos tes norma usia 13–19 tahun tersinkron antara siswa dan
+                    guru.
+                  </p>
+                )}
+              </div>
+            </button>
+
+            {/* Card 4: Compact Terracotta Accent Slice ("Bonus 8 Minggu") */}
+            <button
+              type="button"
+              onClick={() => scrollTo("jalur")}
+              className="sm:col-span-2 lg:col-span-2 rounded-[22px] bg-[#C76D45] rc-swoosh-bg text-white p-4 min-h-[86px] lg:min-h-[210px] flex lg:flex-col items-center lg:items-start justify-between text-left hover:bg-[#B35C36] transition-colors cursor-pointer"
+            >
+              <span className="w-7 h-7 rounded-full border border-white/55 flex items-center justify-center shrink-0">
+                <Plus className="w-3.5 h-3.5" />
+              </span>
+              <span className="text-xs font-medium leading-snug">
+                Bonus 8 Minggu
+              </span>
+            </button>
+          </div>
+
+          {/* Signature Right-Aligned Statement with Forest Teal #2C705C Inline Pills */}
+          <div className="sm:pl-10 lg:pl-20">
+            <p className="text-[15px] sm:text-[17px] leading-[1.6] text-[#111111] font-normal max-w-[440px]">
+              Menghadirkan pembelajaran{" "}
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#2C705C] text-white text-[13px] sm:text-[14px] font-medium mx-0.5">
+                terstruktur
+              </span>{" "}
+              untuk membantu siswa mencapai{" "}
+              <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#2C705C] text-white text-[13px] sm:text-[14px] font-medium mx-0.5">
+                pemahaman
+              </span>{" "}
+              terbaik dan membentuk kebiasaan aktif yang sehat.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
+================================================================================
+FILE: components\landing\DownloadCtaSection.tsx
+================================================================================
+
+
+================================================================================
+FILE: components\landing\EduFitLogo.tsx
+================================================================================
+"use client";
+
+interface EduFitLogoProps {
+  variant: "white" | "black";
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}
+
+const SIZE_CLASSES: Record<"sm" | "md" | "lg", string> = {
+  sm: "w-[82px] h-[20px] min-[375px]:w-[94px] min-[375px]:h-[22px] sm:w-[106px] sm:h-[25px]",
+  md: "w-[96px] h-[23px] sm:w-[116px] sm:h-[27px]",
+  lg: "w-[120px] h-[28px] sm:w-[138px] sm:h-[32px]",
+};
+
+/**
+ * Menampilkan logo asli `/images/logo-putih.png` atau `/images/logo-hitam.png`
+ * dengan pemangkasan proporsional terhadap margin transparan kanvas 1:1.
+ */
+export default function EduFitLogo({
+  variant,
+  size = "sm",
+  className = "",
+}: EduFitLogoProps) {
+  const src =
+    variant === "white"
+      ? "/images/logo-putih.png"
+      : "/images/logo-hitam.png";
+
+  return (
+    <span
+      className={`relative inline-block overflow-hidden align-middle shrink-0 ${SIZE_CLASSES[size]} ${className}`}
+    >
+      <img
+        src={src}
+        alt="EduFit"
+        className="absolute left-1/2 top-1/2 w-[122%] max-w-none h-auto -translate-x-[51.4%] -translate-y-[44.8%] select-none pointer-events-none"
+      />
+    </span>
+  );
+}
+
+
+================================================================================
+FILE: components\landing\ExpandingPillarsDeck.tsx
+================================================================================
+
+
+================================================================================
+FILE: components\landing\HeroEditorialSection.tsx
+================================================================================
+
+

@@ -1,0 +1,134 @@
+/* ============================================================================
+ * EDUFIT LANDING PAGE — 100% RALLYO CLUB DESIGN SYSTEM
+ * Soft architectural neutral canvas (#E8E8E6), pure white & #F4F4F3 surfaces,
+ * terracotta clay (#C76D45), sage forest teal (#2C705C), olive court (#597A32),
+ * matte black pills (#111111), and ultra-clean DM Sans neo-grotesque typography.
+ * ============================================================================ */
+
+.rallyo-root {
+  --rc-canvas: #e8e8e6;
+  --rc-surface: #f4f4f3;
+  --rc-white: #ffffff;
+  --rc-ink: #111111;
+  --rc-muted: #5a5d5e;
+  --rc-subtle: #dcdcd9;
+  --rc-terracotta: #c76d45;
+  --rc-terracotta-dark: #b35c36;
+  --rc-teal: #2c705c;
+  --rc-olive: #597a32;
+  --rc-dial-start: #f17c42;
+  --rc-dial-end: #f6c8a8;
+
+  background-color: var(--rc-canvas);
+  color: var(--rc-ink);
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: clip;
+  position: relative;
+}
+
+/* Override terisolasi dari aturan global Poppins khusus pada landing page */
+.rallyo-root,
+.rallyo-root h1,
+.rallyo-root h2,
+.rallyo-root h3,
+.rallyo-root h4,
+.rallyo-root h5,
+.rallyo-root p,
+.rallyo-root span,
+.rallyo-root div,
+.rallyo-root a,
+.rallyo-root button,
+.rallyo-root input,
+.rallyo-root li {
+  font-family: var(--font-dm-sans), var(--font-poppins), sans-serif !important;
+}
+
+.rallyo-root ::selection {
+  background-color: var(--rc-teal);
+  color: #ffffff;
+}
+
+/* Outlined soft tag pill (e.g. "Sports center", "Facilities", "Competition") */
+.rc-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(17, 17, 17, 0.16);
+  background-color: rgba(255, 255, 255, 0.55);
+  padding: 0.3rem 0.8rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: #2b2b2b;
+  white-space: nowrap;
+}
+
+/* Glass outlined pill over bright photography */
+.rc-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  background-color: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 0.32rem 0.85rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Inverted concave top notch matching Rallyo Club navbar */
+.rc-top-notch {
+  position: relative;
+  background-color: var(--rc-canvas);
+  border-bottom-left-radius: 26px;
+  border-bottom-right-radius: 26px;
+}
+
+.rc-top-notch::before,
+.rc-top-notch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+
+.rc-top-notch::before {
+  left: -24px;
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent 23.5px,
+    var(--rc-canvas) 24px
+  );
+}
+
+.rc-top-notch::after {
+  right: -24px;
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent 23.5px,
+    var(--rc-canvas) 24px
+  );
+}
+
+/* Clean custom scrollbar hiding for horizontal carousels */
+.rc-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.rc-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Subtle organic swoosh background used on terracotta feature tiles */
+.rc-swoosh-bg {
+  background-image: url("data:image/svg+xml,%3Csvg width='520' height='420' viewBox='0 0 520 420' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-24 236C52 130 144 48 214 96C278 140 166 268 232 304C308 346 404 182 478 240C510 265 538 308 552 340' stroke='white' stroke-opacity='0.14' stroke-width='34' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+}

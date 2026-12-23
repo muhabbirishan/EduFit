@@ -9,43 +9,45 @@ import {
   fetchAllRows,
 } from "@/lib/edufitRules";
 import { supabase } from "@/lib/supabase";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
   BarChart3,
-  BrainCircuit,
   Check,
   CheckCircle2,
+  CheckSquare,
   ChevronDown,
   ClipboardPaste,
+  Copy,
   Database,
   Download,
   Edit3,
   FileCheck2,
+  FolderInput,
   Plus,
   RefreshCw,
+  Save,
   Search,
   SlidersHorizontal,
+  Square,
   Trash2,
-  TrendingUp,
   X,
 } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BENTO_SHOWCASE_CLASSES } from "../adminShared";
 
 const MOBILE_FLUID_EASE = [0.22, 1, 0.36, 1] as const;
 
-const staggerReveal = (index: number) => ({
-  initial: { opacity: 0, y: 14 },
-  animate: { opacity: 1, y: 0 },
-  transition: {
-    duration: 0.42,
-    delay: Math.min(index, 8) * 0.045,
-    ease: MOBILE_FLUID_EASE,
-  },
-});
+const SWOOSH_BG_STYLE: React.CSSProperties = {
+  backgroundImage:
+    "url(\"data:image/svg+xml,%3Csvg width='520' height='420' viewBox='0 0 520 420' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-24 236C52 130 144 48 214 96C278 140 166 268 232 304C308 346 404 182 478 240C510 265 538 308 552 340' stroke='white' stroke-opacity='0.14' stroke-width='34' stroke-linecap='round'/%3E%3C/svg%3E\")",
+  backgroundRepeat: "no-repeat",
+  backgroundSize: "cover",
+  backgroundPosition: "center",
+};
 
 const DEFAULT_TP_CATALOG: Record<string, string> = {
   "X-1": "Komponen Kebugaran Jasmani",
@@ -91,6 +93,12 @@ interface StudentAnswerRow {
   student_evaluation_id?: string | null;
 }
 
+type DeleteTarget =
+  | { kind: "eval"; item: EvaluationRow }
+  | { kind: "question"; item: QuestionRow }
+  | { kind: "bulk_questions"; ids: string[] }
+  | null;
+
 function getDifficultyMeta(accuracyPct: number, attempts: number) {
   if (attempts === 0) {
     return {
@@ -116,7 +124,7 @@ function getDifficultyMeta(accuracyPct: number, attempts: number) {
   return {
     label: "Sulit",
     badgeClass: "badge-tint-rose",
-    barClass: "bg-rose-500",
+    barClass: "bg-[#be3a34]",
   };
 }
 
@@ -205,9 +213,31 @@ function parseBulkQuestionsText(rawText: string, defaultTp: string) {
 
 export default function EvaluasiPage() {
   const [mounted, setMounted] = useState(false);
+  const prefersReduced = useReducedMotion();
+
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const staggerReveal = useCallback(
+    (index: number) =>
+      prefersReduced
+        ? {
+            initial: { opacity: 1, y: 0 },
+            animate: { opacity: 1, y: 0 },
+            transition: { duration: 0 },
+          }
+        : {
+            initial: { opacity: 0, y: 12 },
+            animate: { opacity: 1, y: 0 },
+            transition: {
+              duration: 0.36,
+              delay: Math.min(index, 7) * 0.04,
+              ease: MOBILE_FLUID_EASE,
+            },
+          },
+    [prefersReduced]
+  );
 
   const {
     islandAlert,
@@ -225,21 +255,24 @@ export default function EvaluasiPage() {
     11: ["XI-1", "XI-2", "XI-3", "XI-4"],
     12: ["XII-1", "XII-2", "XII-3", "XII-4"],
   });
-  const [submissionStats, setSubmissionStats] = useState<
-    Record<string, { count: number; avg: number }>
-  >({});
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<string>("");
 
-  // Filter Daftar Evaluasi
+  // Filter Daftar Paket Evaluasi & Gauge Mode
   const [selectedGrade, setSelectedGrade] = useState<number | "all">("all");
   const [selectedType, setSelectedType] = useState<
     "all" | "pretest" | "posttest"
   >("all");
+  const [readinessFilter, setReadinessFilter] = useState<
+    "all" | "ready" | "needs_more"
+  >("all");
+  const [evalSearch, setEvalSearch] = useState<string>("");
+  const [gaugeMode, setGaugeMode] = useState<"total" | "pre" | "post">("total");
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const typeDropdownRef = useRef<HTMLDivElement>(null);
 
-  // State Bank Soal Aktif + Analisis Butir Soal
+  // State Bank Soal Aktif + Analisis Butir Soal + Multi-Select Bulk Actions
   const [activeEval, setActiveEval] = useState<EvaluationRow | null>(null);
   const [bankSubTab, setBankSubTab] = useState<"questions" | "analysis">(
     "questions"
@@ -252,7 +285,14 @@ export default function EvaluasiPage() {
   const [questionSearch, setQuestionSearch] = useState("");
   const [selectedTpFilter, setSelectedTpFilter] = useState<string>("ALL");
 
-  // State Modal Paket Evaluasi
+  const [isSelectMode, setIsSelectMode] = useState(false);
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
+  const [bulkActionDropdown, setBulkActionDropdown] = useState<
+    "tp" | "copy" | "move" | null
+  >(null);
+  const [isBulkMutating, setIsBulkMutating] = useState(false);
+
+  // State Modal Paket Evaluasi (Create / Edit)
   const [isEvalModalOpen, setIsEvalModalOpen] = useState(false);
   const [editingEvalId, setEditingEvalId] = useState<string | null>(null);
   const [isSubmittingEval, setIsSubmittingEval] = useState(false);
@@ -262,7 +302,18 @@ export default function EvaluasiPage() {
     title: "",
   });
 
-  // State Modal Butir Soal
+  // State Modal Duplikat Paket Ujian (Clone Paket + Seluruh Soalnya)
+  const [cloneSourceEval, setCloneSourceEval] = useState<EvaluationRow | null>(
+    null
+  );
+  const [cloneFormData, setCloneFormData] = useState({
+    grade_level: 10,
+    type: "posttest" as "pretest" | "posttest",
+    title: "",
+  });
+  const [isCloningEval, setIsCloningEval] = useState(false);
+
+  // State Modal Butir Soal (Create / Edit / Duplicate)
   const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
   const [isSubmittingQuestion, setIsSubmittingQuestion] = useState(false);
   const [editingQuestionId, setEditingQuestionId] = useState<string | null>(
@@ -283,12 +334,8 @@ export default function EvaluasiPage() {
   const [bulkRawText, setBulkRawText] = useState("");
   const [isSavingBulk, setIsSavingBulk] = useState(false);
 
-  // State Modal Konfirmasi Hapus
-  const [deleteTarget, setDeleteTarget] = useState<
-    | { kind: "eval"; item: EvaluationRow }
-    | { kind: "question"; item: QuestionRow }
-    | null
-  >(null);
+  // State Modal Konfirmasi Hapus Universal
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
@@ -300,24 +347,37 @@ export default function EvaluasiPage() {
         setIsTypeDropdownOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsTypeDropdownOpen(false);
+        setBulkActionDropdown(null);
+        setIsEvalModalOpen(false);
+        if (!isCloningEval) setCloneSourceEval(null);
+        setIsQuestionModalOpen(false);
+        if (!isSavingBulk) setIsBulkModalOpen(false);
+        if (!isDeleting) setDeleteTarget(null);
+      }
+    };
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDeleting, isCloningEval, isSavingBulk]);
 
   const fetchEvaluations = useCallback(
     async (notifySuccess = false) => {
       setIsLoading(true);
+      setFetchError(null);
       try {
-        const [evalRes, scoreRes, instRes] = await Promise.all([
+        const [evalRes, instRes] = await Promise.all([
           supabase
             .from("master_evaluations")
             .select("*, question_bank(count)")
             .order("grade_level", { ascending: true })
             .order("type", { ascending: false })
             .order("created_at", { ascending: true }),
-          supabase
-            .from("student_evaluation_scores")
-            .select("evaluation_id, score"),
           supabase
             .from("master_instruments")
             .select("grade_level, objectives")
@@ -341,7 +401,7 @@ export default function EvaluasiPage() {
             12: ["XII-1", "XII-2", "XII-3", "XII-4"],
           };
 
-          instRes.data.forEach((inst: any) => {
+          instRes.data.forEach((inst: Record<string, unknown>) => {
             const g = Number(inst.grade_level) || 10;
             let objs = inst.objectives;
             if (typeof objs === "string") {
@@ -353,7 +413,7 @@ export default function EvaluasiPage() {
             }
             if (Array.isArray(objs) && objs.length > 0) {
               const codes: string[] = [];
-              objs.forEach((o: any) => {
+              objs.forEach((o: Record<string, unknown>) => {
                 const c = String(o?.code || "")
                   .trim()
                   .toUpperCase();
@@ -370,24 +430,6 @@ export default function EvaluasiPage() {
           setTpCatalog(mergedCatalog);
           setTpByGradeMap(gradeMap);
         }
-
-        const statMap: Record<string, { sum: number; count: number }> = {};
-        (scoreRes.data || []).forEach((s: any) => {
-          const evId = String(s.evaluation_id || "");
-          if (!evId) return;
-          if (!statMap[evId]) statMap[evId] = { sum: 0, count: 0 };
-          statMap[evId].sum += Number(s.score) || 0;
-          statMap[evId].count += 1;
-        });
-
-        const finalStats: Record<string, { count: number; avg: number }> = {};
-        Object.entries(statMap).forEach(([k, v]) => {
-          finalStats[k] = {
-            count: v.count,
-            avg: v.count > 0 ? Math.round(v.sum / v.count) : 0,
-          };
-        });
-        setSubmissionStats(finalStats);
 
         const nowStr = new Date().toLocaleTimeString("id-ID", {
           hour: "2-digit",
@@ -407,6 +449,7 @@ export default function EvaluasiPage() {
           error instanceof Error
             ? error.message
             : "Periksa koneksi internet lalu muat ulang.";
+        setFetchError(msg);
         triggerDynamicIsland("Gagal Memuat Daftar Ujian", msg, "error");
       } finally {
         setIsLoading(false);
@@ -419,7 +462,6 @@ export default function EvaluasiPage() {
     fetchEvaluations(false);
   }, [fetchEvaluations]);
 
-  // Paginasi >1.000 baris untuk `student_answers` agar analisis butir 100% utuh
   const fetchQuestions = async (evalId: string) => {
     if (!evalId) return;
     setIsLoadingQuestions(true);
@@ -475,10 +517,10 @@ export default function EvaluasiPage() {
       ]);
 
       const totalQ = (qRes.data || []).length;
-      const scoreRows = sesRes.data || [];
+      const scoreRows = (sesRes.data as Array<{ id: string }> | null) || [];
       if (totalQ === 0 || scoreRows.length === 0) return;
 
-      const sesIds = scoreRows.map((s: any) => String(s.id));
+      const sesIds = scoreRows.map((s) => String(s.id));
       const allAns = await fetchAllRows<{
         student_evaluation_id: string;
         is_correct: boolean;
@@ -507,7 +549,7 @@ export default function EvaluasiPage() {
       });
 
       await Promise.all(
-        scoreRows.map((s: any) => {
+        scoreRows.map((s) => {
           const correctCnt = correctBySes[String(s.id)] || 0;
           const newScore = Math.round((correctCnt / totalQ) * 100);
           return supabase
@@ -567,7 +609,6 @@ export default function EvaluasiPage() {
     let easyCount = 0;
     let mediumCount = 0;
     let hardCount = 0;
-    let totalMeasuredQuestions = 0;
 
     questions.forEach((q) => {
       const tpCode =
@@ -586,7 +627,6 @@ export default function EvaluasiPage() {
 
       const qs = byQuestionId[q.id];
       if (qs && qs.attempts > 0) {
-        totalMeasuredQuestions += 1;
         tpAgg[tpCode].attempts += qs.attempts;
         tpAgg[tpCode].correct += qs.correct;
         if (qs.accuracyPct >= 80) easyCount += 1;
@@ -634,8 +674,6 @@ export default function EvaluasiPage() {
       easyCount,
       mediumCount,
       hardCount,
-      totalMeasuredQuestions,
-      totalAnswersRecorded: questionAnswers.length,
     };
   }, [questions, questionAnswers]);
 
@@ -644,6 +682,9 @@ export default function EvaluasiPage() {
     setBankSubTab("questions");
     setQuestionSearch("");
     setSelectedTpFilter("ALL");
+    setIsSelectMode(false);
+    setSelectedQuestionIds([]);
+    setBulkActionDropdown(null);
     fetchQuestions(ev.id);
   };
 
@@ -651,9 +692,15 @@ export default function EvaluasiPage() {
     setActiveEval(null);
     setQuestions([]);
     setQuestionAnswers([]);
+    setIsSelectMode(false);
+    setSelectedQuestionIds([]);
+    setBulkActionDropdown(null);
     fetchEvaluations(false);
   };
 
+  // ========================================================================
+  // CRUD PAKET EVALUASI (CREATE, EDIT, CLONE + SOAL, DELETE)
+  // ========================================================================
   const openCreateEvalModal = () => {
     setEditingEvalId(null);
     setEvalFormData({
@@ -674,6 +721,24 @@ export default function EvaluasiPage() {
       title: ev.title || "",
     });
     setIsEvalModalOpen(true);
+  };
+
+  const openCloneEvalModal = (ev: EvaluationRow, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const isPre = classifyEvaluationType(ev.type, ev.title) === "pretest";
+    const suggestedType = isPre ? "posttest" : "pretest";
+    const suggestedTitle = isPre
+      ? ev.title.replace(/pre[\s-]*test/i, "Post-Test") !== ev.title
+        ? ev.title.replace(/pre[\s-]*test/i, "Post-Test")
+        : `Post-Test ${ev.title}`
+      : `${ev.title} (Salinan)`;
+
+    setCloneSourceEval(ev);
+    setCloneFormData({
+      grade_level: Number(ev.grade_level) || 10,
+      type: suggestedType,
+      title: suggestedTitle,
+    });
   };
 
   const handleSaveEvaluation = async (e: React.FormEvent) => {
@@ -748,6 +813,90 @@ export default function EvaluasiPage() {
     }
   };
 
+  const handleCloneEvaluation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cloneSourceEval || isCloningEval) return;
+    if (!cloneFormData.title.trim()) {
+      triggerDynamicIsland(
+        "Judul Paket Kosong",
+        "Isi judul paket ujian baru terlebih dahulu.",
+        "error"
+      );
+      return;
+    }
+
+    setIsCloningEval(true);
+    try {
+      const { data: newEval, error: insertEvalErr } = await supabase
+        .from("master_evaluations")
+        .insert([
+          {
+            grade_level: Number(cloneFormData.grade_level),
+            type: cloneFormData.type === "posttest" ? "posttest" : "pretest",
+            title: cloneFormData.title.trim(),
+          },
+        ])
+        .select("id")
+        .single();
+
+      if (insertEvalErr || !newEval?.id) {
+        throw new Error(
+          insertEvalErr?.message || "Gagal membuat paket ujian baru."
+        );
+      }
+
+      const sourceQuestions = await fetchAllRows<QuestionRow>(
+        async (from, to) => {
+          const { data, error } = await supabase
+            .from("question_bank")
+            .select("*")
+            .eq("evaluation_id", cloneSourceEval.id)
+            .order("created_at", { ascending: true })
+            .range(from, to);
+          return { data: (data as QuestionRow[] | null) ?? null, error };
+        }
+      );
+
+      if (sourceQuestions.length > 0) {
+        const clonedRows = sourceQuestions.map((q) => ({
+          evaluation_id: newEval.id,
+          learning_objective_code: q.learning_objective_code || null,
+          question_text: q.question_text,
+          option_a: q.option_a,
+          option_b: q.option_b,
+          option_c: q.option_c,
+          option_d: q.option_d,
+          correct_answer: q.correct_answer,
+        }));
+
+        const { error: cloneQErr } = await supabase
+          .from("question_bank")
+          .insert(clonedRows);
+        if (cloneQErr) throw cloneQErr;
+      }
+
+      const targetTitle = cloneFormData.title.trim();
+      setCloneSourceEval(null);
+      triggerDynamicIsland(
+        "Paket Ujian Diduplikat",
+        `"${targetTitle}" berhasil dibuat bersama ${sourceQuestions.length} butir soal.`,
+        "success"
+      );
+      await fetchEvaluations(false);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Gagal menyalin paket ujian. Coba lagi.";
+      triggerDynamicIsland("Gagal Menduplikat Paket", msg, "error");
+    } finally {
+      setIsCloningEval(false);
+    }
+  };
+
+  // ========================================================================
+  // CRUD BUTIR SOAL (CREATE, EDIT, DUPLICATE, BULK PASTE, BULK ACTIONS)
+  // ========================================================================
   const getDefaultTpCode = useCallback(
     (grade: number) => {
       const list = tpByGradeMap[grade];
@@ -785,6 +934,25 @@ export default function EvaluasiPage() {
         String(q.learning_objective_code || "").trim() ||
         getDefaultTpCode(Number(activeEval?.grade_level || 10)),
       question_text: q.question_text || "",
+      option_a: q.option_a || "",
+      option_b: q.option_b || "",
+      option_c: q.option_c || "",
+      option_d: q.option_d || "",
+      correct_answer: ["A", "B", "C", "D"].includes(cleanAns) ? cleanAns : "A",
+    });
+    setIsQuestionModalOpen(true);
+  };
+
+  const openDuplicateQuestionModal = (q: QuestionRow) => {
+    const cleanAns = String(q.correct_answer || "A")
+      .trim()
+      .toUpperCase();
+    setEditingQuestionId(null);
+    setFormData({
+      learning_objective_code:
+        String(q.learning_objective_code || "").trim() ||
+        getDefaultTpCode(Number(activeEval?.grade_level || 10)),
+      question_text: `${q.question_text || ""} (Salinan)`,
       option_a: q.option_a || "",
       option_b: q.option_b || "",
       option_c: q.option_c || "",
@@ -861,7 +1029,7 @@ export default function EvaluasiPage() {
         await recalculateStudentScoresForEvaluation(activeEval.id);
         triggerDynamicIsland(
           "Butir Soal Diperbarui",
-          `TP ${payload.learning_objective_code} · Kunci ${validAnswer} (nilai siswa otomatis disesuaikan).`,
+          `TP ${payload.learning_objective_code} · Kunci ${validAnswer} berhasil disimpan.`,
           "success"
         );
       } else {
@@ -930,6 +1098,112 @@ export default function EvaluasiPage() {
     }
   };
 
+  // Multi-Select Bulk Handlers di Bank Soal
+  const toggleQuestionSelect = (id: string) => {
+    setSelectedQuestionIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkAssignTp = async (targetTp: string) => {
+    if (!activeEval?.id || selectedQuestionIds.length === 0 || isBulkMutating) {
+      return;
+    }
+    setIsBulkMutating(true);
+    try {
+      const { error } = await supabase
+        .from("question_bank")
+        .update({ learning_objective_code: targetTp })
+        .in("id", selectedQuestionIds);
+      if (error) throw error;
+
+      setBulkActionDropdown(null);
+      triggerDynamicIsland(
+        "Kode TP Massal Diperbarui",
+        `${selectedQuestionIds.length} soal kini terpetakan ke TP ${targetTp}.`,
+        "success"
+      );
+      await fetchQuestions(activeEval.id);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal memperbarui kode TP.";
+      triggerDynamicIsland("Gagal Memperbarui TP", msg, "error");
+    } finally {
+      setIsBulkMutating(false);
+    }
+  };
+
+  const handleBulkTransferQuestions = async (
+    targetEval: EvaluationRow,
+    mode: "copy" | "move"
+  ) => {
+    if (!activeEval?.id || selectedQuestionIds.length === 0 || isBulkMutating) {
+      return;
+    }
+    setIsBulkMutating(true);
+    try {
+      const picked = questions.filter((q) =>
+        selectedQuestionIds.includes(q.id)
+      );
+      if (picked.length === 0) return;
+
+      if (mode === "copy") {
+        const copies = picked.map((q) => ({
+          evaluation_id: targetEval.id,
+          learning_objective_code: q.learning_objective_code || null,
+          question_text: q.question_text,
+          option_a: q.option_a,
+          option_b: q.option_b,
+          option_c: q.option_c,
+          option_d: q.option_d,
+          correct_answer: q.correct_answer,
+        }));
+        const { error } = await supabase.from("question_bank").insert(copies);
+        if (error) throw error;
+        await recalculateStudentScoresForEvaluation(targetEval.id);
+        triggerDynamicIsland(
+          `${copies.length} Soal Disalin`,
+          `Berhasil disalin ke "${targetEval.title}".`,
+          "success"
+        );
+      } else {
+        await supabase
+          .from("student_answers")
+          .delete()
+          .in("question_id", selectedQuestionIds);
+
+        const { error } = await supabase
+          .from("question_bank")
+          .update({ evaluation_id: targetEval.id })
+          .in("id", selectedQuestionIds);
+        if (error) throw error;
+
+        await Promise.all([
+          recalculateStudentScoresForEvaluation(activeEval.id),
+          recalculateStudentScoresForEvaluation(targetEval.id),
+        ]);
+
+        setSelectedQuestionIds([]);
+        triggerDynamicIsland(
+          `${picked.length} Soal Dipindahkan`,
+          `Berhasil dipindahkan ke "${targetEval.title}".`,
+          "success"
+        );
+      }
+
+      setBulkActionDropdown(null);
+      await fetchQuestions(activeEval.id);
+      fetchEvaluations(false);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal memproses pemindahan soal.";
+      triggerDynamicIsland("Gagal Memproses Soal", msg, "error");
+    } finally {
+      setIsBulkMutating(false);
+    }
+  };
+
+  // Konfirmasi Hapus Universal
   const handleConfirmDelete = async () => {
     if (!deleteTarget || isDeleting) return;
     setIsDeleting(true);
@@ -944,8 +1218,12 @@ export default function EvaluasiPage() {
             .eq("evaluation_id", ev.id),
         ]);
 
-        const qIds = (qRes.data || []).map((q: any) => q.id);
-        const scoreIds = (scoreRes.data || []).map((s: any) => s.id);
+        const qIds = ((qRes.data as Array<{ id: string }> | null) || []).map(
+          (q) => q.id
+        );
+        const scoreIds = (
+          (scoreRes.data as Array<{ id: string }> | null) || []
+        ).map((s) => s.id);
 
         if (qIds.length > 0) {
           await supabase
@@ -984,7 +1262,7 @@ export default function EvaluasiPage() {
           "info"
         );
         fetchEvaluations(false);
-      } else {
+      } else if (deleteTarget.kind === "question") {
         const q = deleteTarget.item;
         await supabase.from("student_answers").delete().eq("question_id", q.id);
         const { error } = await supabase
@@ -996,10 +1274,35 @@ export default function EvaluasiPage() {
         if (activeEval?.id) {
           await recalculateStudentScoresForEvaluation(activeEval.id);
         }
+        setSelectedQuestionIds((prev) => prev.filter((id) => id !== q.id));
         setDeleteTarget(null);
         triggerDynamicIsland(
           "Butir Soal Dihapus",
-          "Soal berhasil dihapus dan skor siswa disesuaikan.",
+          "Soal berhasil dihapus dari Bank Soal.",
+          "info"
+        );
+        if (activeEval?.id) {
+          await fetchQuestions(activeEval.id);
+        }
+        fetchEvaluations(false);
+      } else if (deleteTarget.kind === "bulk_questions") {
+        const ids = deleteTarget.ids;
+        await supabase.from("student_answers").delete().in("question_id", ids);
+        const { error } = await supabase
+          .from("question_bank")
+          .delete()
+          .in("id", ids);
+        if (error) throw error;
+
+        if (activeEval?.id) {
+          await recalculateStudentScoresForEvaluation(activeEval.id);
+        }
+        setSelectedQuestionIds([]);
+        setIsSelectMode(false);
+        setDeleteTarget(null);
+        triggerDynamicIsland(
+          `${ids.length} Butir Soal Dihapus`,
+          "Seluruh soal terpilih telah dihapus dan skor dihitung ulang.",
           "info"
         );
         if (activeEval?.id) {
@@ -1018,6 +1321,9 @@ export default function EvaluasiPage() {
     }
   };
 
+  // ========================================================================
+  // AGREGASI MASTER BANK SOAL
+  // ========================================================================
   const gradeScopedEvaluations = useMemo(() => {
     return evaluations.filter(
       (ev) =>
@@ -1028,10 +1334,99 @@ export default function EvaluasiPage() {
 
   const filteredEvaluations = useMemo(() => {
     return gradeScopedEvaluations.filter((ev) => {
-      if (selectedType === "all") return true;
-      return classifyEvaluationType(ev.type, ev.title) === selectedType;
+      if (
+        selectedType !== "all" &&
+        classifyEvaluationType(ev.type, ev.title) !== selectedType
+      ) {
+        return false;
+      }
+
+      const qCount = Number(ev.question_bank?.[0]?.count) || 0;
+      if (readinessFilter === "ready" && qCount < 20) return false;
+      if (readinessFilter === "needs_more" && qCount >= 20) return false;
+
+      if (!evalSearch.trim()) return true;
+      const q = evalSearch.toLowerCase();
+      return (
+        String(ev.title || "").toLowerCase().includes(q) ||
+        `kelas ${ev.grade_level}`.includes(q)
+      );
     });
-  }, [gradeScopedEvaluations, selectedType]);
+  }, [gradeScopedEvaluations, selectedType, readinessFilter, evalSearch]);
+
+  const overviewStats = useMemo(() => {
+    const preList = filteredEvaluations.filter(
+      (e) => classifyEvaluationType(e.type, e.title) === "pretest"
+    );
+    const postList = filteredEvaluations.filter(
+      (e) => classifyEvaluationType(e.type, e.title) === "posttest"
+    );
+
+    const sumQ = (arr: EvaluationRow[]) =>
+      arr.reduce(
+        (acc, ev) => acc + (Number(ev.question_bank?.[0]?.count) || 0),
+        0
+      );
+
+    const totalQuestions = sumQ(filteredEvaluations);
+    const preQuestions = sumQ(preList);
+    const postQuestions = sumQ(postList);
+
+    const targetTotal = filteredEvaluations.length * 30;
+    const targetPre = preList.length * 30;
+    const targetPost = postList.length * 30;
+
+    const calcPct = (count: number, target: number) =>
+      target > 0 ? Math.min(100, Math.round((count / target) * 100)) : 0;
+
+    const gradeBars = ([10, 11, 12] as const).map((g) => {
+      const gList = evaluations.filter(
+        (ev) =>
+          Number(ev.grade_level) === g &&
+          (selectedType === "all" ||
+            classifyEvaluationType(ev.type, ev.title) === selectedType)
+      );
+      return {
+        grade: g,
+        shortLabel: `Kls ${g}`,
+        packageCount: gList.length,
+        questionCount: sumQ(gList),
+      };
+    });
+
+    const tpCountScoped =
+      selectedGrade === "all"
+        ? (tpByGradeMap[10]?.length || 0) +
+          (tpByGradeMap[11]?.length || 0) +
+          (tpByGradeMap[12]?.length || 0)
+        : tpByGradeMap[selectedGrade]?.length || 0;
+
+    const readyPackages = filteredEvaluations.filter(
+      (ev) => (Number(ev.question_bank?.[0]?.count) || 0) >= 20
+    ).length;
+
+    return {
+      totalPackages: filteredEvaluations.length,
+      preCount: preList.length,
+      postCount: postList.length,
+      totalQuestions,
+      preQuestions,
+      postQuestions,
+      targetTotal,
+      readinessTotalPct: calcPct(totalQuestions, targetTotal),
+      readinessPrePct: calcPct(preQuestions, targetPre),
+      readinessPostPct: calcPct(postQuestions, targetPost),
+      gradeBars,
+      tpCountScoped,
+      readyPackages,
+    };
+  }, [
+    evaluations,
+    filteredEvaluations,
+    selectedType,
+    selectedGrade,
+    tpByGradeMap,
+  ]);
 
   const uniqueTpCodesInBank = useMemo(() => {
     const set = new Set<string>();
@@ -1051,90 +1446,28 @@ export default function EvaluasiPage() {
       if (!questionSearch.trim()) return true;
       const q = questionSearch.toLowerCase();
       return (
-        String(item.question_text || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(item.learning_objective_code || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(item.option_a || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(item.option_b || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(item.option_c || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(item.option_d || "")
-          .toLowerCase()
-          .includes(q)
+        String(item.question_text || "").toLowerCase().includes(q) ||
+        String(item.learning_objective_code || "").toLowerCase().includes(q) ||
+        String(item.option_a || "").toLowerCase().includes(q) ||
+        String(item.option_b || "").toLowerCase().includes(q) ||
+        String(item.option_c || "").toLowerCase().includes(q) ||
+        String(item.option_d || "").toLowerCase().includes(q)
       );
     });
   }, [questions, selectedTpFilter, questionSearch]);
 
-  const totalQuestionsFiltered = useMemo(() => {
-    return filteredEvaluations.reduce(
-      (acc, ev) => acc + (Number(ev.question_bank?.[0]?.count) || 0),
-      0
-    );
-  }, [filteredEvaluations]);
+  const otherEvaluationsForTransfer = useMemo(() => {
+    if (!activeEval) return [];
+    return evaluations.filter((ev) => ev.id !== activeEval.id);
+  }, [evaluations, activeEval]);
 
-  const totalSubmissionsFiltered = useMemo(() => {
-    return filteredEvaluations.reduce(
-      (acc, ev) => acc + (submissionStats[ev.id]?.count || 0),
-      0
-    );
-  }, [filteredEvaluations, submissionStats]);
-
-  const { avgPretestScoped, avgPosttestScoped } = useMemo(() => {
-    let preSum = 0;
-    let preCnt = 0;
-    let postSum = 0;
-    let postCnt = 0;
-    gradeScopedEvaluations.forEach((ev) => {
-      const st = submissionStats[ev.id];
-      if (st && st.count > 0) {
-        const kind = classifyEvaluationType(ev.type, ev.title);
-        if (kind === "pretest") {
-          preSum += st.avg * st.count;
-          preCnt += st.count;
-        } else if (kind === "posttest") {
-          postSum += st.avg * st.count;
-          postCnt += st.count;
-        }
-      }
-    });
-    return {
-      avgPretestScoped: preCnt > 0 ? Math.round(preSum / preCnt) : 0,
-      avgPosttestScoped: postCnt > 0 ? Math.round(postSum / postCnt) : 0,
-    };
-  }, [gradeScopedEvaluations, submissionStats]);
-
-  const filteredPretestCount = useMemo(
-    () =>
-      filteredEvaluations.filter(
-        (e) => classifyEvaluationType(e.type, e.title) === "pretest"
-      ).length,
-    [filteredEvaluations]
-  );
-
-  const filteredPosttestCount = useMemo(
-    () =>
-      filteredEvaluations.filter(
-        (e) => classifyEvaluationType(e.type, e.title) === "posttest"
-      ).length,
-    [filteredEvaluations]
-  );
-
-  const bankReadinessPct = useMemo(() => {
-    if (filteredEvaluations.length === 0) return 0;
-    const idealTotal = filteredEvaluations.length * 25;
-    return Math.min(
-      100,
-      Math.round((totalQuestionsFiltered / idealTotal) * 100)
-    );
-  }, [filteredEvaluations.length, totalQuestionsFiltered]);
+  const handleToggleSelectAllQuestions = () => {
+    const visibleIds = filteredQuestions.map((q) => q.id);
+    const allSelected =
+      visibleIds.length > 0 &&
+      visibleIds.every((id) => selectedQuestionIds.includes(id));
+    setSelectedQuestionIds(allSelected ? [] : visibleIds);
+  };
 
   const handleExportEvaluasiCSV = () => {
     if (activeEval) {
@@ -1147,7 +1480,7 @@ export default function EvaluasiPage() {
         return;
       }
       downloadCsvFile(
-        `Analisis_Bank_Soal_${String(activeEval.title || "Ujian").replace(
+        `Bank_Soal_${String(activeEval.title || "Ujian").replace(
           /[^a-zA-Z0-9]/g,
           "_"
         )}.csv`,
@@ -1188,8 +1521,8 @@ export default function EvaluasiPage() {
         ]
       );
       triggerDynamicIsland(
-        "Analisis Soal Diunduh",
-        `${questions.length} butir soal & persentase benarnya siap dibuka di Excel.`,
+        "Bank Soal Diunduh",
+        `${questions.length} butir soal siap dibuka di Excel.`,
         "success"
       );
       return;
@@ -1204,19 +1537,11 @@ export default function EvaluasiPage() {
       return;
     }
     downloadCsvFile(
-      `Rekap_Ujian_EduFit_${new Date().toISOString().slice(0, 10)}.csv`,
+      `Rekap_Paket_Ujian_EduFit_${new Date().toISOString().slice(0, 10)}.csv`,
       [
-        [
-          "Judul Paket Ujian",
-          "Jenjang Kelas",
-          "Jenis Ujian",
-          "Jumlah Soal",
-          "Siswa Mengerjakan",
-          "Rata-Rata Nilai",
-        ],
+        ["Judul Paket Ujian", "Jenjang Kelas", "Jenis Ujian", "Jumlah Soal"],
         ...filteredEvaluations.map((ev) => {
           const qCount = ev.question_bank?.[0]?.count || 0;
-          const st = submissionStats[ev.id] || { count: 0, avg: 0 };
           const isPost =
             classifyEvaluationType(ev.type, ev.title) === "posttest";
           return [
@@ -1224,8 +1549,6 @@ export default function EvaluasiPage() {
             `Kelas ${ev.grade_level}`,
             isPost ? "Post-Test" : "Pre-Test",
             qCount,
-            st.count,
-            `${st.avg}%`,
           ];
         }),
       ]
@@ -1240,7 +1563,7 @@ export default function EvaluasiPage() {
   if (!mounted) return null;
 
   // ==========================================================================
-  // VIEW 1: DETAIL BANK SOAL & ANALISIS BUTIR SOAL
+  // VIEW 1: DETAIL BANK SOAL & ANALISIS BUTIR SOAL (FULL CRUD + BULK ACTIONS)
   // ==========================================================================
   if (activeEval) {
     const gradeNum = Number(activeEval.grade_level) || 10;
@@ -1250,10 +1573,6 @@ export default function EvaluasiPage() {
       "X-3",
       "X-4",
     ];
-    const activeEvalStat = submissionStats[activeEval.id] || {
-      count: 0,
-      avg: 0,
-    };
     const isActivePost =
       classifyEvaluationType(activeEval.type, activeEval.title) === "posttest";
 
@@ -1277,7 +1596,7 @@ export default function EvaluasiPage() {
               <button
                 type="button"
                 onClick={handleCloseBank}
-                className="h-9 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer edufit-card-primary !rounded-full edufit-tactile"
+                className="h-9 px-4 rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer edufit-card-primary !rounded-full edufit-tactile"
               >
                 <ArrowLeft size={14} /> Daftar Ujian
               </button>
@@ -1285,7 +1604,7 @@ export default function EvaluasiPage() {
               <button
                 type="button"
                 onClick={() => setIsBulkModalOpen(true)}
-                className="h-9 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer edufit-surface-subtle edufit-tactile"
+                className="h-9 px-4 rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer edufit-surface-subtle edufit-tactile"
               >
                 <ClipboardPaste size={14} /> Tempel Banyak Soal
               </button>
@@ -1293,17 +1612,18 @@ export default function EvaluasiPage() {
               <button
                 type="button"
                 onClick={handleExportEvaluasiCSV}
-                className="h-9 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer badge-tint-role edufit-tactile"
+                className="h-9 px-4 rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer badge-tint-role edufit-tactile"
               >
-                <Download size={14} /> Unduh Analisis
+                <Download size={14} /> Unduh CSV
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium mb-2 opacity-75">
-              <span className="font-semibold text-role-accent">Bank Soal</span>
-              <span className="opacity-40">/</span>
-              <span className="inline-flex items-center gap-1.5 edufit-tabular">
-                <Database size={13} className="text-role-accent shrink-0" />
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium mb-2">
+              <span className="inline-flex items-center rounded-full border border-[var(--ref-border-strong)] bg-[var(--ref-card-solid)]/80 px-3 py-1 text-[11px]">
+                Bank Soal
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-secondary)] px-3 py-1 text-[11px] edufit-tabular">
+                <Database size={12.5} className="text-role-accent shrink-0" />
                 <span>
                   Kelas {activeEval.grade_level} ·{" "}
                   {isActivePost ? "Post-Test" : "Pre-Test"}
@@ -1311,7 +1631,7 @@ export default function EvaluasiPage() {
               </span>
             </div>
 
-            <h1 className="text-2xl min-[375px]:text-3xl sm:text-4xl font-semibold tracking-tight leading-[1.15] break-words">
+            <h1 className="text-2xl min-[375px]:text-3xl sm:text-4xl font-medium tracking-[-0.03em] leading-[1.12] break-words">
               {activeEval.title}
             </h1>
 
@@ -1338,36 +1658,36 @@ export default function EvaluasiPage() {
                 }`}
               >
                 <BarChart3 size={13} />
-                <span>Analisis Hasil &amp; TP</span>
+                <span>Analisis Butir &amp; TP</span>
               </button>
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-4 sm:flex sm:gap-10 md:gap-12 items-start sm:items-baseline w-full xl:w-auto shrink-0">
             <div className="min-w-0">
-              <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none">
+              <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none">
                 {isLoadingQuestions ? "—" : questions.length}
               </div>
-              <div className="text-xs font-medium opacity-60 mt-2">
+              <div className="text-[11px] sm:text-xs font-medium opacity-60 mt-2">
                 Butir Soal
               </div>
             </div>
 
             <div className="min-w-0">
-              <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none text-role-accent">
+              <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none text-[#c76d45] dark:text-[#df865e]">
                 {uniqueTpCodesInBank.length}
               </div>
-              <div className="text-xs font-medium opacity-65 mt-2">
-                Tujuan (TP)
+              <div className="text-[11px] sm:text-xs font-medium opacity-65 mt-2">
+                Kode TP
               </div>
             </div>
 
             <div className="min-w-0">
-              <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none">
-                {activeEvalStat.avg}%
+              <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none text-role-accent">
+                30
               </div>
-              <div className="text-xs font-medium opacity-60 mt-2">
-                Rata ({activeEvalStat.count})
+              <div className="text-[11px] sm:text-xs font-medium opacity-60 mt-2">
+                Target Ideal
               </div>
             </div>
           </div>
@@ -1384,7 +1704,7 @@ export default function EvaluasiPage() {
                     : "—",
                   sub: itemAnalytics.weakestTp
                     ? `Benar ${itemAnalytics.weakestTp.accuracyPct}% (${itemAnalytics.weakestTp.attempts} jwb)`
-                    : "Belum ada jawaban masuk",
+                    : "Belum ada data jawaban",
                   tint: "badge-tint-rose",
                 },
                 {
@@ -1402,21 +1722,21 @@ export default function EvaluasiPage() {
                 {
                   label: "Soal Mudah (≥80%)",
                   val: itemAnalytics.easyCount,
-                  sub: "Sudah dikuasai siswa",
+                  sub: "Tingkat ketercapaian tinggi",
                   tint: "badge-tint-emerald",
                 },
               ].map((card, idx) => (
                 <motion.div
                   key={card.label}
                   {...staggerReveal(idx + 1)}
-                  className="rounded-[22px] p-4 sm:p-5 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] space-y-2"
+                  className="edufit-card-primary p-4 sm:p-5 space-y-2"
                 >
                   <span
-                    className={`inline-block px-2.5 py-0.5 rounded-lg text-[10.5px] font-semibold ${card.tint}`}
+                    className={`inline-block px-2.5 py-0.5 rounded-full text-[10.5px] font-medium ${card.tint}`}
                   >
                     {card.label}
                   </span>
-                  <div className="text-2xl sm:text-3xl font-semibold edufit-tabular tracking-tight">
+                  <div className="text-2xl sm:text-3xl font-medium edufit-tabular tracking-tight">
                     {card.val}
                   </div>
                   <p className="text-[11px] opacity-65 truncate">{card.sub}</p>
@@ -1425,18 +1745,14 @@ export default function EvaluasiPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div className="lg:col-span-5 rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] space-y-3.5">
+              <div className="lg:col-span-5 edufit-card-primary p-5 sm:p-6 space-y-3.5">
                 <div>
                   <span className="text-xs font-semibold text-role-accent block">
                     Pemetaan Kompetensi
                   </span>
-                  <h3 className="text-lg sm:text-xl font-semibold tracking-tight">
-                    Penguasaan per Kode TP
+                  <h3 className="text-lg sm:text-xl font-medium tracking-[-0.02em]">
+                    Distribusi &amp; Validitas per Kode TP
                   </h3>
-                  <p className="text-xs opacity-65 mt-0.5">
-                    Diurutkan dari persentase benar terendah agar mudah melihat
-                    materi yang perlu diperkuat.
-                  </p>
                 </div>
 
                 {itemAnalytics.tpBreakdown.length === 0 ? (
@@ -1460,7 +1776,7 @@ export default function EvaluasiPage() {
                               TP {tp.code} ({tp.questionCount} soal)
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-lg text-[10.5px] edufit-tabular font-semibold ${diff.badgeClass}`}
+                              className={`px-2.5 py-0.5 rounded-full text-[10.5px] edufit-tabular font-medium ${diff.badgeClass}`}
                             >
                               {tp.attempts > 0
                                 ? `${tp.accuracyPct}% Benar`
@@ -1489,23 +1805,19 @@ export default function EvaluasiPage() {
                 )}
               </div>
 
-              <div className="lg:col-span-7 rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] space-y-3.5">
+              <div className="lg:col-span-7 edufit-card-primary p-5 sm:p-6 space-y-3.5">
                 <div>
                   <span className="text-xs font-semibold text-role-accent block">
                     Inspeksi Butir Soal
                   </span>
-                  <h3 className="text-lg sm:text-xl font-semibold tracking-tight">
+                  <h3 className="text-lg sm:text-xl font-medium tracking-[-0.02em]">
                     Urutan Soal Tersulit ke Termudah
                   </h3>
-                  <p className="text-xs opacity-65 mt-0.5">
-                    Periksa sebaran pilihan A–D untuk memastikan kunci jawaban
-                    dan pengecoh sudah tepat.
-                  </p>
                 </div>
 
                 {itemAnalytics.hardestQuestions.length === 0 ? (
                   <div className="py-12 text-center text-xs sm:text-sm opacity-60">
-                    Belum ada riwayat jawaban siswa pada paket ujian ini.
+                    Belum ada riwayat jawaban masuk pada paket ujian ini.
                   </div>
                 ) : (
                   <div className="space-y-2.5 max-h-[520px] overflow-y-auto no-scrollbar pr-0.5">
@@ -1524,14 +1836,14 @@ export default function EvaluasiPage() {
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="px-2 py-0.5 rounded-lg text-[11px] edufit-tabular font-semibold bg-[var(--role-nav-active-bg)] text-white">
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] edufit-tabular font-semibold bg-[var(--role-nav-active-bg)] text-white">
                                 #{item.number}
                               </span>
                               <span className="text-xs font-semibold edufit-tabular text-role-accent">
                                 TP {item.learning_objective_code || "UMUM"}
                               </span>
                               <span
-                                className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold ${diff.badgeClass}`}
+                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium ${diff.badgeClass}`}
                               >
                                 {diff.label} · {item.stat.accuracyPct}% Benar
                               </span>
@@ -1539,7 +1851,7 @@ export default function EvaluasiPage() {
                             <button
                               type="button"
                               onClick={() => openEditQuestionModal(item)}
-                              className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer bg-[var(--ref-card-bg)] border border-[var(--ref-border)] edufit-tactile"
+                              className="px-3 py-1 rounded-full text-[11px] font-medium cursor-pointer bg-[var(--ref-card-solid)] border border-[var(--ref-border)] edufit-tactile"
                             >
                               Ubah Soal
                             </button>
@@ -1559,7 +1871,7 @@ export default function EvaluasiPage() {
                                   className={`px-2 py-1.5 rounded-xl flex items-center justify-center gap-1 ${
                                     isKey
                                       ? "badge-tint-emerald font-semibold"
-                                      : "bg-[var(--ref-card-bg)] opacity-80"
+                                      : "bg-[var(--ref-card-solid)] opacity-80"
                                   }`}
                                 >
                                   <span>
@@ -1581,8 +1893,9 @@ export default function EvaluasiPage() {
             </div>
           </div>
         ) : (
-          <>
-            <div className="rounded-[22px] p-4 sm:p-5 mb-5 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3 relative z-10">
+          <div className="space-y-4 relative z-20">
+            {/* TOOLBAR FILTER + SEARCH + PILIH MASSAL + TAMBAH SOAL */}
+            <div className="edufit-card-primary p-4 sm:p-5 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-3">
               <div className="flex items-center gap-1 p-1 rounded-full edufit-surface-subtle overflow-x-auto no-scrollbar">
                 <button
                   type="button"
@@ -1618,7 +1931,7 @@ export default function EvaluasiPage() {
               </div>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
-                <div className="relative flex-1 sm:w-64">
+                <div className="relative flex-1 sm:w-56">
                   <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 opacity-50" />
                   <input
                     type="text"
@@ -1640,28 +1953,220 @@ export default function EvaluasiPage() {
 
                 <button
                   type="button"
-                  onClick={openAddQuestionModal}
-                  className="h-10 px-5 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm btn-role-primary shrink-0 edufit-tactile"
+                  onClick={() => {
+                    setIsSelectMode((prev) => {
+                      const next = !prev;
+                      if (!next) {
+                        setSelectedQuestionIds([]);
+                        setBulkActionDropdown(null);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`h-10 px-4 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer edufit-tactile ${
+                    isSelectMode
+                      ? "bg-[var(--role-panel-bg)] text-[var(--role-panel-text)]"
+                      : "edufit-surface-subtle"
+                  }`}
                 >
-                  <Plus size={15} strokeWidth={2.5} /> Tambah Soal
+                  <CheckSquare size={14} />
+                  <span>{isSelectMode ? "Selesai Pilih" : "Pilih Massal"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={openAddQuestionModal}
+                  className="h-10 px-5 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer shadow-sm btn-role-primary shrink-0 edufit-tactile"
+                >
+                  <Plus size={15} strokeWidth={2.4} /> Tambah Soal
                 </button>
               </div>
             </div>
 
+            {/* BULK ACTION BAR UNTUK BANK SOAL */}
+            <AnimatePresence>
+              {isSelectMode && (
+                <motion.div
+                  initial={
+                    prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8 }
+                  }
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
+                  className="p-3.5 sm:p-4 rounded-[20px] telemetry-bar-primary flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-30"
+                >
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleToggleSelectAllQuestions}
+                      className="px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/20 text-xs font-medium text-white cursor-pointer"
+                    >
+                      {selectedQuestionIds.length ===
+                        filteredQuestions.length && filteredQuestions.length > 0
+                        ? "Batal Semua"
+                        : `Pilih Semua (${filteredQuestions.length})`}
+                    </button>
+                    <span className="text-xs font-medium text-[#f6c8a8] edufit-tabular">
+                      {selectedQuestionIds.length} soal dipilih
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Ubah Kode TP Massal */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        disabled={
+                          selectedQuestionIds.length === 0 || isBulkMutating
+                        }
+                        onClick={() =>
+                          setBulkActionDropdown(
+                            bulkActionDropdown === "tp" ? null : "tp"
+                          )
+                        }
+                        className="h-9 px-3.5 rounded-full bg-white text-[#111111] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                      >
+                        <span>Ubah Kode TP</span>
+                        <ChevronDown size={13} />
+                      </button>
+
+                      {bulkActionDropdown === "tp" && (
+                        <div className="absolute right-0 top-full mt-2 w-44 rounded-[18px] p-1.5 shadow-2xl z-50 edufit-dropdown-menu">
+                          {tpSuggestions.map((code) => (
+                            <button
+                              key={code}
+                              type="button"
+                              onClick={() => handleBulkAssignTp(code)}
+                              className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium edufit-tabular hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                            >
+                              TP {code}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Salin ke Paket Lain */}
+                    {otherEvaluationsForTransfer.length > 0 && (
+                      <>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            disabled={
+                              selectedQuestionIds.length === 0 || isBulkMutating
+                            }
+                            onClick={() =>
+                              setBulkActionDropdown(
+                                bulkActionDropdown === "copy" ? null : "copy"
+                              )
+                            }
+                            className="h-9 px-3.5 rounded-full bg-[#2c705c] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                          >
+                            <Copy size={12.5} />
+                            <span>Salin ke Paket</span>
+                            <ChevronDown size={13} />
+                          </button>
+
+                          {bulkActionDropdown === "copy" && (
+                            <div className="absolute right-0 top-full mt-2 w-64 max-h-56 overflow-y-auto no-scrollbar rounded-[18px] p-1.5 shadow-2xl z-50 edufit-dropdown-menu">
+                              {otherEvaluationsForTransfer.map((ev) => (
+                                <button
+                                  key={ev.id}
+                                  type="button"
+                                  onClick={() =>
+                                    handleBulkTransferQuestions(ev, "copy")
+                                  }
+                                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer truncate"
+                                >
+                                  Kls {ev.grade_level} · {ev.title}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="relative">
+                          <button
+                            type="button"
+                            disabled={
+                              selectedQuestionIds.length === 0 || isBulkMutating
+                            }
+                            onClick={() =>
+                              setBulkActionDropdown(
+                                bulkActionDropdown === "move" ? null : "move"
+                              )
+                            }
+                            className="h-9 px-3.5 rounded-full bg-[#c76d45] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                          >
+                            <FolderInput size={12.5} />
+                            <span>Pindah Paket</span>
+                            <ChevronDown size={13} />
+                          </button>
+
+                          {bulkActionDropdown === "move" && (
+                            <div className="absolute right-0 top-full mt-2 w-64 max-h-56 overflow-y-auto no-scrollbar rounded-[18px] p-1.5 shadow-2xl z-50 edufit-dropdown-menu">
+                              {otherEvaluationsForTransfer.map((ev) => (
+                                <button
+                                  key={ev.id}
+                                  type="button"
+                                  onClick={() =>
+                                    handleBulkTransferQuestions(ev, "move")
+                                  }
+                                  className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer truncate"
+                                >
+                                  Kls {ev.grade_level} · {ev.title}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+
+                    {/* Hapus Massal */}
+                    <button
+                      type="button"
+                      disabled={
+                        selectedQuestionIds.length === 0 || isBulkMutating
+                      }
+                      onClick={() =>
+                        setDeleteTarget({
+                          kind: "bulk_questions",
+                          ids: [...selectedQuestionIds],
+                        })
+                      }
+                      className="h-9 px-3.5 rounded-full bg-[#be3a34] hover:bg-[#9b2822] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                    >
+                      <Trash2 size={13} />
+                      <span>Hapus ({selectedQuestionIds.length})</span>
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* GRID BUTIR SOAL */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 relative z-10">
               {isLoadingQuestions ? (
                 [1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-60 rounded-[22px] animate-pulse edufit-surface-subtle"
+                    className="h-60 rounded-[24px] animate-pulse edufit-surface-subtle"
                   />
                 ))
               ) : filteredQuestions.length === 0 ? (
-                <div className="col-span-full p-10 text-center rounded-[22px] border border-dashed border-hairline opacity-65">
-                  <Database className="w-9 h-9 mx-auto mb-2.5 opacity-50" />
-                  <p className="text-sm sm:text-base">
+                <div className="col-span-full p-10 text-center rounded-[24px] border border-dashed border-hairline opacity-75 space-y-3">
+                  <Database className="w-9 h-9 mx-auto opacity-50" />
+                  <p className="text-sm">
                     Belum ada butir soal pada pilihan pencarian ini.
                   </p>
+                  <button
+                    type="button"
+                    onClick={openAddQuestionModal}
+                    className="h-10 px-5 rounded-full text-xs font-medium btn-role-primary inline-flex items-center gap-1.5 cursor-pointer edufit-tactile"
+                  >
+                    <Plus size={14} /> Tambah Soal Pertama
+                  </button>
                 </div>
               ) : (
                 filteredQuestions.map((q, index) => {
@@ -1676,17 +2181,38 @@ export default function EvaluasiPage() {
                     qStat?.accuracyPct || 0,
                     qStat?.attempts || 0
                   );
+                  const isSelected = selectedQuestionIds.includes(q.id);
 
                   return (
                     <motion.div
                       key={q.id}
                       {...staggerReveal(index % 6)}
-                      className="rounded-[22px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] flex flex-col justify-between gap-4 min-w-0"
+                      onClick={() => {
+                        if (isSelectMode) toggleQuestionSelect(q.id);
+                      }}
+                      className={`edufit-card-primary p-5 sm:p-6 flex flex-col justify-between gap-4 min-w-0 ${
+                        isSelectMode ? "cursor-pointer" : ""
+                      } ${isSelected ? "bento-showcase-selected" : ""}`}
                     >
                       <div className="min-w-0">
                         <div className="flex justify-between items-start gap-2 mb-3.5">
                           <div className="flex items-start gap-2.5 min-w-0">
-                            <span className="w-8 h-8 rounded-xl text-xs font-semibold edufit-tabular flex items-center justify-center shrink-0 bg-[var(--role-nav-active-bg)] text-white">
+                            {isSelectMode && (
+                              <span
+                                className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                                  isSelected
+                                    ? "bg-[#2c705c] text-white"
+                                    : "edufit-surface-subtle opacity-70"
+                                }`}
+                              >
+                                {isSelected ? (
+                                  <Check size={14} strokeWidth={2.5} />
+                                ) : (
+                                  <Square size={13} />
+                                )}
+                              </span>
+                            )}
+                            <span className="w-8 h-8 rounded-full text-xs font-semibold edufit-tabular flex items-center justify-center shrink-0 bg-[var(--role-nav-active-bg)] text-white">
                               {String(index + 1).padStart(2, "0")}
                             </span>
                             <div className="min-w-0">
@@ -1701,11 +2227,22 @@ export default function EvaluasiPage() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div
+                            className="flex items-center gap-1 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openDuplicateQuestionModal(q)}
+                              className="w-8.5 h-8.5 rounded-full flex items-center justify-center cursor-pointer edufit-surface-subtle hover:opacity-85 edufit-tactile"
+                              title="Duplikat Soal"
+                            >
+                              <Copy size={13} />
+                            </button>
                             <button
                               type="button"
                               onClick={() => openEditQuestionModal(q)}
-                              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer edufit-surface-subtle edufit-tactile"
+                              className="w-8.5 h-8.5 rounded-full flex items-center justify-center cursor-pointer edufit-surface-subtle hover:opacity-85 edufit-tactile"
                               title="Ubah Soal"
                             >
                               <Edit3 size={13} />
@@ -1715,7 +2252,7 @@ export default function EvaluasiPage() {
                               onClick={() =>
                                 setDeleteTarget({ kind: "question", item: q })
                               }
-                              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer badge-tint-rose edufit-tactile"
+                              className="w-8.5 h-8.5 rounded-full flex items-center justify-center cursor-pointer badge-tint-rose edufit-tactile"
                               title="Hapus Soal"
                             >
                               <Trash2 size={13} />
@@ -1766,13 +2303,13 @@ export default function EvaluasiPage() {
 
                       <div className="pt-3 border-t border-hairline flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium">
                         <span
-                          className={`px-2.5 py-1 rounded-lg edufit-tabular font-semibold ${diff.badgeClass}`}
+                          className={`px-2.5 py-1 rounded-full edufit-tabular font-medium ${diff.badgeClass}`}
                         >
                           {qStat && qStat.attempts > 0
-                            ? `${qStat.accuracyPct}% Benar (${qStat.attempts} siswa)`
-                            : "Belum dijawab siswa"}
+                            ? `${qStat.accuracyPct}% Benar (${qStat.attempts} jwb)`
+                            : "Belum dijawab"}
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg badge-tint-role edufit-tabular font-semibold flex items-center gap-1">
+                        <span className="px-2.5 py-1 rounded-full badge-tint-role edufit-tabular font-semibold flex items-center gap-1">
                           <CheckCircle2 size={12} /> Kunci: {normalizedCorrect}
                         </span>
                       </div>
@@ -1781,7 +2318,7 @@ export default function EvaluasiPage() {
                 })
               )}
             </div>
-          </>
+          </div>
         )}
 
         {/* MODAL TAMBAH / UBAH BUTIR SOAL */}
@@ -1796,26 +2333,35 @@ export default function EvaluasiPage() {
                 onClick={() => setIsQuestionModalOpen(false)}
               />
               <motion.div
-                initial={{ y: 36, opacity: 0, scale: 0.98 }}
+                initial={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { y: 32, opacity: 0, scale: 0.98 }
+                }
                 animate={{ y: 0, opacity: 1, scale: 1 }}
-                exit={{ y: 28, opacity: 0, scale: 0.98 }}
-                transition={{ duration: 0.26, ease: MOBILE_FLUID_EASE }}
-                className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto no-scrollbar p-5 sm:p-7 md:p-8 relative z-10 edufit-sheet-modal"
+                exit={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { y: 24, opacity: 0, scale: 0.98 }
+                }
+                transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+                className="w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto no-scrollbar p-5 sm:p-7 md:p-8 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 edufit-sheet-modal"
               >
                 <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto mb-4" />
 
                 <button
                   type="button"
                   onClick={() => setIsQuestionModalOpen(false)}
-                  className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                  className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                  aria-label="Tutup Form Soal"
                 >
                   <X size={17} />
                 </button>
 
-                <span className="text-xs font-semibold text-role-accent block mb-1 pr-10">
+                <span className="text-xs font-semibold text-role-accent block mb-1 pr-12">
                   Kelas {activeEval.grade_level} · {activeEval.title}
                 </span>
-                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight mb-5 pr-8">
+                <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em] mb-5 pr-10">
                   {editingQuestionId ? "Ubah Butir Soal" : "Tambah Butir Soal"}
                 </h2>
 
@@ -1941,11 +2487,14 @@ export default function EvaluasiPage() {
                   <button
                     type="submit"
                     disabled={isSubmittingQuestion}
-                    className="w-full h-12 font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50 btn-role-primary edufit-tactile"
+                    className="w-full h-12 font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50 btn-role-primary inline-flex items-center justify-center gap-2 edufit-tactile"
                   >
-                    {isSubmittingQuestion
-                      ? "Menyimpan..."
-                      : "Simpan Butir Soal"}
+                    <Save size={14} />
+                    <span>
+                      {isSubmittingQuestion
+                        ? "Menyimpan..."
+                        : "Simpan Butir Soal"}
+                    </span>
                   </button>
                 </form>
               </motion.div>
@@ -1965,11 +2514,19 @@ export default function EvaluasiPage() {
                 onClick={() => !isSavingBulk && setIsBulkModalOpen(false)}
               />
               <motion.div
-                initial={{ y: 36, opacity: 0, scale: 0.98 }}
+                initial={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { y: 32, opacity: 0, scale: 0.98 }
+                }
                 animate={{ y: 0, opacity: 1, scale: 1 }}
-                exit={{ y: 28, opacity: 0, scale: 0.98 }}
-                transition={{ duration: 0.26, ease: MOBILE_FLUID_EASE }}
-                className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto no-scrollbar p-5 sm:p-7 md:p-8 relative z-10 edufit-sheet-modal space-y-4"
+                exit={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { y: 24, opacity: 0, scale: 0.98 }
+                }
+                transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+                className="w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto no-scrollbar p-5 sm:p-7 md:p-8 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 edufit-sheet-modal space-y-4"
               >
                 <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto" />
 
@@ -1977,16 +2534,16 @@ export default function EvaluasiPage() {
                   type="button"
                   disabled={isSavingBulk}
                   onClick={() => setIsBulkModalOpen(false)}
-                  className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                  className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
                 >
                   <X size={17} />
                 </button>
 
                 <div>
-                  <span className="text-xs font-semibold text-role-accent block mb-1 pr-10">
+                  <span className="text-xs font-semibold text-role-accent block mb-1 pr-12">
                     Impor Cepat dari Excel / Spreadsheet
                   </span>
-                  <h2 className="text-xl sm:text-2xl font-semibold tracking-tight pr-8">
+                  <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em] pr-10">
                     Tempel Banyak Soal Sekaligus
                   </h2>
                   <p className="text-xs opacity-70 mt-1 leading-relaxed">
@@ -2010,7 +2567,7 @@ export default function EvaluasiPage() {
 
                 <div className="p-3.5 rounded-[18px] edufit-surface-subtle flex items-center justify-between gap-2 text-xs">
                   <span>Soal terdeteksi siap disimpan:</span>
-                  <span className="px-2.5 py-1 rounded-lg edufit-tabular font-semibold badge-tint-role">
+                  <span className="px-3 py-1 rounded-full edufit-tabular font-semibold badge-tint-role">
                     {bulkPreviewList.length} Soal
                   </span>
                 </div>
@@ -2040,80 +2597,108 @@ export default function EvaluasiPage() {
           )}
         </AnimatePresence>
 
-        {/* MODAL KONFIRMASI HAPUS BUTIR SOAL */}
+        {/* MODAL KONFIRMASI HAPUS BUTIR SOAL (SATUAN / MASSAL) */}
         <AnimatePresence>
-          {deleteTarget && deleteTarget.kind === "question" && (
-            <div className="edufit-admin-theme fixed inset-0 z-[110] flex items-end sm:items-center justify-center sm:p-4 edufit-modal-open">
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="absolute inset-0 bg-black/70 backdrop-blur-xs"
-                onClick={() => !isDeleting && setDeleteTarget(null)}
-              />
-              <motion.div
-                initial={{ y: 30, opacity: 0, scale: 0.98 }}
-                animate={{ y: 0, opacity: 1, scale: 1 }}
-                exit={{ y: 20, opacity: 0, scale: 0.98 }}
-                transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
-                className="w-full sm:max-w-md p-5 sm:p-7 relative z-10 space-y-4 edufit-sheet-modal"
-              >
-                <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto" />
-                <div className="flex items-start justify-between gap-3">
-                  <div className="w-11 h-11 rounded-2xl flex items-center justify-center badge-tint-rose shrink-0">
-                    <AlertTriangle size={20} />
+          {deleteTarget &&
+            (deleteTarget.kind === "question" ||
+              deleteTarget.kind === "bulk_questions") && (
+              <div className="edufit-admin-theme fixed inset-0 z-[110] flex items-end sm:items-center justify-center sm:p-4 edufit-modal-open">
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+                  onClick={() => !isDeleting && setDeleteTarget(null)}
+                />
+                <motion.div
+                  initial={
+                    prefersReduced
+                      ? { opacity: 0 }
+                      : { y: 28, opacity: 0, scale: 0.98 }
+                  }
+                  animate={{ y: 0, opacity: 1, scale: 1 }}
+                  exit={
+                    prefersReduced
+                      ? { opacity: 0 }
+                      : { y: 20, opacity: 0, scale: 0.98 }
+                  }
+                  transition={{ duration: 0.22, ease: MOBILE_FLUID_EASE }}
+                  className="w-full sm:max-w-md p-5 sm:p-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 space-y-4 edufit-sheet-modal"
+                >
+                  <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto" />
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="w-11 h-11 rounded-2xl flex items-center justify-center badge-tint-rose shrink-0">
+                      <AlertTriangle size={20} />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => setDeleteTarget(null)}
+                      className="w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                    >
+                      <X size={16} />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={() => setDeleteTarget(null)}
-                    className="w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
 
-                <div className="space-y-1">
-                  <h3 className="text-xl font-semibold tracking-tight">
-                    Hapus Butir Soal?
-                  </h3>
-                  <p className="text-xs sm:text-sm opacity-70 leading-relaxed line-clamp-3">
-                    &quot;{deleteTarget.item.question_text}&quot; akan dihapus
-                    dan nilai siswa pada paket ini dihitung ulang secara
-                    otomatis.
-                  </p>
-                </div>
+                  <div className="space-y-1">
+                    <h3 className="text-xl font-medium tracking-tight">
+                      {deleteTarget.kind === "question"
+                        ? "Hapus Butir Soal?"
+                        : `Hapus ${deleteTarget.ids.length} Butir Soal?`}
+                    </h3>
+                    <p className="text-xs sm:text-sm opacity-70 leading-relaxed line-clamp-3">
+                      {deleteTarget.kind === "question"
+                        ? `"${deleteTarget.item.question_text}" akan dihapus permanen dari Bank Soal.`
+                        : `Sebanyak ${deleteTarget.ids.length} soal terpilih akan dihapus permanen dan nilai siswa pada paket ini dihitung ulang.`}
+                    </p>
+                  </div>
 
-                <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={() => setDeleteTarget(null)}
-                    className="h-12 rounded-full text-xs font-semibold cursor-pointer edufit-surface-subtle edufit-tactile"
-                  >
-                    Batal
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={handleConfirmDelete}
-                    className="h-12 rounded-full text-xs font-semibold cursor-pointer bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50 edufit-tactile"
-                  >
-                    {isDeleting ? "Menghapus..." : "Ya, Hapus"}
-                  </button>
-                </div>
-              </motion.div>
-            </div>
-          )}
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => setDeleteTarget(null)}
+                      className="h-12 rounded-full text-xs font-semibold cursor-pointer edufit-surface-subtle edufit-tactile"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={handleConfirmDelete}
+                      className="h-12 rounded-full text-xs font-semibold cursor-pointer bg-[#be3a34] hover:bg-[#9b2822] text-white shadow-md disabled:opacity-50 edufit-tactile"
+                    >
+                      {isDeleting ? "Menghapus..." : "Ya, Hapus"}
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
         </AnimatePresence>
       </div>
     );
   }
 
   // ==========================================================================
-  // VIEW 2: DAFTAR PAKET UJIAN UTAMA (EXAM LEDGER CARD)
+  // VIEW 2: OVERVIEW PAKET UJIAN (RALLYO CLUB + CLONE PAKET)
   // ==========================================================================
-  const kognitifGain = avgPosttestScoped - avgPretestScoped;
+  const maxGradeSoal = Math.max(
+    1,
+    ...overviewStats.gradeBars.map((b) => b.questionCount)
+  );
+
+  const activeGaugePct =
+    gaugeMode === "total"
+      ? overviewStats.readinessTotalPct
+      : gaugeMode === "pre"
+      ? overviewStats.readinessPrePct
+      : overviewStats.readinessPostPct;
+
+  const gaugeRadius = 50;
+  const gaugeCircumference = 2 * Math.PI * gaugeRadius;
+  const gaugeDashOffset =
+    gaugeCircumference -
+    (Math.min(100, Math.max(0, activeGaugePct)) / 100) * gaugeCircumference;
 
   return (
     <div className="edufit-admin-theme w-full pt-1 pb-8 relative">
@@ -2125,327 +2710,693 @@ export default function EvaluasiPage() {
         role="admin"
       />
 
-      {/* ZONA 1: COMMAND HEADER & 3 ANGKA UTAMA */}
+      {/* ====================================================================
+          ZONA 1: COMMAND HEADER & 3 KPI UTAMA
+         ==================================================================== */}
       <motion.div
         {...staggerReveal(0)}
         className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-5 sm:gap-7 pb-6 mb-6 border-b border-hairline relative z-10"
       >
         <div className="max-w-3xl min-w-0 w-full">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium mb-2 opacity-75">
-            <span className="font-semibold text-role-accent">
-              Ujian Pemahaman Siswa
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium mb-3">
+            <span className="inline-flex items-center rounded-full border border-[var(--ref-border-strong)] bg-[var(--ref-card-solid)]/80 px-3 py-1 text-[11px] font-medium">
+              Bank Soal &amp; Evaluasi
             </span>
-            <span className="opacity-40">/</span>
-            <span className="inline-flex items-center gap-1.5">
-              <FileCheck2 size={13.5} className="text-role-accent shrink-0" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-secondary)] px-3 py-1 text-[11px] text-[var(--ref-text-secondary)]">
+              <FileCheck2 size={12.5} className="text-role-accent shrink-0" />
               <span>
                 {selectedGrade === "all"
-                  ? "Paket Pre-Test & Post-Test Kelas 10, 11 & 12"
-                  : `Fokus Ujian Kelas ${selectedGrade}`}
+                  ? "Paket Pre-Test & Post-Test Kelas X–XII"
+                  : `Fokus Evaluasi Kelas ${selectedGrade}`}
               </span>
             </span>
-            <span className="opacity-40">/</span>
             <button
               type="button"
               onClick={() => fetchEvaluations(true)}
-              className="edufit-tabular text-role-accent underline decoration-dotted underline-offset-4 hover:opacity-100 cursor-pointer inline-flex items-center gap-1"
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-solid)] hover:border-[var(--role-accent-solid)] px-3 py-1 text-[11px] font-medium text-role-accent edufit-tabular disabled:opacity-50 cursor-pointer transition-colors"
             >
               <RefreshCw
-                size={12}
+                size={11.5}
                 className={isLoading ? "animate-spin" : ""}
               />
               <span>Muat Ulang {lastSyncTime ? `(${lastSyncTime})` : ""}</span>
             </button>
           </div>
-          <h1 className="text-3xl min-[375px]:text-4xl sm:text-5xl font-light tracking-tight leading-[1.1] break-words">
-            Ujian &amp; <span className="font-semibold">Bank Soal</span>
+          <h1 className="text-3xl min-[375px]:text-4xl sm:text-5xl font-medium tracking-[-0.035em] leading-[1.06] break-words">
+            Ujian &amp; <span className="text-role-accent">Bank Soal</span>
           </h1>
         </div>
 
-        <div className="grid grid-cols-3 gap-4 sm:flex sm:gap-10 md:gap-12 items-start sm:items-baseline w-full xl:w-auto shrink-0">
+        <div className="grid grid-cols-3 gap-3 min-[375px]:gap-5 sm:flex sm:gap-10 md:gap-12 items-start sm:items-baseline w-full xl:w-auto shrink-0">
           <div className="min-w-0">
-            <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none">
-              {isLoading ? "—" : filteredEvaluations.length}
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none">
+              {isLoading ? "—" : overviewStats.totalPackages}
             </div>
-            <div className="text-xs font-medium opacity-60 mt-2">
+            <div className="text-[11px] sm:text-xs font-medium opacity-60 mt-2 truncate">
               Paket Ujian
             </div>
           </div>
 
           <div className="min-w-0">
-            <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none text-role-accent">
-              {isLoading ? "—" : totalQuestionsFiltered}
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none text-[#c76d45] dark:text-[#df865e]">
+              {isLoading ? "—" : overviewStats.totalQuestions}
             </div>
-            <div className="text-xs font-medium opacity-65 mt-2">
+            <div className="text-[11px] sm:text-xs font-medium opacity-65 mt-2 truncate">
               Butir Soal
             </div>
           </div>
 
           <div className="min-w-0">
-            <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none">
-              {isLoading ? "—" : totalSubmissionsFiltered}
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none text-role-accent">
+              {isLoading ? "—" : overviewStats.tpCountScoped}
             </div>
-            <div className="text-xs font-medium opacity-60 mt-2">
-              Dikerjakan
+            <div className="text-[11px] sm:text-xs font-medium opacity-60 mt-2 truncate">
+              Kode TP
             </div>
           </div>
         </div>
       </motion.div>
 
-      {/* ZONA 2: FILTER BAR TERPADU + ANALITIK PRE->POST (ASIMETRIS 8:4) */}
+      {/* ERROR STATE INLINE */}
+      {fetchError && (
+        <div
+          role="alert"
+          className="mb-6 p-4 sm:p-5 rounded-[22px] badge-tint-rose flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-20"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-semibold">
+                Daftar Paket Ujian Gagal Dimuat
+              </p>
+              <p className="text-xs opacity-85 mt-0.5 break-words">
+                {fetchError}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchEvaluations(true)}
+            className="h-10 px-4 rounded-full text-xs font-semibold bg-[#be3a34] hover:bg-[#9b2822] text-white inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer edufit-tactile"
+          >
+            <RefreshCw size={13.5} /> Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {/* ====================================================================
+          ZONA 2: 4 BAR TELEMETRI ASIMETRIS (SIGNATURE RALLYO PALETTE)
+         ==================================================================== */}
+      <motion.div
+        {...staggerReveal(1)}
+        className="grid grid-cols-1 min-[425px]:grid-cols-2 lg:grid-cols-12 gap-4 items-end mb-6 relative z-10"
+      >
+        <div className="lg:col-span-3 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-xs font-medium opacity-75 px-1">
+            <span className="truncate">Cakupan Jenjang</span>
+            <span className="edufit-tabular text-role-accent font-semibold shrink-0">
+              SMA / SMK
+            </span>
+          </div>
+          <div className="min-h-[58px] py-3 px-4 sm:px-5 flex items-center justify-between gap-2 telemetry-bar-primary">
+            <span className="text-lg sm:text-xl font-medium tracking-tight truncate">
+              {selectedGrade === "all"
+                ? "Kelas X–XII"
+                : `Kelas ${selectedGrade}`}
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white/12 text-[11px] font-medium text-[#f6c8a8] shrink-0">
+              {selectedGrade === 10
+                ? "Fase E"
+                : selectedGrade === "all"
+                ? "Fase E & F"
+                : "Fase F"}
+            </span>
+          </div>
+        </div>
+
+        <div className="lg:col-span-3 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-xs font-medium opacity-75 px-1">
+            <span className="truncate">Komposisi Paket</span>
+            <span className="edufit-tabular text-[#c76d45] dark:text-[#df865e] font-semibold shrink-0">
+              Pre &amp; Post
+            </span>
+          </div>
+          <div
+            style={SWOOSH_BG_STYLE}
+            className="min-h-[58px] py-3 px-4 sm:px-5 rounded-[20px] bg-[#c76d45] text-white flex items-center justify-between gap-2 shadow-sm"
+          >
+            <span className="text-lg sm:text-xl font-medium edufit-tabular tracking-tight">
+              {isLoading
+                ? "—"
+                : `${overviewStats.preCount} Pre · ${overviewStats.postCount} Post`}
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-black/25 border border-white/25 text-[11px] font-medium shrink-0">
+              Aktif
+            </span>
+          </div>
+        </div>
+
+        <div className="lg:col-span-4 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-xs font-medium opacity-75 px-1">
+            <span className="truncate">Kelengkapan Bank Soal</span>
+            <span className="edufit-tabular text-role-accent font-semibold shrink-0">
+              Target 30 / Paket
+            </span>
+          </div>
+          <div className="min-h-[58px] py-3 px-4 sm:px-5 relative overflow-hidden flex items-center justify-between gap-2 telemetry-bar-striped">
+            <span className="text-lg sm:text-xl font-medium edufit-tabular tracking-tight relative z-10">
+              {isLoading ? "—" : `${overviewStats.readinessTotalPct}%`}
+            </span>
+            <span className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#2c705c] text-white relative z-10 shrink-0 edufit-tabular">
+              {isLoading
+                ? "—"
+                : `${overviewStats.totalQuestions}/${overviewStats.targetTotal} Soal`}
+            </span>
+          </div>
+        </div>
+
+        <div className="lg:col-span-2 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-xs font-medium opacity-75 px-1">
+            <span className="truncate">Paket Siap</span>
+            <span className="edufit-tabular opacity-65 shrink-0">
+              &ge;20 Soal
+            </span>
+          </div>
+          <div className="min-h-[58px] py-3 pl-4 pr-3 flex items-center justify-between gap-2 edufit-card-primary !rounded-[20px]">
+            <span className="text-lg sm:text-xl font-medium edufit-tabular tracking-tight">
+              {isLoading
+                ? "—"
+                : `${overviewStats.readyPackages}/${overviewStats.totalPackages}`}
+            </span>
+            <span className="w-8 h-8 rounded-full bg-[var(--role-panel-bg)] text-[var(--role-panel-text)] flex items-center justify-center shrink-0">
+              <Database size={14} />
+            </span>
+          </div>
+        </div>
+      </motion.div>
+
+      {/* ====================================================================
+          ZONA 3: TRIO BENTO 3 KOLOM SEJAJAR
+         ==================================================================== */}
       <div
-        className="grid grid-cols-1 xl:grid-cols-12 gap-5 mb-7 relative z-20 items-stretch"
+        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 mb-8 relative z-20 items-stretch"
         ref={typeDropdownRef}
       >
+        {/* BENTO 1: FILTER & BUAT PAKET */}
         <motion.section
-          {...staggerReveal(1)}
-          className="xl:col-span-8 rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] flex flex-col justify-between gap-5 overflow-visible"
+          {...staggerReveal(2)}
+          className="xl:col-span-4 edufit-card-primary p-5 sm:p-6 flex flex-col justify-between gap-5 overflow-visible min-w-0"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-hairline">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold opacity-75 shrink-0">
-                <SlidersHorizontal size={14} className="text-role-accent" />
-                <span>Saring:</span>
-              </div>
-
-              <div className="grid grid-cols-4 gap-1 p-1 rounded-full edufit-surface-subtle shrink-0">
-                {(
-                  [
-                    { val: "all", label: "Semua" },
-                    { val: 10, label: "Kls 10" },
-                    { val: 11, label: "Kls 11" },
-                    { val: 12, label: "Kls 12" },
-                  ] as const
-                ).map((g) => (
-                  <button
-                    key={String(g.val)}
-                    type="button"
-                    onClick={() => setSelectedGrade(g.val)}
-                    className={`py-1.5 px-3 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                      selectedGrade === g.val
-                        ? "seg-btn-active font-semibold shadow-2xs"
-                        : "seg-btn-idle"
-                    }`}
-                  >
-                    {g.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="relative flex-1 sm:max-w-xs min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
-                  className="w-full h-9 px-3.5 rounded-full text-xs font-semibold flex items-center justify-between gap-2 edufit-surface-subtle cursor-pointer"
-                >
-                  <span className="truncate">
-                    {selectedType === "all"
-                      ? "Semua Jenis Ujian"
-                      : selectedType === "pretest"
-                      ? "Pre-Test (Ujian Awal)"
-                      : "Post-Test (Ujian Akhir)"}
-                  </span>
-                  <ChevronDown
-                    size={15}
-                    className={`transition-transform opacity-60 shrink-0 ${
-                      isTypeDropdownOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-
-                <AnimatePresence>
-                  {isTypeDropdownOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                      transition={{ duration: 0.18, ease: MOBILE_FLUID_EASE }}
-                      className="absolute top-full left-0 right-0 mt-2 rounded-[20px] shadow-2xl z-50 overflow-hidden edufit-dropdown-menu"
-                    >
-                      {(
-                        [
-                          { k: "all", l: "Semua Jenis Ujian" },
-                          { k: "pretest", l: "Pre-Test (Ujian Awal)" },
-                          { k: "posttest", l: "Post-Test (Ujian Akhir)" },
-                        ] as const
-                      ).map((opt) => (
-                        <div
-                          key={opt.k}
-                          onClick={() => {
-                            setSelectedType(opt.k);
-                            setIsTypeDropdownOpen(false);
-                          }}
-                          className={`px-4 py-2.5 text-xs font-medium cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 ${
-                            selectedType === opt.k
-                              ? "text-role-accent font-semibold"
-                              : ""
-                          }`}
-                        >
-                          {opt.l}
-                        </div>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={openCreateEvalModal}
-                className="h-9 px-4 rounded-full text-xs font-semibold btn-role-primary inline-flex items-center gap-1.5 cursor-pointer edufit-tactile"
-              >
-                <Plus size={14} strokeWidth={2.5} /> Buat Paket Ujian
-              </button>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 text-xs font-medium">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-secondary)] text-[11px]">
+                <SlidersHorizontal size={12.5} className="text-role-accent" />
+                <span>Saring Paket</span>
+              </span>
               <button
                 type="button"
                 onClick={handleExportEvaluasiCSV}
-                className="h-9 px-3.5 rounded-full text-xs font-semibold edufit-surface-subtle inline-flex items-center gap-1.5 cursor-pointer edufit-tactile"
+                disabled={isLoading || filteredEvaluations.length === 0}
+                className="px-3 py-1 rounded-full text-[11px] font-medium badge-tint-role inline-flex items-center gap-1 cursor-pointer disabled:opacity-45 edufit-tactile"
               >
-                <Download size={13.5} /> CSV
+                <Download size={12} /> Unduh CSV
               </button>
+            </div>
+
+            <div>
+              <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em]">
+                Kelola Paket Ujian
+              </h2>
+              <p className="text-xs sm:text-[13px] opacity-65 mt-1 leading-relaxed">
+                Buat, ubah, atau duplikat paket Pre-Test &amp; Post-Test lengkap
+                beserta seluruh butir soalnya.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1 p-1 rounded-full edufit-surface-subtle">
+              {(
+                [
+                  { val: "all", label: "Semua" },
+                  { val: 10, label: "Kls 10" },
+                  { val: 11, label: "Kls 11" },
+                  { val: 12, label: "Kls 12" },
+                ] as const
+              ).map((g) => (
+                <button
+                  key={String(g.val)}
+                  type="button"
+                  onClick={() => setSelectedGrade(g.val)}
+                  className={`py-2 px-1.5 rounded-full text-[11px] min-[375px]:text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                    selectedGrade === g.val
+                      ? "seg-btn-active font-semibold shadow-2xs"
+                      : "seg-btn-idle"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={isTypeDropdownOpen}
+                onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
+                className={`w-full py-2.5 text-sm sm:text-base font-medium cursor-pointer flex items-center justify-between gap-2 text-left edufit-underline-select ${
+                  isTypeDropdownOpen ? "edufit-underline-select-active" : ""
+                }`}
+              >
+                <span className="truncate">
+                  {selectedType === "all"
+                    ? "Semua Jenis Ujian"
+                    : selectedType === "pretest"
+                    ? "Pre-Test (Ujian Awal)"
+                    : "Post-Test (Ujian Akhir)"}
+                </span>
+                <ChevronDown
+                  size={17}
+                  className={`transition-transform opacity-60 shrink-0 ${
+                    isTypeDropdownOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {isTypeDropdownOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.18, ease: MOBILE_FLUID_EASE }}
+                    className="absolute top-full left-0 right-0 mt-2 rounded-[20px] shadow-2xl z-50 overflow-hidden edufit-dropdown-menu"
+                  >
+                    {(
+                      [
+                        { k: "all", l: "Semua Jenis Ujian" },
+                        { k: "pretest", l: "Pre-Test (Ujian Awal)" },
+                        { k: "posttest", l: "Post-Test (Ujian Akhir)" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.k}
+                        type="button"
+                        onClick={() => {
+                          setSelectedType(opt.k);
+                          setIsTypeDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2.5 text-xs font-medium cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 ${
+                          selectedType === opt.k
+                            ? "text-role-accent font-semibold"
+                            : ""
+                        }`}
+                      >
+                        {opt.l}
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
 
-          {/* Perbandingan Visual Pre-Test vs Post-Test */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 edufit-tabular">
-            <div className="p-4 rounded-2xl bg-[var(--ref-card-subtle)]">
-              <span className="text-[11px] opacity-65 block">
-                Rata-Rata Pre-Test
+          <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleExportEvaluasiCSV}
+              disabled={isLoading || filteredEvaluations.length === 0}
+              className="group h-11 pl-4 pr-1.5 rounded-full text-xs font-medium btn-forest-contrast inline-flex items-center justify-between gap-2 cursor-pointer disabled:opacity-45 edufit-tactile"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Download size={13.5} className="shrink-0" />
+                <span className="truncate">Unduh Rekap</span>
               </span>
-              <div className="text-2xl font-semibold mt-1">
-                {avgPretestScoped}%
-              </div>
-              <span className="text-[11px] opacity-60">
-                {filteredPretestCount} paket ujian awal
+              <span className="w-7 h-7 rounded-full bg-white text-[#111111] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:rotate-12">
+                <ArrowUpRight size={13} strokeWidth={2.1} />
               </span>
-            </div>
+            </button>
 
-            <div className="p-4 rounded-2xl bg-[var(--ref-card-subtle)]">
-              <span className="text-[11px] opacity-65 block">
-                Rata-Rata Post-Test
+            <button
+              type="button"
+              onClick={openCreateEvalModal}
+              className="group h-11 pl-4 pr-1.5 rounded-full text-xs font-medium btn-role-primary inline-flex items-center justify-between gap-2 cursor-pointer edufit-tactile"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Plus size={14} strokeWidth={2.4} className="shrink-0" />
+                <span className="truncate">Buat Paket</span>
               </span>
-              <div className="text-2xl font-semibold text-role-accent mt-1">
-                {avgPosttestScoped}%
-              </div>
-              <span className="text-[11px] opacity-60">
-                {filteredPosttestCount} paket ujian akhir
+              <span className="w-7 h-7 rounded-full bg-white text-[#2c705c] flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:rotate-12">
+                <ArrowUpRight size={13} strokeWidth={2.1} />
               </span>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[var(--ref-card-subtle)]">
-              <span className="text-[11px] opacity-65 block">
-                Tren Kenaikan (Gain)
-              </span>
-              <div
-                className={`text-2xl font-semibold mt-1 inline-flex items-center gap-1.5 ${
-                  kognitifGain > 0
-                    ? "text-emerald-accent"
-                    : kognitifGain < 0
-                    ? "text-rose-500"
-                    : ""
-                }`}
-              >
-                <TrendingUp size={18} />
-                <span>
-                  {kognitifGain > 0 ? `+${kognitifGain}` : kognitifGain} pt
-                </span>
-              </div>
-              <span className="text-[11px] opacity-60 block">
-                Selisih Post-Test − Pre-Test
-              </span>
-            </div>
+            </button>
           </div>
         </motion.section>
 
-        {/* Kanan (4 Kolom): Kesiapan Bank Soal */}
+        {/* BENTO 2: SEBARAN SOAL PER JENJANG */}
         <motion.section
-          {...staggerReveal(2)}
-          className="xl:col-span-4 rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] flex flex-col justify-between gap-4"
+          {...staggerReveal(3)}
+          className="xl:col-span-4 edufit-card-secondary p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0"
         >
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-role-accent mb-1">
-              <BrainCircuit size={14} />
-              <span>Kesiapan Bank Soal</span>
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-solid)] text-[11px] font-medium min-w-0">
+              <BarChart3 size={13} className="text-[#c76d45] shrink-0" />
+              <span className="truncate">Sebaran Soal per Jenjang</span>
             </div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              Rasio Kelengkapan Butir
-            </h2>
-            <p className="text-xs opacity-65 mt-0.5 leading-relaxed">
-              Target ideal 25 butir soal per paket ujian agar pemetaan tiap Kode
-              TP akurat.
+            {selectedGrade !== "all" && (
+              <button
+                type="button"
+                onClick={() => setSelectedGrade("all")}
+                className="px-2.5 py-1 rounded-full text-[11px] font-medium badge-tint-rose cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-baseline gap-2.5">
+            <span className="text-4xl font-medium edufit-tabular tracking-[-0.035em] leading-none">
+              {isLoading ? "—" : overviewStats.totalQuestions}
+            </span>
+            <span className="text-xs sm:text-sm font-medium opacity-65">
+              {selectedGrade === "all"
+                ? "Total Soal Kelas X–XII"
+                : `Total Soal Kelas ${selectedGrade}`}
+            </span>
+          </div>
+
+          <div className="edufit-card-primary !rounded-[20px] p-4 h-44 flex flex-col justify-end">
+            {isLoading ? (
+              <div className="grid grid-cols-3 gap-4 items-end h-full px-3">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="h-24 rounded-full bg-[var(--ref-card-subtle)] animate-pulse mx-auto w-7"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-4 items-end h-full px-2">
+                {overviewStats.gradeBars.map((bar) => {
+                  const pct =
+                    bar.questionCount <= 0
+                      ? 8
+                      : Math.max(
+                          20,
+                          Math.round((bar.questionCount / maxGradeSoal) * 100)
+                        );
+                  const isSel = selectedGrade === bar.grade;
+                  const isDimmed = selectedGrade !== "all" && !isSel;
+
+                  return (
+                    <button
+                      key={bar.grade}
+                      type="button"
+                      onClick={() =>
+                        setSelectedGrade(isSel ? "all" : bar.grade)
+                      }
+                      className="flex flex-col items-center justify-end h-full gap-1.5 cursor-pointer group focus:outline-none"
+                      title={`Kelas ${bar.grade}: ${bar.questionCount} soal (${bar.packageCount} paket)`}
+                    >
+                      <span
+                        className={`text-xs font-semibold edufit-tabular transition-opacity ${
+                          isDimmed
+                            ? "opacity-40"
+                            : isSel
+                            ? "text-[#c76d45] dark:text-[#df865e]"
+                            : "opacity-80"
+                        }`}
+                      >
+                        {bar.questionCount}
+                      </span>
+                      <div className="w-8 flex-1 rounded-full chart-track-pill flex items-end overflow-hidden p-0.5">
+                        <motion.div
+                          initial={false}
+                          animate={{
+                            height: `${pct}%`,
+                            opacity: isDimmed ? 0.35 : 1,
+                          }}
+                          transition={{
+                            duration: prefersReduced ? 0 : 0.45,
+                            ease: MOBILE_FLUID_EASE,
+                          }}
+                          className={`w-full rounded-full transition-colors ${
+                            isSel
+                              ? "bg-[#c76d45]"
+                              : "bg-[#2c705c] group-hover:bg-[#c76d45]"
+                          }`}
+                        />
+                      </div>
+                      <span
+                        className={`text-[11px] font-medium edufit-tabular ${
+                          isSel
+                            ? "text-[#c76d45] dark:text-[#df865e] font-semibold"
+                            : "opacity-70"
+                        }`}
+                      >
+                        {bar.shortLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </motion.section>
+
+        {/* BENTO 3: KESIAPAN BANK SOAL (WARM RADIAL DIAL) */}
+        <motion.section
+          {...staggerReveal(4)}
+          className="md:col-span-2 xl:col-span-4 edufit-card-primary p-5 sm:p-6 flex flex-col justify-between gap-4 min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-secondary)] text-[11px] font-medium min-w-0">
+              <Activity size={13} className="text-role-accent shrink-0" />
+              <span className="truncate">Kesiapan</span>
+            </div>
+
+            <div className="inline-flex items-center gap-0.5 p-1 rounded-full edufit-surface-subtle shrink-0">
+              {(
+                [
+                  { key: "total", label: "Total" },
+                  { key: "pre", label: "Pre" },
+                  { key: "post", label: "Post" },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setGaugeMode(t.key)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer ${
+                    gaugeMode === t.key
+                      ? "seg-btn-active font-semibold"
+                      : "seg-btn-idle"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center justify-center py-2">
+            <div className="relative flex items-center justify-center">
+              <svg
+                className="w-32 h-32 sm:w-36 sm:h-36 -rotate-90"
+                viewBox="0 0 128 128"
+              >
+                <defs>
+                  <linearGradient
+                    id="evalDialWarm"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="100%"
+                  >
+                    <stop offset="0%" stopColor="#F17C42" />
+                    <stop offset="65%" stopColor="#C76D45" />
+                    <stop offset="100%" stopColor="#F6C8A8" />
+                  </linearGradient>
+                  <linearGradient
+                    id="evalDialTeal"
+                    x1="0%"
+                    y1="0%"
+                    x2="100%"
+                    y2="100%"
+                  >
+                    <stop offset="0%" stopColor="#2C705C" />
+                    <stop offset="100%" stopColor="#597A32" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx="64"
+                  cy="64"
+                  r={gaugeRadius}
+                  fill="none"
+                  strokeWidth="10"
+                  className="gauge-circle-track"
+                />
+                <motion.circle
+                  cx="64"
+                  cy="64"
+                  r={gaugeRadius}
+                  fill="none"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  stroke={
+                    gaugeMode === "post"
+                      ? "url(#evalDialTeal)"
+                      : "url(#evalDialWarm)"
+                  }
+                  strokeDasharray={gaugeCircumference}
+                  initial={false}
+                  animate={{
+                    strokeDashoffset: isLoading
+                      ? gaugeCircumference
+                      : gaugeDashOffset,
+                  }}
+                  transition={{
+                    duration: prefersReduced ? 0 : 0.65,
+                    ease: MOBILE_FLUID_EASE,
+                  }}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-2xl sm:text-3xl font-medium edufit-tabular tracking-tight leading-none">
+                  {isLoading ? "—" : `${activeGaugePct}%`}
+                </span>
+                <span className="text-[10px] opacity-60 mt-1">
+                  {gaugeMode === "total"
+                    ? "Target 30"
+                    : gaugeMode === "pre"
+                    ? "Pre-Test"
+                    : "Post-Test"}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-xs opacity-65 text-center mt-2">
+              {gaugeMode === "total"
+                ? `Kelengkapan ${overviewStats.totalQuestions} dari ${overviewStats.targetTotal} target soal ideal`
+                : gaugeMode === "pre"
+                ? `${overviewStats.preQuestions} butir soal pada ${overviewStats.preCount} paket Pre-Test`
+                : `${overviewStats.postQuestions} butir soal pada ${overviewStats.postCount} paket Post-Test`}
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[var(--ref-card-subtle)] space-y-2.5">
-            <div className="flex items-baseline justify-between gap-2 edufit-tabular">
-              <span className="text-3xl font-semibold text-role-accent">
-                {bankReadinessPct}%
+          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-hairline text-center text-xs edufit-tabular">
+            <div>
+              <span className="font-semibold block">
+                {isLoading ? "—" : overviewStats.preQuestions}
               </span>
-              <span className="text-xs font-semibold opacity-70">
-                {totalQuestionsFiltered} / {filteredEvaluations.length * 25}{" "}
-                Soal
+              <span className="text-[11px] opacity-60">Soal Pre</span>
+            </div>
+            <div>
+              <span className="font-semibold block text-role-accent">
+                {isLoading ? "—" : overviewStats.postQuestions}
               </span>
+              <span className="text-[11px] opacity-60">Soal Post</span>
             </div>
-            <div className="h-2 w-full rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-              <div
-                className="h-full chart-fill-role rounded-full transition-all duration-500"
-                style={{ width: `${bankReadinessPct}%` }}
-              />
+            <div>
+              <span className="font-semibold block">
+                {isLoading ? "—" : `${overviewStats.tpCountScoped} TP`}
+              </span>
+              <span className="text-[11px] opacity-60">Acuan TP</span>
             </div>
-          </div>
-
-          <div className="pt-3 border-t border-hairline flex items-center justify-between text-xs opacity-75 edufit-tabular">
-            <span className="inline-flex items-center gap-1.5">
-              <Activity size={13} className="text-role-accent" />
-              Pre: {filteredPretestCount} · Post: {filteredPosttestCount}
-            </span>
-            <span>{totalSubmissionsFiltered} Sesi</span>
           </div>
         </motion.section>
       </div>
 
-      {/* ZONA 3: DAFTAR PAKET UJIAN — ANATOMI KARTU #5: EXAM LEDGER CARD */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-4 gap-3 relative z-10">
+      {/* ====================================================================
+          ZONA 4: DAFTAR PAKET UJIAN + PENCARIAN + FILTER KESIAPAN + CLONE
+         ==================================================================== */}
+      <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-end mb-4 gap-3.5 relative z-10">
         <div className="min-w-0">
-          <div className="text-xs font-semibold text-role-accent mb-0.5">
-            Lembar Paket Ujian
-          </div>
-          <h3 className="text-xl sm:text-2xl font-semibold tracking-tight">
+          <span className="inline-flex items-center rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-solid)] px-3 py-0.5 text-[11px] font-medium mb-1.5">
+            Katalog Paket Evaluasi
+          </span>
+          <h3 className="text-xl sm:text-2xl font-medium tracking-[-0.025em]">
             Paket Ujian ({filteredEvaluations.length})
           </h3>
           <p className="text-xs opacity-65 mt-0.5">
-            Ketuk paket untuk mengelola butir soal, impor massal Excel, atau
-            melihat analisis per TP.
+            Ketuk kartu untuk membuka Bank Soal, impor massal, duplikat paket,
+            atau analisis butir per TP.
           </p>
         </div>
 
-        {(selectedGrade !== "all" || selectedType !== "all") && (
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+          <div className="inline-flex items-center gap-0.5 p-1 rounded-full edufit-card-primary !rounded-full">
+            {(
+              [
+                { k: "all", l: "Semua" },
+                { k: "ready", l: "Siap ≥20" },
+                { k: "needs_more", l: "Kurang <20" },
+              ] as const
+            ).map((r) => (
+              <button
+                key={r.k}
+                type="button"
+                onClick={() => setReadinessFilter(r.k)}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-medium cursor-pointer transition-all ${
+                  readinessFilter === r.k
+                    ? "seg-btn-active font-semibold"
+                    : "seg-btn-idle"
+                }`}
+              >
+                {r.l}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex-1 sm:w-52">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 opacity-50" />
+            <input
+              type="text"
+              value={evalSearch}
+              onChange={(e) => setEvalSearch(e.target.value)}
+              placeholder="Cari nama paket..."
+              className="w-full h-10 pl-9 pr-8 rounded-full text-xs font-medium outline-none edufit-card-primary !rounded-full"
+            />
+            {evalSearch && (
+              <button
+                type="button"
+                onClick={() => setEvalSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100 cursor-pointer"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
           <button
             type="button"
-            onClick={() => {
-              setSelectedGrade("all");
-              setSelectedType("all");
-            }}
-            className="h-9 px-4 rounded-full text-xs font-semibold cursor-pointer btn-role-primary shrink-0 edufit-tactile"
+            onClick={openCreateEvalModal}
+            className="h-10 px-5 rounded-full text-xs font-medium btn-role-primary inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-sm edufit-tactile"
           >
-            Tampilkan Semua Paket
+            <Plus size={14} strokeWidth={2.4} /> Buat Paket
           </button>
-        )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 relative z-10">
         {isLoading ? (
-          [1, 2, 3].map((i) => (
+          [0, 1, 2, 3, 4, 5].map((i) => (
             <div
               key={i}
-              className="h-[235px] rounded-[20px] animate-pulse edufit-surface-subtle"
+              className="h-[225px] rounded-[24px] animate-pulse edufit-surface-subtle"
             />
           ))
         ) : filteredEvaluations.length === 0 ? (
-          <div className="md:col-span-2 xl:col-span-3 p-10 text-center rounded-[22px] border border-dashed border-hairline opacity-65 text-sm">
-            Tidak ada paket ujian pada pilihan filter ini.
+          <div className="md:col-span-2 xl:col-span-3 p-10 text-center rounded-[24px] border border-dashed border-hairline space-y-3">
+            <p className="text-sm opacity-65">
+              Belum ada paket ujian pada pilihan filter ini.
+            </p>
+            <button
+              type="button"
+              onClick={openCreateEvalModal}
+              className="h-10 px-5 rounded-full text-xs font-medium btn-role-primary inline-flex items-center gap-1.5 cursor-pointer edufit-tactile"
+            >
+              <Plus size={14} /> Buat Paket Pertama
+            </button>
           </div>
         ) : (
           filteredEvaluations.map((ev, index) => {
@@ -2454,71 +3405,82 @@ export default function EvaluasiPage() {
             const qCount = Number(ev.question_bank?.[0]?.count) || 0;
             const readinessRatio = Math.min(
               100,
-              Math.round((qCount / 25) * 100)
+              Math.round((qCount / 30) * 100)
             );
-            const subStat = submissionStats[ev.id] || { count: 0, avg: 0 };
+            const bentoClass =
+              BENTO_SHOWCASE_CLASSES[index % BENTO_SHOWCASE_CLASSES.length];
 
             return (
               <motion.article
                 key={ev.id}
                 {...staggerReveal(index % 6)}
                 onClick={() => handleOpenBank(ev)}
-                className="edufit-exam-ledger group cursor-pointer justify-between min-h-[225px]"
+                className={`p-5 sm:p-6 rounded-[24px] flex flex-col justify-between min-h-[225px] group cursor-pointer transition-transform duration-200 hover:-translate-y-0.5 ${bentoClass}`}
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center justify-between gap-2 mb-4">
                     <span
-                      className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold edufit-tabular ${
-                        isPosttest ? "badge-tint-role" : "badge-tint-sky"
+                      className={`px-3 py-1 rounded-full text-[11px] font-medium edufit-tabular ${
+                        isPosttest ? "badge-tint-role" : "badge-tint-amber"
                       }`}
                     >
                       Kelas {ev.grade_level} ·{" "}
                       {isPosttest ? "Post-Test" : "Pre-Test"}
                     </span>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div
+                      className="flex items-center gap-1 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={(e) => openCloneEvalModal(ev, e)}
+                        className="w-8 h-8 rounded-full flex items-center justify-center bg-black/5 dark:bg-white/10 hover:bg-[#2c705c] hover:text-white transition-colors cursor-pointer"
+                        title="Duplikat Paket beserta Seluruh Soalnya"
+                      >
+                        <Copy size={12.5} />
+                      </button>
                       <button
                         type="button"
                         onClick={(e) => openEditEvalModal(ev, e)}
-                        className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--ref-card-subtle)] hover:opacity-80 transition-opacity cursor-pointer"
+                        className="w-8 h-8 rounded-full flex items-center justify-center bg-black/5 dark:bg-white/10 hover:bg-[var(--role-panel-bg)] hover:text-white transition-colors cursor-pointer"
                         title="Ubah Paket Ujian"
                       >
-                        <Edit3 size={13} />
+                        <Edit3 size={12.5} />
                       </button>
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteTarget({ kind: "eval", item: ev });
-                        }}
+                        onClick={() =>
+                          setDeleteTarget({ kind: "eval", item: ev })
+                        }
                         className="w-8 h-8 rounded-full flex items-center justify-center badge-tint-rose hover:opacity-80 transition-opacity cursor-pointer"
                         title="Hapus Paket Ujian"
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={12.5} />
                       </button>
+                      <span className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--role-panel-bg)] text-[var(--role-panel-text)] group-hover:bg-[#c76d45] group-hover:text-white transition-colors">
+                        <ArrowUpRight size={14} />
+                      </span>
                     </div>
                   </div>
 
-                  <h4 className="text-lg font-semibold tracking-tight leading-snug mb-1.5 line-clamp-2">
+                  <h4 className="text-base sm:text-lg font-medium tracking-[-0.02em] leading-snug mb-3 line-clamp-2">
                     {ev.title}
                   </h4>
 
-                  {/* Bar Kesiapan Jumlah Soal */}
-                  <div className="mt-3 space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] edufit-tabular">
-                      <span className="opacity-65">Kesiapan Soal</span>
-                      <span className="font-semibold">
-                        {qCount} / 25 Soal
-                      </span>
+                      <span className="opacity-65">Kesiapan Butir</span>
+                      <span className="font-semibold">{qCount} / 30 Soal</span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-[var(--ref-card-subtle)] overflow-hidden">
+                    <div className="h-2 w-full rounded-full bg-black/8 dark:bg-white/10 overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          qCount >= 20
-                            ? "chart-fill-emerald"
+                          qCount >= 25
+                            ? "bg-[#2c705c]"
                             : isPosttest
-                            ? "chart-fill-role"
-                            : "chart-fill-sky"
+                            ? "bg-[#597a32]"
+                            : "bg-[#c76d45]"
                         }`}
                         style={{ width: `${readinessRatio}%` }}
                       />
@@ -2526,27 +3488,25 @@ export default function EvaluasiPage() {
                   </div>
                 </div>
 
-                {/* Footer Exam Ledger */}
-                <div className="grid grid-cols-3 gap-2 pt-3.5 border-t border-hairline items-end edufit-tabular">
+                <div className="flex items-end justify-between gap-2 pt-4 mt-5 border-t border-black/8 dark:border-white/10 edufit-tabular">
                   <div>
-                    <span className="text-[10.5px] opacity-60 block">
-                      Peserta
+                    <span className="text-[11px] opacity-60 block">
+                      Status Paket
                     </span>
-                    <span className="text-base font-semibold">
-                      {subStat.count}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10.5px] opacity-60 block">
-                      Rata Nilai
-                    </span>
-                    <span className="text-base font-semibold text-role-accent">
-                      {subStat.avg}%
+                    <span className="text-xs sm:text-sm font-medium mt-0.5 block">
+                      {qCount >= 20
+                        ? "Siap Digunakan"
+                        : qCount > 0
+                        ? "Perlu Tambahan"
+                        : "Belum Ada Soal"}
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-role-accent group-hover:translate-x-0.5 transition-transform">
-                      Kelola <ArrowUpRight size={13.5} />
+                    <span className="text-[11px] opacity-60 block">
+                      Jumlah Soal
+                    </span>
+                    <span className="text-lg sm:text-xl font-medium text-role-accent leading-tight">
+                      {qCount} Soal
                     </span>
                   </div>
                 </div>
@@ -2556,7 +3516,9 @@ export default function EvaluasiPage() {
         )}
       </div>
 
-      {/* MODAL BUAT / UBAH PAKET UJIAN */}
+      {/* ====================================================================
+          MODAL 1: BUAT / UBAH PAKET UJIAN
+         ==================================================================== */}
       <AnimatePresence>
         {isEvalModalOpen && (
           <div className="edufit-admin-theme fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 edufit-modal-open">
@@ -2568,26 +3530,34 @@ export default function EvaluasiPage() {
               onClick={() => setIsEvalModalOpen(false)}
             />
             <motion.div
-              initial={{ y: 36, opacity: 0, scale: 0.98 }}
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 32, opacity: 0, scale: 0.98 }
+              }
               animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 28, opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.26, ease: MOBILE_FLUID_EASE }}
-              className="w-full sm:max-w-lg p-5 sm:p-7 md:p-8 relative z-10 max-h-[92vh] overflow-y-auto no-scrollbar edufit-sheet-modal"
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 24, opacity: 0, scale: 0.98 }
+              }
+              transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+              className="w-full sm:max-w-lg p-5 sm:p-7 md:p-8 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 max-h-[92dvh] overflow-y-auto no-scrollbar edufit-sheet-modal"
             >
               <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto mb-4" />
 
               <button
                 type="button"
                 onClick={() => setIsEvalModalOpen(false)}
-                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
               >
                 <X size={17} />
               </button>
 
-              <span className="text-xs font-semibold text-role-accent block mb-1 pr-10">
+              <span className="text-xs font-semibold text-role-accent block mb-1 pr-12">
                 Pengaturan Ujian Pemahaman
               </span>
-              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight mb-5 pr-8">
+              <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em] mb-5 pr-10">
                 {editingEvalId ? "Ubah Paket Ujian" : "Buat Paket Ujian Baru"}
               </h2>
 
@@ -2660,16 +3630,19 @@ export default function EvaluasiPage() {
                       })
                     }
                     placeholder="Contoh: Ujian Kebugaran Jasmani Kelas X"
-                    className="w-full px-4 py-3 rounded-[16px] text-sm font-semibold focus:outline-none edufit-surface-subtle"
+                    className="w-full px-4 py-3 rounded-[16px] text-sm font-medium focus:outline-none edufit-surface-subtle"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmittingEval}
-                  className="w-full h-12 font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50 btn-role-primary edufit-tactile"
+                  className="w-full h-12 font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50 btn-role-primary inline-flex items-center justify-center gap-2 edufit-tactile"
                 >
-                  {isSubmittingEval ? "Menyimpan..." : "Simpan Paket Ujian"}
+                  <Save size={14} />
+                  <span>
+                    {isSubmittingEval ? "Menyimpan..." : "Simpan Paket Ujian"}
+                  </span>
                 </button>
               </form>
             </motion.div>
@@ -2677,7 +3650,150 @@ export default function EvaluasiPage() {
         )}
       </AnimatePresence>
 
-      {/* MODAL KONFIRMASI HAPUS PAKET UJIAN */}
+      {/* ====================================================================
+          MODAL 2: DUPLIKAT PAKET UJIAN BESERTA SELURUH SOALNYA
+         ==================================================================== */}
+      <AnimatePresence>
+        {cloneSourceEval && (
+          <div className="edufit-admin-theme fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 edufit-modal-open">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+              onClick={() => !isCloningEval && setCloneSourceEval(null)}
+            />
+            <motion.div
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 32, opacity: 0, scale: 0.98 }
+              }
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 24, opacity: 0, scale: 0.98 }
+              }
+              transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+              className="w-full sm:max-w-lg p-5 sm:p-7 md:p-8 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 max-h-[92dvh] overflow-y-auto no-scrollbar edufit-sheet-modal"
+            >
+              <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto mb-4" />
+
+              <button
+                type="button"
+                disabled={isCloningEval}
+                onClick={() => setCloneSourceEval(null)}
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+              >
+                <X size={17} />
+              </button>
+
+              <span className="text-xs font-semibold text-role-accent block mb-1 pr-12">
+                Duplikat Paket &amp; Seluruh Bank Soal (
+                {Number(cloneSourceEval.question_bank?.[0]?.count) || 0} Soal)
+              </span>
+              <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em] mb-1.5 pr-10">
+                Salin dari &quot;{cloneSourceEval.title}&quot;
+              </h2>
+              <p className="text-xs opacity-65 mb-5 leading-relaxed">
+                Seluruh butir soal, pilihan A–D, kode TP, dan kunci jawaban akan
+                disalin ke paket baru secara otomatis.
+              </p>
+
+              <form onSubmit={handleCloneEvaluation} className="space-y-4">
+                <div>
+                  <label className="text-xs font-medium opacity-70 block mb-2">
+                    Jenjang Tujuan
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5 p-1 rounded-full edufit-surface-subtle">
+                    {[10, 11, 12].map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        onClick={() =>
+                          setCloneFormData({ ...cloneFormData, grade_level: g })
+                        }
+                        className={`py-2.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                          Number(cloneFormData.grade_level) === g
+                            ? "seg-btn-active shadow-sm"
+                            : "seg-btn-idle"
+                        }`}
+                      >
+                        Kelas {g}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-medium opacity-70 block mb-2">
+                    Jenis Paket Baru
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full edufit-surface-subtle">
+                    {(
+                      [
+                        { key: "pretest", label: "Pre-Test (Awal)" },
+                        { key: "posttest", label: "Post-Test (Akhir)" },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        onClick={() =>
+                          setCloneFormData({ ...cloneFormData, type: t.key })
+                        }
+                        className={`py-2.5 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                          cloneFormData.type === t.key
+                            ? "seg-btn-active shadow-sm"
+                            : "seg-btn-idle"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-medium opacity-70 block mb-1.5">
+                    Judul Paket Baru
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={cloneFormData.title}
+                    onChange={(e) =>
+                      setCloneFormData({
+                        ...cloneFormData,
+                        title: e.target.value,
+                      })
+                    }
+                    className="w-full px-4 py-3 rounded-[16px] text-sm font-medium focus:outline-none edufit-surface-subtle"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isCloningEval}
+                  className="w-full h-12 font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50 btn-role-primary inline-flex items-center justify-center gap-2 edufit-tactile"
+                >
+                  <Copy size={14} />
+                  <span>
+                    {isCloningEval
+                      ? "Menyalin Paket & Soal..."
+                      : "Duplikat Paket Sekarang"}
+                  </span>
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ====================================================================
+          MODAL 3: KONFIRMASI HAPUS PAKET UJIAN
+         ==================================================================== */}
       <AnimatePresence>
         {deleteTarget && deleteTarget.kind === "eval" && (
           <div className="edufit-admin-theme fixed inset-0 z-[110] flex items-end sm:items-center justify-center sm:p-4 edufit-modal-open">
@@ -2689,11 +3805,19 @@ export default function EvaluasiPage() {
               onClick={() => !isDeleting && setDeleteTarget(null)}
             />
             <motion.div
-              initial={{ y: 30, opacity: 0, scale: 0.98 }}
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 28, opacity: 0, scale: 0.98 }
+              }
               animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 20, opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
-              className="w-full sm:max-w-md p-5 sm:p-7 relative z-10 space-y-4 edufit-sheet-modal"
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 20, opacity: 0, scale: 0.98 }
+              }
+              transition={{ duration: 0.22, ease: MOBILE_FLUID_EASE }}
+              className="w-full sm:max-w-md p-5 sm:p-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 space-y-4 edufit-sheet-modal"
             >
               <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto" />
               <div className="flex items-start justify-between gap-3">
@@ -2704,17 +3828,17 @@ export default function EvaluasiPage() {
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setDeleteTarget(null)}
-                  className="w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                  className="w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
                 >
                   <X size={16} />
                 </button>
               </div>
 
               <div className="space-y-1">
-                <span className="text-xs font-semibold text-rose-500 block">
+                <span className="text-xs font-semibold text-rose-accent block">
                   Kelas {deleteTarget.item.grade_level}
                 </span>
-                <h3 className="text-xl font-semibold tracking-tight">
+                <h3 className="text-xl font-medium tracking-tight">
                   Hapus Paket Ujian?
                 </h3>
                 <p className="text-xs sm:text-sm opacity-70 leading-relaxed">
@@ -2736,7 +3860,7 @@ export default function EvaluasiPage() {
                   type="button"
                   disabled={isDeleting}
                   onClick={handleConfirmDelete}
-                  className="h-12 rounded-full text-xs font-semibold cursor-pointer bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50 edufit-tactile"
+                  className="h-12 rounded-full text-xs font-semibold cursor-pointer bg-[#be3a34] hover:bg-[#9b2822] text-white shadow-md disabled:opacity-50 edufit-tactile"
                 >
                   {isDeleting ? "Menghapus..." : "Ya, Hapus"}
                 </button>

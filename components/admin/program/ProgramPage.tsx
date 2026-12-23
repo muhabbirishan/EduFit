@@ -10,17 +10,22 @@ import {
   isFittWorkoutLog,
 } from "@/lib/edufitRules";
 import { supabase } from "@/lib/supabase";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   AlertTriangle,
+  ArrowUpRight,
   BarChart3,
   Calendar,
+  Check,
+  CheckSquare,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  ClipboardPaste,
+  Copy,
   Download,
   Dumbbell,
   Edit3,
@@ -32,25 +37,26 @@ import {
   RotateCcw,
   Save,
   Search,
+  Sliders,
   SlidersHorizontal,
+  Square,
   Table2,
   Trash2,
   Users,
   X,
 } from "lucide-react";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BENTO_SHOWCASE_CLASSES } from "../adminShared";
 
 const MOBILE_FLUID_EASE = [0.22, 1, 0.36, 1] as const;
 
-const staggerReveal = (index: number) => ({
-  initial: { opacity: 0, y: 14 },
-  animate: { opacity: 1, y: 0 },
-  transition: {
-    duration: 0.42,
-    delay: Math.min(index, 8) * 0.045,
-    ease: MOBILE_FLUID_EASE,
-  },
-});
+const SWOOSH_BG_STYLE: React.CSSProperties = {
+  backgroundImage:
+    "url(\"data:image/svg+xml,%3Csvg width='520' height='420' viewBox='0 0 520 420' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M-24 236C52 130 144 48 214 96C278 140 166 268 232 304C308 346 404 182 478 240C510 265 538 308 552 340' stroke='white' stroke-opacity='0.14' stroke-width='34' stroke-linecap='round'/%3E%3C/svg%3E\")",
+  backgroundRepeat: "no-repeat",
+  backgroundSize: "cover",
+  backgroundPosition: "center",
+};
 
 const COMPONENT_LABELS: Record<string, string> = {
   lari_60m: "Lari 60m",
@@ -162,6 +168,26 @@ interface EditAlgorithmDraft {
   rest_time_sec: number | string;
 }
 
+interface ParsedBulkAlgorithm {
+  gender: string;
+  component: string;
+  tkji_category: string;
+  bmi_category: string;
+  phase: string;
+  week: number;
+  meeting: number;
+  program_name: string;
+  instruction_id: string;
+  intensity: string;
+  duration_min: number;
+  rest_time_sec: number;
+}
+
+type DeleteTarget =
+  | { kind: "single"; item: FitnessAlgorithmRow }
+  | { kind: "bulk"; ids: string[] }
+  | null;
+
 const DEFAULT_READINESS_RULES: ReadinessRules = {
   sleep_optimal_min: 7.0,
   sleep_optimal_max: 9.0,
@@ -221,6 +247,141 @@ function normalizePhaseName(rawPhase: string, weekNum: number): string {
   return clean;
 }
 
+function normalizeGenderVal(raw: string): "L" | "P" {
+  const clean = String(raw || "")
+    .trim()
+    .toUpperCase();
+  if (clean === "P" || clean.includes("PUTRI") || clean.includes("PEREMPUAN")) {
+    return "P";
+  }
+  return "L";
+}
+
+function normalizeCanonicalMatch(
+  raw: string,
+  candidates: string[],
+  fallback: string
+): string {
+  const clean = String(raw || "")
+    .trim()
+    .toLowerCase();
+  const matched = candidates.find((c) => c.toLowerCase() === clean);
+  if (matched) return matched;
+  const partial = candidates.find((c) =>
+    clean.includes(c.toLowerCase()) || c.toLowerCase().includes(clean)
+  );
+  return partial || fallback;
+}
+
+function normalizeComponentKey(raw: string, gender: "L" | "P"): string {
+  const clean = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "_");
+  if (COMPONENT_LABELS[clean]) return clean;
+  if (clean.includes("60")) return "lari_60m";
+  if (clean.includes("gantung") || clean.includes("siku")) return "gantung_siku";
+  if (clean.includes("pull")) return gender === "P" ? "gantung_siku" : "pull_up";
+  if (clean.includes("sit")) return "sit_up";
+  if (clean.includes("loncat") || clean.includes("jump")) return "loncat";
+  if (clean.includes("1000")) return "lari_1000m";
+  if (clean.includes("1200")) return gender === "P" ? "lari_1000m" : "lari_1200m";
+  return COMPONENT_OPTIONS_BY_GENDER[gender][0];
+}
+
+function parseBulkAlgorithmsText(rawText: string): ParsedBulkAlgorithm[] {
+  const lines = String(rawText || "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const parsed: ParsedBulkAlgorithm[] = [];
+
+  lines.forEach((line) => {
+    const low = line.toLowerCase();
+    if (
+      low.startsWith("minggu\t") ||
+      low.startsWith("minggu |") ||
+      low.startsWith("gender\t") ||
+      low.startsWith("gender |")
+    ) {
+      return;
+    }
+
+    const delimiter = line.includes("\t")
+      ? "\t"
+      : line.includes("|")
+      ? "|"
+      : null;
+    if (!delimiter) return;
+
+    const cols = line
+      .split(delimiter)
+      .map((c) => c.trim())
+      .filter((_, idx, arr) => {
+        if (delimiter === "|" && (idx === 0 || idx === arr.length - 1)) {
+          return arr[idx] !== "";
+        }
+        return true;
+      });
+
+    // Format 11 kolom: Minggu | Sesi | Gender | Komponen | TKJI | IMT | Nama Latihan | Panduan | Intensitas | Durasi | Istirahat
+    if (cols.length >= 9) {
+      const week = Math.min(8, Math.max(1, parseInt(cols[0], 10) || 1));
+      const meeting = Math.min(3, Math.max(1, parseInt(cols[1], 10) || 1));
+      const gender = normalizeGenderVal(cols[2]);
+      const component = normalizeComponentKey(cols[3], gender);
+      const tkji = normalizeCanonicalMatch(
+        cols[4],
+        CANONICAL_TKJI_CATEGORIES,
+        "Sedang"
+      );
+      const bmi = normalizeCanonicalMatch(
+        cols[5],
+        CANONICAL_BMI_CATEGORIES,
+        "Normal"
+      );
+      const programName = cols[6];
+      const instruction = cols[7] || "Lakukan gerakan secara terkontrol.";
+      const intensity = cols[8] || "75%";
+      const duration = Math.min(
+        180,
+        Math.max(1, parseInt(cols[9] || "20", 10) || 20)
+      );
+      const rest = Math.min(
+        600,
+        Math.max(
+          0,
+          cols[10] !== undefined && cols[10] !== ""
+            ? parseInt(cols[10], 10) || 0
+            : component.startsWith("lari_")
+            ? 0
+            : 60
+        )
+      );
+
+      if (programName) {
+        parsed.push({
+          gender,
+          component,
+          tkji_category: tkji,
+          bmi_category: bmi,
+          phase: defaultPhaseForWeek(week),
+          week,
+          meeting,
+          program_name: programName,
+          instruction_id: instruction,
+          intensity,
+          duration_min: duration,
+          rest_time_sec: rest,
+        });
+      }
+    }
+  });
+
+  return parsed;
+}
+
 function sortByCanonicalOrder(list: string[], orderRef: string[]): string[] {
   return [...list].sort((a, b) => {
     const idxA = orderRef.indexOf(a);
@@ -238,19 +399,21 @@ function extractWeekFromLog(row: FittPracticeLogRow): number | null {
     const m = slot.match(/^W([1-8])-M([1-3])$/);
     if (m && m[1]) return parseInt(m[1], 10);
   }
-  const fallback = String(row.unit_name || "").match(/W([1-8])\s*[-·]\s*M([1-3])/i);
+  const fallback = String(row.unit_name || "").match(
+    /W([1-8])\s*[-·]\s*M([1-3])/i
+  );
   if (fallback && fallback[1]) return parseInt(fallback[1], 10);
   return null;
 }
 
-function parseReadinessJson(raw: unknown): Record<string, any> | null {
+function parseReadinessJson(raw: unknown): Record<string, unknown> | null {
   if (!raw) return null;
-  if (typeof raw === "object") return raw as Record<string, any>;
+  if (typeof raw === "object") return raw as Record<string, unknown>;
   if (typeof raw === "string") {
     try {
       const parsed = JSON.parse(raw);
       return typeof parsed === "object" && parsed !== null
-        ? (parsed as Record<string, any>)
+        ? (parsed as Record<string, unknown>)
         : null;
     } catch {
       return null;
@@ -259,22 +422,23 @@ function parseReadinessJson(raw: unknown): Record<string, any> | null {
   return null;
 }
 
-function normalizeReadinessRules(raw: any): ReadinessRules {
+function normalizeReadinessRules(raw: unknown): ReadinessRules {
   if (!raw || typeof raw !== "object") {
     return JSON.parse(JSON.stringify(DEFAULT_READINESS_RULES));
   }
-  const sleepScores = raw.sleep_scores || {};
-  const muscleScores = raw.muscle_scores || {};
+  const rec = raw as Record<string, unknown>;
+  const sleepScores = (rec.sleep_scores as Record<string, unknown>) || {};
+  const muscleScores = (rec.muscle_scores as Record<string, unknown>) || {};
   const rawTiers =
-    Array.isArray(raw.tiers) && raw.tiers.length > 0
-      ? raw.tiers
+    Array.isArray(rec.tiers) && rec.tiers.length > 0
+      ? (rec.tiers as Array<Record<string, unknown>>)
       : DEFAULT_READINESS_RULES.tiers;
 
   return {
-    sleep_optimal_min: Number(raw.sleep_optimal_min ?? 7.0),
-    sleep_optimal_max: Number(raw.sleep_optimal_max ?? 9.0),
-    sleep_moderate_min: Number(raw.sleep_moderate_min ?? 6.0),
-    sleep_low_threshold: Number(raw.sleep_low_threshold ?? 5.5),
+    sleep_optimal_min: Number(rec.sleep_optimal_min ?? 7.0),
+    sleep_optimal_max: Number(rec.sleep_optimal_max ?? 9.0),
+    sleep_moderate_min: Number(rec.sleep_moderate_min ?? 6.0),
+    sleep_low_threshold: Number(rec.sleep_low_threshold ?? 5.5),
     sleep_scores: {
       optimal: Number(sleepScores.optimal ?? 40),
       moderate: Number(sleepScores.moderate ?? 28),
@@ -285,10 +449,10 @@ function normalizeReadinessRules(raw: any): ReadinessRules {
       "Sedikit Pegal": Number(muscleScores["Sedikit Pegal"] ?? 24),
       Kelelahan: Number(muscleScores["Kelelahan"] ?? 12),
     },
-    hydration_target_glasses: Number(raw.hydration_target_glasses ?? 8),
-    hydration_ml_per_glass: Number(raw.hydration_ml_per_glass ?? 250),
-    hydration_max_score: Number(raw.hydration_max_score ?? 25),
-    tiers: rawTiers.slice(0, 3).map((t: any, idx: number) => {
+    hydration_target_glasses: Number(rec.hydration_target_glasses ?? 8),
+    hydration_ml_per_glass: Number(rec.hydration_ml_per_glass ?? 250),
+    hydration_max_score: Number(rec.hydration_max_score ?? 25),
+    tiers: rawTiers.slice(0, 3).map((t, idx) => {
       const fb =
         DEFAULT_READINESS_RULES.tiers[idx] || DEFAULT_READINESS_RULES.tiers[2];
       return {
@@ -305,9 +469,31 @@ function normalizeReadinessRules(raw: any): ReadinessRules {
 
 export default function ProgramPage() {
   const [mounted, setMounted] = useState(false);
+  const prefersReduced = useReducedMotion();
+
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const staggerReveal = useCallback(
+    (index: number) =>
+      prefersReduced
+        ? {
+            initial: { opacity: 1, y: 0 },
+            animate: { opacity: 1, y: 0 },
+            transition: { duration: 0 },
+          }
+        : {
+            initial: { opacity: 0, y: 12 },
+            animate: { opacity: 1, y: 0 },
+            transition: {
+              duration: 0.36,
+              delay: Math.min(index, 7) * 0.04,
+              ease: MOBILE_FLUID_EASE,
+            },
+          },
+    [prefersReduced]
+  );
 
   const {
     islandAlert,
@@ -321,9 +507,10 @@ export default function ProgramPage() {
   const [fittLogs, setFittLogs] = useState<FittPracticeLogRow[]>([]);
   const [totalDbCount, setTotalDbCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [lastSyncTime, setLastSyncTime] = useState<string>("");
 
-  // Tab Utama & Mode Tampilan Resep (Kartu FITT Matrix vs Tabel)
+  // Tab Utama & Mode Tampilan Resep
   const [activeViewTab, setActiveViewTab] = useState<"matrix" | "analytics">(
     "matrix"
   );
@@ -354,20 +541,36 @@ export default function ProgramPage() {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const filterContainerRef = useRef<HTMLDivElement>(null);
 
+  // Multi-Select & Bulk Edit State
+  const [isSelectMode, setIsSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isBulkAdjustModalOpen, setIsBulkAdjustModalOpen] = useState(false);
+  const [bulkAdjustDraft, setBulkAdjustDraft] = useState({
+    phase: "",
+    intensity: "",
+    duration_min: "",
+    rest_time_sec: "",
+  });
+  const [isSavingBulkAdjust, setIsSavingBulkAdjust] = useState(false);
+
+  // Modal Bulk Import Excel
+  const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
+  const [bulkRawText, setBulkRawText] = useState("");
+  const [isSavingBulkImport, setIsSavingBulkImport] = useState(false);
+
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(24);
   const [jumpPageInput, setJumpPageInput] = useState("");
 
-  // Modal Create / Edit State
+  // Modal Create / Edit State (Bebas Native <select>)
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editData, setEditData] = useState<EditAlgorithmDraft | null>(null);
 
-  // Modal Konfirmasi Hapus
-  const [deleteTarget, setDeleteTarget] =
-    useState<FitnessAlgorithmRow | null>(null);
+  // Modal Konfirmasi Hapus (Satuan / Massal)
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
@@ -379,13 +582,28 @@ export default function ProgramPage() {
         setOpenDropdown(null);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenDropdown(null);
+        setIsModalOpen(false);
+        setIsReadinessModalOpen(false);
+        if (!isSavingBulkImport) setIsBulkImportOpen(false);
+        if (!isSavingBulkAdjust) setIsBulkAdjustModalOpen(false);
+        if (!isDeleting) setDeleteTarget(null);
+      }
+    };
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDeleting, isSavingBulkImport, isSavingBulkAdjust]);
 
   const fetchAllAlgorithms = useCallback(
     async (notifySuccess = false) => {
       setIsLoading(true);
+      setFetchError(null);
       try {
         const [countRes, settingsRes, allPracticeRows] = await Promise.all([
           supabase
@@ -417,7 +635,7 @@ export default function ProgramPage() {
           const parsedRules = normalizeReadinessRules(settingsRes.data.value);
           setReadinessRules(parsedRules);
           setReadinessDraft(parsedRules);
-          setReadinessUpdatedAt(settingsRes.data.updated_at || "");
+          setReadinessUpdatedAt(String(settingsRes.data.updated_at || ""));
         }
 
         const onlyFittLogs = allPracticeRows.filter((op) =>
@@ -477,6 +695,7 @@ export default function ProgramPage() {
           error instanceof Error
             ? error.message
             : "Periksa koneksi internet lalu muat ulang.";
+        setFetchError(msg);
         triggerDynamicIsland("Gagal Memuat Program Latihan", msg, "error");
       } finally {
         setIsLoading(false);
@@ -764,22 +983,12 @@ export default function ProgramPage() {
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
       return (
-        String(item.program_name || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(item.phase || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(item.component || "")
-          .toLowerCase()
-          .includes(q) ||
+        String(item.program_name || "").toLowerCase().includes(q) ||
+        String(item.phase || "").toLowerCase().includes(q) ||
+        String(item.component || "").toLowerCase().includes(q) ||
         getComponentLabel(item.component).toLowerCase().includes(q) ||
-        String(item.instruction_id || "")
-          .toLowerCase()
-          .includes(q) ||
-        String(item.intensity || "")
-          .toLowerCase()
-          .includes(q)
+        String(item.instruction_id || "").toLowerCase().includes(q) ||
+        String(item.intensity || "").toLowerCase().includes(q)
       );
     });
   }, [
@@ -901,6 +1110,9 @@ export default function ProgramPage() {
     );
   };
 
+  // ========================================================================
+  // HANDLERS CRUD SATUAN, DUPLIKAT, BULK IMPORT, & BULK ADJUST
+  // ========================================================================
   const openCreateModal = () => {
     const defaultGender = filterGender === "P" ? "P" : "L";
     const defaultWeek = filterWeek !== "all" ? Number(filterWeek) : 1;
@@ -954,6 +1166,31 @@ export default function ProgramPage() {
         row.rest_time_sec === null || row.rest_time_sec === undefined
           ? 0
           : Number(row.rest_time_sec),
+    });
+    setIsModalOpen(true);
+  };
+
+  const openDuplicateModal = (row: FitnessAlgorithmRow) => {
+    const nextMeeting = Number(row.meeting) < 3 ? Number(row.meeting) + 1 : 1;
+    const nextWeek =
+      Number(row.meeting) >= 3 && Number(row.week) < 8
+        ? Number(row.week) + 1
+        : Number(row.week) || 1;
+
+    setIsCreating(true);
+    setEditData({
+      gender: row.gender || "L",
+      component: row.component || "lari_60m",
+      tkji_category: row.tkji_category || "Sedang",
+      bmi_category: row.bmi_category || "Normal",
+      phase: defaultPhaseForWeek(nextWeek),
+      week: nextWeek,
+      meeting: nextMeeting,
+      program_name: `${row.program_name || "Resep Latihan"} (Salinan)`,
+      instruction_id: row.instruction_id || "",
+      intensity: row.intensity || "75%",
+      duration_min: Number(row.duration_min) || 20,
+      rest_time_sec: Number(row.rest_time_sec) || 0,
     });
     setIsModalOpen(true);
   };
@@ -1067,27 +1304,175 @@ export default function ProgramPage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget?.id || isDeleting) return;
-    setIsDeleting(true);
+  // Bulk Import Excel
+  const bulkPreviewAlgorithms = useMemo(
+    () => parseBulkAlgorithmsText(bulkRawText),
+    [bulkRawText]
+  );
+
+  const handleSaveBulkImport = async () => {
+    if (bulkPreviewAlgorithms.length === 0 || isSavingBulkImport) return;
+    setIsSavingBulkImport(true);
+    try {
+      const { data, error } = await supabase
+        .from("fitness_algorithms")
+        .insert(bulkPreviewAlgorithms)
+        .select("*");
+      if (error) throw error;
+
+      const inserted = (data as FitnessAlgorithmRow[] | null) || [];
+      setAlgorithms((prev) => [...inserted, ...prev]);
+      setTotalDbCount((prev) => prev + inserted.length);
+      setBulkRawText("");
+      setIsBulkImportOpen(false);
+      triggerDynamicIsland(
+        "Resep Massal Ditambahkan",
+        `${inserted.length} resep latihan berhasil masuk ke matriks FITT.`,
+        "success"
+      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal menyimpan impor massal.";
+      triggerDynamicIsland("Gagal Mengimpor Resep", msg, "error");
+    } finally {
+      setIsSavingBulkImport(false);
+    }
+  };
+
+  // Multi-Select Helpers & Bulk Update
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleToggleSelectCurrentPage = () => {
+    const pageIds = currentItems.map((r) => r.id);
+    const allSelected =
+      pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  };
+
+  const handleSaveBulkAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIds.length === 0 || isSavingBulkAdjust) return;
+
+    const patch: Record<string, string | number> = {};
+    if (bulkAdjustDraft.phase.trim()) patch.phase = bulkAdjustDraft.phase.trim();
+    if (bulkAdjustDraft.intensity.trim()) {
+      patch.intensity = bulkAdjustDraft.intensity.trim();
+    }
+    if (bulkAdjustDraft.duration_min.trim() !== "") {
+      const d = Math.min(
+        180,
+        Math.max(1, parseInt(bulkAdjustDraft.duration_min, 10) || 20)
+      );
+      patch.duration_min = d;
+    }
+    if (bulkAdjustDraft.rest_time_sec.trim() !== "") {
+      const r = Math.min(
+        600,
+        Math.max(0, parseInt(bulkAdjustDraft.rest_time_sec, 10) || 0)
+      );
+      patch.rest_time_sec = r;
+    }
+
+    if (Object.keys(patch).length === 0) {
+      triggerDynamicIsland(
+        "Belum Ada Nilai Diisi",
+        "Isi minimal satu kolom (Fase, Intensitas, Durasi, atau Jeda) untuk diterapkan.",
+        "error"
+      );
+      return;
+    }
+
+    setIsSavingBulkAdjust(true);
     try {
       const { error } = await supabase
         .from("fitness_algorithms")
-        .delete()
-        .eq("id", deleteTarget.id);
+        .update(patch)
+        .in("id", selectedIds);
       if (error) throw error;
 
-      const deletedLabel = `Minggu ${deleteTarget.week} Sesi ${deleteTarget.meeting} (${
-        deleteTarget.program_name || "Resep"
-      })`;
-      setAlgorithms((prev) => prev.filter((a) => a.id !== deleteTarget.id));
-      setTotalDbCount((prev) => Math.max(0, prev - 1));
-      setDeleteTarget(null);
-      triggerDynamicIsland(
-        "Resep Latihan Dihapus",
-        `${deletedLabel} telah dihapus dari daftar.`,
-        "info"
+      const selectedSet = new Set(selectedIds);
+      setAlgorithms((prev) =>
+        prev.map((row) =>
+          selectedSet.has(row.id)
+            ? { ...row, ...(patch as Partial<FitnessAlgorithmRow>) }
+            : row
+        )
       );
+
+      setIsBulkAdjustModalOpen(false);
+      setBulkAdjustDraft({
+        phase: "",
+        intensity: "",
+        duration_min: "",
+        rest_time_sec: "",
+      });
+      triggerDynamicIsland(
+        `${selectedIds.length} Resep Dikalibrasi`,
+        "Pembaruan massal langsung tersinkron ke aplikasi mobile.",
+        "success"
+      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal memperbarui resep massal.";
+      triggerDynamicIsland("Gagal Kalibrasi Massal", msg, "error");
+    } finally {
+      setIsSavingBulkAdjust(false);
+    }
+  };
+
+  // Konfirmasi Hapus (Satuan atau Massal)
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      if (deleteTarget.kind === "single") {
+        const target = deleteTarget.item;
+        const { error } = await supabase
+          .from("fitness_algorithms")
+          .delete()
+          .eq("id", target.id);
+        if (error) throw error;
+
+        const deletedLabel = `Minggu ${target.week} Sesi ${target.meeting} (${
+          target.program_name || "Resep"
+        })`;
+        setAlgorithms((prev) => prev.filter((a) => a.id !== target.id));
+        setSelectedIds((prev) => prev.filter((id) => id !== target.id));
+        setTotalDbCount((prev) => Math.max(0, prev - 1));
+        setDeleteTarget(null);
+        triggerDynamicIsland(
+          "Resep Latihan Dihapus",
+          `${deletedLabel} telah dihapus dari daftar.`,
+          "info"
+        );
+      } else {
+        const ids = deleteTarget.ids;
+        const { error } = await supabase
+          .from("fitness_algorithms")
+          .delete()
+          .in("id", ids);
+        if (error) throw error;
+
+        const idSet = new Set(ids);
+        setAlgorithms((prev) => prev.filter((a) => !idSet.has(a.id)));
+        setTotalDbCount((prev) => Math.max(0, prev - ids.length));
+        setSelectedIds([]);
+        setIsSelectMode(false);
+        setDeleteTarget(null);
+        triggerDynamicIsland(
+          `${ids.length} Resep Dihapus`,
+          "Resep terpilih telah dihapus permanen dari matriks FITT.",
+          "info"
+        );
+      }
     } catch (err: unknown) {
       const msg =
         err instanceof Error
@@ -1339,6 +1724,10 @@ export default function ProgramPage() {
     (Number(readinessDraft.hydration_target_glasses) || 0) *
     (Number(readinessDraft.hydration_ml_per_glass) || 0);
 
+  const allOnPageSelected =
+    currentItems.length > 0 &&
+    currentItems.every((r) => selectedIds.includes(r.id));
+
   return (
     <div className="edufit-admin-theme w-full pt-1 pb-8 relative">
       <DynamicIsland
@@ -1349,37 +1738,39 @@ export default function ProgramPage() {
         role="admin"
       />
 
-      {/* ZONA 1: COMMAND HEADER & 3 ANGKA UTAMA */}
+      {/* ====================================================================
+          ZONA 1: COMMAND HEADER & 3 ANGKA UTAMA
+         ==================================================================== */}
       <motion.div
         {...staggerReveal(0)}
         className="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-5 sm:gap-7 pb-6 mb-6 border-b border-hairline relative z-10"
       >
         <div className="max-w-3xl min-w-0 w-full">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium mb-2 opacity-75">
-            <span className="font-semibold text-role-accent">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium mb-3">
+            <span className="inline-flex items-center rounded-full border border-[var(--ref-border-strong)] bg-[var(--ref-card-solid)]/80 px-3 py-1 text-[11px] font-medium">
               Rencana Latihan FITT
             </span>
-            <span className="opacity-40">/</span>
-            <span className="inline-flex items-center gap-1.5">
-              <Dumbbell size={13.5} className="text-role-accent shrink-0" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-secondary)] px-3 py-1 text-[11px] text-[var(--ref-text-secondary)]">
+              <Dumbbell size={12.5} className="text-role-accent shrink-0" />
               <span>Rekomendasi Kebugaran Kelas XII (8 Minggu)</span>
             </span>
-            <span className="opacity-40">/</span>
             <button
               type="button"
               onClick={() => fetchAllAlgorithms(true)}
-              className="edufit-tabular text-role-accent underline decoration-dotted underline-offset-4 hover:opacity-100 cursor-pointer inline-flex items-center gap-1"
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-solid)] hover:border-[var(--role-accent-solid)] px-3 py-1 text-[11px] font-medium text-role-accent edufit-tabular disabled:opacity-50 cursor-pointer transition-colors"
             >
               <RefreshCw
-                size={12}
+                size={11.5}
                 className={isLoading ? "animate-spin" : ""}
               />
               <span>Muat Ulang {lastSyncTime ? `(${lastSyncTime})` : ""}</span>
             </button>
           </div>
 
-          <h1 className="text-3xl min-[375px]:text-4xl sm:text-5xl font-light tracking-tight leading-[1.1] break-words">
-            Program Latihan <span className="font-semibold">8 Minggu</span>
+          <h1 className="text-3xl min-[375px]:text-4xl sm:text-5xl font-medium tracking-[-0.035em] leading-[1.06] break-words">
+            Program Latihan{" "}
+            <span className="text-role-accent">8 Minggu</span>
           </h1>
 
           {/* PILIHAN TAB UTAMA */}
@@ -1415,32 +1806,147 @@ export default function ProgramPage() {
 
         <div className="grid grid-cols-3 gap-4 sm:flex sm:gap-10 md:gap-12 items-start sm:items-baseline w-full xl:w-auto shrink-0">
           <div className="min-w-0">
-            <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none">
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none">
               {isLoading ? "—" : algorithms.length.toLocaleString("id-ID")}
             </div>
-            <div className="text-xs font-medium opacity-60 mt-2">
+            <div className="text-[11px] sm:text-xs font-medium opacity-60 mt-2">
               Total Resep
             </div>
           </div>
 
           <div className="min-w-0">
-            <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none text-role-accent">
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none text-[#c76d45] dark:text-[#df865e]">
               {isLoading ? "—" : fittAnalytics.totalSessions}
             </div>
-            <div className="text-xs font-medium opacity-65 mt-2">
+            <div className="text-[11px] sm:text-xs font-medium opacity-65 mt-2">
               Sesi Selesai
             </div>
           </div>
 
           <div className="min-w-0">
-            <div className="text-3xl sm:text-5xl font-light edufit-tabular tracking-tight leading-none">
+            <div className="text-2xl min-[375px]:text-3xl sm:text-5xl font-medium edufit-tabular tracking-[-0.035em] leading-none text-role-accent">
               {isLoading ? "—" : `${avgDuration}m`}
             </div>
-            <div className="text-xs font-medium opacity-60 mt-2">
+            <div className="text-[11px] sm:text-xs font-medium opacity-60 mt-2">
               Rata Durasi
             </div>
           </div>
         </div>
+      </motion.div>
+
+      {/* ERROR STATE INLINE */}
+      {fetchError && (
+        <div
+          role="alert"
+          className="mb-6 p-4 sm:p-5 rounded-[22px] badge-tint-rose flex flex-col sm:flex-row sm:items-center justify-between gap-3 relative z-20"
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <AlertTriangle size={18} className="shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-semibold">
+                Data Program FITT Gagal Dimuat
+              </p>
+              <p className="text-xs opacity-85 mt-0.5 break-words">
+                {fetchError}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchAllAlgorithms(true)}
+            className="h-10 px-4 rounded-full text-xs font-semibold bg-[#be3a34] hover:bg-[#9b2822] text-white inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer edufit-tactile"
+          >
+            <RefreshCw size={13.5} /> Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {/* ====================================================================
+          ZONA 2: 4 BAR TELEMETRI ASIMETRIS (SIGNATURE RALLYO PALETTE)
+         ==================================================================== */}
+      <motion.div
+        {...staggerReveal(1)}
+        className="grid grid-cols-1 min-[425px]:grid-cols-2 lg:grid-cols-12 gap-4 items-end mb-6 relative z-10"
+      >
+        <div className="lg:col-span-3 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-xs font-medium opacity-75 px-1">
+            <span className="truncate">Cakupan Matriks</span>
+            <span className="edufit-tabular text-role-accent font-semibold shrink-0">
+              {filterCoveragePct}%
+            </span>
+          </div>
+          <div className="min-h-[58px] py-3 px-4 sm:px-5 flex items-center justify-between gap-2 telemetry-bar-primary">
+            <span className="text-lg sm:text-xl font-medium edufit-tabular tracking-tight truncate">
+              {isLoading ? "—" : filteredAlgorithms.length.toLocaleString("id-ID")}
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-white/12 text-[11px] font-medium text-[#f6c8a8] shrink-0">
+              Resep
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={openReadinessModal}
+          className="lg:col-span-3 space-y-1.5 text-left cursor-pointer group min-w-0 edufit-tactile"
+        >
+          <div className="flex justify-between items-center gap-2 text-xs font-medium opacity-75 px-1">
+            <span className="truncate">Aturan Kesiapan</span>
+            <span className="edufit-tabular text-[#c76d45] dark:text-[#df865e] font-semibold shrink-0">
+              Ubah
+            </span>
+          </div>
+          <div
+            style={SWOOSH_BG_STYLE}
+            className="min-h-[58px] py-3 px-4 sm:px-5 rounded-[20px] bg-[#c76d45] text-white flex items-center justify-between gap-2 shadow-sm"
+          >
+            <span className="text-lg sm:text-xl font-medium edufit-tabular tracking-tight">
+              {readinessRules.sleep_optimal_min}–
+              {readinessRules.sleep_optimal_max} jam
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-black/25 border border-white/25 text-[11px] font-medium shrink-0 edufit-tabular">
+              {readinessRules.hydration_target_glasses} Gelas
+            </span>
+          </div>
+        </button>
+
+        <div className="lg:col-span-4 space-y-1.5 min-w-0">
+          <div className="flex justify-between items-center gap-2 text-xs font-medium opacity-75 px-1">
+            <span className="truncate">Rata Durasi &amp; Istirahat</span>
+            <span className="edufit-tabular text-role-accent font-semibold shrink-0">
+              24 Sesi · 8 Mgg
+            </span>
+          </div>
+          <div className="min-h-[58px] py-3 px-4 sm:px-5 relative overflow-hidden flex items-center justify-between gap-2 telemetry-bar-striped">
+            <span className="text-lg sm:text-xl font-medium edufit-tabular tracking-tight relative z-10">
+              {isLoading ? "—" : `${avgDuration} mnt`}
+            </span>
+            <span className="px-3 py-1 rounded-full text-[11px] font-medium bg-[#2c705c] text-white relative z-10 shrink-0 edufit-tabular">
+              {avgRestSec > 0 ? `Jeda ${avgRestSec} dtk` : "Pulih Aktif"}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setIsBulkImportOpen(true)}
+          className="lg:col-span-2 space-y-1.5 text-left cursor-pointer group min-w-0 edufit-tactile"
+        >
+          <div className="flex justify-between items-center gap-2 text-xs font-medium opacity-75 px-1">
+            <span className="truncate">Impor Excel</span>
+            <span className="text-role-accent font-semibold shrink-0">
+              Massal
+            </span>
+          </div>
+          <div className="min-h-[58px] py-3 pl-4 pr-3 flex items-center justify-between gap-2 edufit-card-primary !rounded-[20px]">
+            <span className="text-sm sm:text-base font-medium tracking-tight truncate">
+              Tempel
+            </span>
+            <span className="w-8 h-8 rounded-full bg-[var(--role-panel-bg)] text-[var(--role-panel-text)] group-hover:bg-[#2c705c] group-hover:text-white flex items-center justify-center transition-colors shrink-0">
+              <ClipboardPaste size={14} />
+            </span>
+          </div>
+        </button>
       </motion.div>
 
       {/* ====================================================================
@@ -1491,7 +1997,7 @@ export default function ProgramPage() {
                 <motion.div
                   key={card.label}
                   {...staggerReveal(idx + 1)}
-                  className="rounded-[22px] p-4 sm:p-5 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] flex flex-col justify-between gap-3"
+                  className="edufit-card-primary p-4 sm:p-5 flex flex-col justify-between gap-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium opacity-70 truncate">
@@ -1504,7 +2010,7 @@ export default function ProgramPage() {
                     </span>
                   </div>
                   <div>
-                    <div className="text-2xl sm:text-3xl font-semibold edufit-tabular tracking-tight">
+                    <div className="text-2xl sm:text-3xl font-medium edufit-tabular tracking-tight">
                       {card.val}
                     </div>
                     <p className="text-[11px] opacity-65 mt-0.5 truncate">
@@ -1519,18 +2025,18 @@ export default function ProgramPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <motion.section
               {...staggerReveal(3)}
-              className="lg:col-span-7 rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] space-y-4"
+              className="lg:col-span-7 edufit-card-primary p-5 sm:p-6 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-semibold text-role-accent block">
                     Kepatuhan Program 8 Minggu
                   </span>
-                  <h3 className="text-lg sm:text-xl font-semibold tracking-tight">
+                  <h3 className="text-lg sm:text-xl font-medium tracking-[-0.02em]">
                     Jumlah Sesi Selesai per Minggu
                   </h3>
                 </div>
-                <span className="px-2.5 py-1 rounded-lg text-[11px] edufit-tabular font-semibold badge-tint-role">
+                <span className="px-3 py-1 rounded-full text-[11px] edufit-tabular font-medium badge-tint-role">
                   Total {fittAnalytics.totalSessions} Sesi
                 </span>
               </div>
@@ -1545,7 +2051,7 @@ export default function ProgramPage() {
                       w.count <= 0
                         ? 8
                         : Math.max(
-                            16,
+                            18,
                             Math.round((w.count / maxWeeklyDone) * 100)
                           );
                     return (
@@ -1556,22 +2062,22 @@ export default function ProgramPage() {
                         <span className="text-[10.5px] edufit-tabular font-semibold opacity-80">
                           {w.count}
                         </span>
-                        <div className="w-6 flex-1 rounded-xl flex items-end overflow-hidden p-0.5 bg-black/5 dark:bg-white/8">
+                        <div className="w-6 flex-1 rounded-full flex items-end overflow-hidden p-0.5 chart-track-pill">
                           <motion.div
-                            initial={{ height: 0 }}
+                            initial={false}
                             animate={{ height: `${heightPct}%` }}
                             transition={{
-                              duration: 0.45,
+                              duration: prefersReduced ? 0 : 0.45,
                               ease: MOBILE_FLUID_EASE,
                             }}
-                            className={`w-full rounded-lg ${
+                            className={`w-full rounded-full ${
                               w.count > 0
-                                ? "chart-fill-role"
+                                ? "bg-[#2c705c]"
                                 : "bg-black/10 dark:bg-white/10"
                             }`}
                           />
                         </div>
-                        <span className="text-[10.5px] edufit-tabular font-semibold opacity-70">
+                        <span className="text-[10.5px] edufit-tabular font-medium opacity-70">
                           M{w.week}
                         </span>
                       </div>
@@ -1583,7 +2089,7 @@ export default function ProgramPage() {
 
             <motion.section
               {...staggerReveal(4)}
-              className="lg:col-span-5 rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] flex flex-col justify-between gap-4"
+              className="lg:col-span-5 edufit-card-secondary p-5 sm:p-6 flex flex-col justify-between gap-4"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
@@ -1593,12 +2099,12 @@ export default function ProgramPage() {
                   <button
                     type="button"
                     onClick={openReadinessModal}
-                    className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer badge-tint-role edufit-tactile"
+                    className="px-3 py-1 rounded-full text-[11px] font-medium cursor-pointer badge-tint-role edufit-tactile"
                   >
                     Ubah Aturan
                   </button>
                 </div>
-                <h3 className="text-lg sm:text-xl font-semibold tracking-tight">
+                <h3 className="text-lg sm:text-xl font-medium tracking-[-0.02em]">
                   Distribusi Dosis Latihan Siswa
                 </h3>
                 <p className="text-xs opacity-65 mt-1 leading-relaxed">
@@ -1612,19 +2118,19 @@ export default function ProgramPage() {
                   {
                     label: "Dosis Penuh (100% · Siap Optimal)",
                     count: fittAnalytics.tierOptimal,
-                    barClass: "chart-fill-emerald",
+                    barClass: "bg-[#2c705c]",
                     badge: "badge-tint-emerald",
                   },
                   {
                     label: "Adaptasi Ringan (-10% durasi · +10 dtk jeda)",
                     count: fittAnalytics.tierAdapt,
-                    barClass: "chart-fill-sky",
+                    barClass: "bg-[#597a32]",
                     badge: "badge-tint-sky",
                   },
                   {
                     label: "Mode Pemulihan (-20% durasi · +15 dtk jeda)",
                     count: fittAnalytics.tierRecovery,
-                    barClass: "bg-amber-500",
+                    barClass: "bg-[#c76d45]",
                     badge: "badge-tint-amber",
                   },
                 ].map((tier) => {
@@ -1637,19 +2143,19 @@ export default function ProgramPage() {
                   return (
                     <div
                       key={tier.label}
-                      className="p-3 rounded-2xl bg-[var(--ref-card-subtle)] space-y-1.5"
+                      className="p-3 rounded-2xl bg-[var(--ref-card-solid)] border border-hairline space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-medium truncate">
                           {tier.label}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-lg text-[10px] edufit-tabular font-semibold shrink-0 ${tier.badge}`}
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] edufit-tabular font-semibold shrink-0 ${tier.badge}`}
                         >
                           {tier.count} ({pct}%)
                         </span>
                       </div>
-                      <div className="h-2 w-full rounded-full overflow-hidden bg-black/10 dark:bg-white/10">
+                      <div className="h-2 w-full rounded-full overflow-hidden chart-track-pill">
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${tier.barClass}`}
                           style={{ width: `${pct}%` }}
@@ -1664,13 +2170,13 @@ export default function ProgramPage() {
 
           <motion.section
             {...staggerReveal(5)}
-            className="rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] space-y-4"
+            className="edufit-card-primary p-5 sm:p-6 space-y-4"
           >
             <div className="pb-3 border-b border-hairline">
               <span className="text-xs font-semibold text-role-accent block">
                 Evaluasi Beban Latihan
               </span>
-              <h3 className="text-lg sm:text-xl font-semibold tracking-tight">
+              <h3 className="text-lg sm:text-xl font-medium tracking-[-0.02em]">
                 Respon Kelelahan Siswa per Resep
               </h3>
               <p className="text-xs opacity-65 mt-0.5">
@@ -1707,21 +2213,19 @@ export default function ProgramPage() {
                           className="border-b border-hairline hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
                         >
                           <td className="py-3.5 px-3 max-w-[280px]">
-                            <p className="font-semibold truncate">
-                              {item.title}
-                            </p>
+                            <p className="font-medium truncate">{item.title}</p>
                             {item.component && (
                               <span className="text-[11px] opacity-65">
                                 {getComponentLabel(item.component)}
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-3 text-center edufit-tabular font-semibold">
+                          <td className="py-3.5 px-3 text-center edufit-tabular font-medium">
                             {item.sessions} sesi
                           </td>
                           <td className="py-3.5 px-3 text-center">
                             <span
-                              className={`px-2.5 py-1 rounded-lg text-xs edufit-tabular font-semibold ${
+                              className={`px-2.5 py-1 rounded-full text-xs edufit-tabular font-medium ${
                                 isHeavy
                                   ? "badge-tint-rose"
                                   : item.avgRpe >= 3
@@ -1742,7 +2246,7 @@ export default function ProgramPage() {
                               <button
                                 type="button"
                                 onClick={() => openEditModal(matchedAlgo)}
-                                className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer badge-tint-role edufit-tactile inline-flex items-center gap-1.5"
+                                className="px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer badge-tint-role edufit-tactile inline-flex items-center gap-1.5"
                               >
                                 <Edit3 size={12} /> Sesuaikan
                               </button>
@@ -1763,31 +2267,31 @@ export default function ProgramPage() {
         </div>
       ) : (
         /* ==================================================================
-           VIEW TAB 1: MANAJEMEN DAFTAR RESEP FITT (MATRIKS KARTU + TABEL)
+           VIEW TAB 1: MANAJEMEN DAFTAR RESEP FITT (FULL CRUD + BULK ACTIONS)
            ================================================================== */
         <>
-          {/* ZONA 2: FILTER PROFIL + GRAFIK MINGGU 1-8 (SPLIT ASIMETRIS 8:4) */}
+          {/* ZONA 3: FILTER PROFIL + GRAFIK MINGGU 1-8 (SPLIT ASIMETRIS 8:4) */}
           <div
             className="grid grid-cols-1 xl:grid-cols-12 gap-5 mb-6 relative z-20 items-stretch"
             ref={filterContainerRef}
           >
             <motion.section
-              {...staggerReveal(1)}
-              className="xl:col-span-8 rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] flex flex-col justify-between gap-5 overflow-visible"
+              {...staggerReveal(2)}
+              className="xl:col-span-8 edufit-card-primary p-5 sm:p-6 flex flex-col justify-between gap-5 overflow-visible"
             >
-              <div className="space-y-3 pb-4 border-b border-hairline">
+              <div className="space-y-3.5 pb-4 border-b border-hairline">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-role-accent">
-                    <SlidersHorizontal size={14} />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-secondary)] text-[11px] font-medium">
+                    <SlidersHorizontal size={12.5} className="text-role-accent" />
                     <span>Filter Profil Fisik Siswa</span>
-                  </div>
+                  </span>
 
                   <div className="flex flex-wrap items-center gap-2">
                     {hasActiveFilter && (
                       <button
                         type="button"
                         onClick={resetAllFilters}
-                        className="h-8 px-3 rounded-full text-[11px] font-semibold badge-tint-rose cursor-pointer edufit-tactile"
+                        className="h-8 px-3 rounded-full text-[11px] font-medium badge-tint-rose cursor-pointer edufit-tactile"
                       >
                         Reset Filter
                       </button>
@@ -1795,14 +2299,14 @@ export default function ProgramPage() {
                     <button
                       type="button"
                       onClick={openCreateModal}
-                      className="h-8 px-3.5 rounded-full text-xs font-semibold btn-role-primary inline-flex items-center gap-1.5 cursor-pointer edufit-tactile"
+                      className="h-8 px-3.5 rounded-full text-xs font-medium btn-role-primary inline-flex items-center gap-1.5 cursor-pointer edufit-tactile"
                     >
-                      <Plus size={13.5} strokeWidth={2.5} /> Tambah Resep
+                      <Plus size={13.5} strokeWidth={2.4} /> Tambah Resep
                     </button>
                     <button
                       type="button"
                       onClick={handleExportCSV}
-                      className="h-8 px-3 rounded-full text-xs font-semibold edufit-surface-subtle inline-flex items-center gap-1.5 cursor-pointer edufit-tactile"
+                      className="h-8 px-3 rounded-full text-xs font-medium edufit-surface-subtle inline-flex items-center gap-1.5 cursor-pointer edufit-tactile"
                     >
                       <Download size={13} /> CSV
                     </button>
@@ -1844,7 +2348,7 @@ export default function ProgramPage() {
                       onClick={() =>
                         setOpenDropdown(openDropdown === "tkji" ? null : "tkji")
                       }
-                      className="w-full h-9 px-3.5 rounded-full text-xs font-semibold flex items-center justify-between gap-2 edufit-surface-subtle cursor-pointer"
+                      className="w-full h-9 px-3.5 rounded-full text-xs font-medium flex items-center justify-between gap-2 edufit-surface-subtle cursor-pointer"
                     >
                       <span className="truncate">
                         TKJI: {filterTkji === "all" ? "Semua" : filterTkji}
@@ -1870,20 +2374,21 @@ export default function ProgramPage() {
                           className="absolute top-full left-0 right-0 mt-2 rounded-[20px] shadow-2xl z-50 overflow-hidden max-h-52 overflow-y-auto no-scrollbar edufit-dropdown-menu"
                         >
                           {["all", ...uniqueTkjiList].map((tk) => (
-                            <div
+                            <button
                               key={tk}
+                              type="button"
                               onClick={() => {
                                 setFilterTkji(tk);
                                 setOpenDropdown(null);
                               }}
-                              className={`px-4 py-2.5 text-xs font-medium cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 ${
+                              className={`w-full text-left px-4 py-2.5 text-xs font-medium cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 ${
                                 filterTkji === tk
                                   ? "text-role-accent font-semibold"
                                   : ""
                               }`}
                             >
                               {tk === "all" ? "Semua Kategori TKJI" : tk}
-                            </div>
+                            </button>
                           ))}
                         </motion.div>
                       )}
@@ -1897,7 +2402,7 @@ export default function ProgramPage() {
                       onClick={() =>
                         setOpenDropdown(openDropdown === "bmi" ? null : "bmi")
                       }
-                      className="w-full h-9 px-3.5 rounded-full text-xs font-semibold flex items-center justify-between gap-2 edufit-surface-subtle cursor-pointer"
+                      className="w-full h-9 px-3.5 rounded-full text-xs font-medium flex items-center justify-between gap-2 edufit-surface-subtle cursor-pointer"
                     >
                       <span className="truncate">
                         IMT: {filterBmi === "all" ? "Semua" : filterBmi}
@@ -1923,20 +2428,21 @@ export default function ProgramPage() {
                           className="absolute top-full left-0 right-0 mt-2 rounded-[20px] shadow-2xl z-50 overflow-hidden max-h-52 overflow-y-auto no-scrollbar edufit-dropdown-menu"
                         >
                           {["all", ...uniqueBmiList].map((bm) => (
-                            <div
+                            <button
                               key={bm}
+                              type="button"
                               onClick={() => {
                                 setFilterBmi(bm);
                                 setOpenDropdown(null);
                               }}
-                              className={`px-4 py-2.5 text-xs font-medium cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 ${
+                              className={`w-full text-left px-4 py-2.5 text-xs font-medium cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 ${
                                 filterBmi === bm
                                   ? "text-role-accent font-semibold"
                                   : ""
                               }`}
                             >
                               {bm === "all" ? "Semua Kategori IMT" : bm}
-                            </div>
+                            </button>
                           ))}
                         </motion.div>
                       )}
@@ -1948,27 +2454,27 @@ export default function ProgramPage() {
               {/* Grafik Sebaran Minggu 1-8 */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold">
-                    <Calendar size={14} className="text-role-accent" />
+                  <div className="flex items-center gap-2 text-xs font-medium">
+                    <Calendar size={14} className="text-[#c76d45]" />
                     <span>Distribusi Resep Minggu 1–8</span>
                   </div>
                   {filterWeek !== "all" ? (
                     <button
                       type="button"
                       onClick={() => setFilterWeek("all")}
-                      className="px-2.5 py-1 rounded-full text-[11px] font-semibold badge-tint-rose cursor-pointer"
+                      className="px-2.5 py-1 rounded-full text-[11px] font-medium badge-tint-rose cursor-pointer"
                     >
                       Tampilkan Semua Minggu
                     </button>
                   ) : (
                     <span className="text-xs opacity-65 edufit-tabular">
-                      {filteredAlgorithms.length.toLocaleString("id-ID")} resep
-                      ({filterCoveragePct}%)
+                      {filteredAlgorithms.length.toLocaleString("id-ID")} resep (
+                      {filterCoveragePct}%)
                     </span>
                   )}
                 </div>
 
-                <div className="h-40 px-3 py-3 rounded-2xl bg-[var(--ref-card-subtle)] overflow-x-auto no-scrollbar">
+                <div className="h-40 px-3 py-3 rounded-[20px] bg-[var(--ref-card-secondary)] border border-hairline overflow-x-auto no-scrollbar">
                   <div
                     className="grid gap-2 items-end h-full min-w-[260px]"
                     style={{ gridTemplateColumns: "repeat(8, minmax(0, 1fr))" }}
@@ -1976,9 +2482,9 @@ export default function ProgramPage() {
                     {weekDistribution.map((d) => {
                       const heightPct =
                         d.count <= 0
-                          ? 6
+                          ? 8
                           : Math.max(
-                              14,
+                              18,
                               Math.round((d.count / maxWeekCount) * 100)
                             );
                       const hasWeekFilter = filterWeek !== "all";
@@ -1991,38 +2497,46 @@ export default function ProgramPage() {
                           onClick={() =>
                             setFilterWeek(isSelected ? "all" : d.week)
                           }
-                          className="flex flex-col items-center justify-end h-full gap-1.5 cursor-pointer focus:outline-none min-w-0"
+                          className="flex flex-col items-center justify-end h-full gap-1.5 cursor-pointer group focus:outline-none min-w-0"
                           title={`Minggu ${d.week}: ${d.count.toLocaleString(
                             "id-ID"
                           )} Resep`}
                         >
                           <span
-                            className={`text-[10px] font-semibold edufit-tabular ${
-                              isSelected ? "text-role-accent" : "opacity-80"
+                            className={`text-[10.5px] font-semibold edufit-tabular ${
+                              isSelected
+                                ? "text-[#c76d45] dark:text-[#df865e]"
+                                : hasWeekFilter
+                                ? "opacity-40"
+                                : "opacity-80"
                             }`}
                           >
                             {d.count}
                           </span>
-                          <div className="w-5 sm:w-6 flex-1 rounded-xl flex items-end overflow-hidden p-0.5 bg-black/5 dark:bg-white/8">
+                          <div className="w-6 flex-1 rounded-full flex items-end overflow-hidden p-0.5 chart-track-pill">
                             <motion.div
-                              initial={{ height: 0 }}
-                              animate={{ height: `${heightPct}%` }}
+                              initial={false}
+                              animate={{
+                                height: `${heightPct}%`,
+                                opacity:
+                                  hasWeekFilter && !isSelected ? 0.35 : 1,
+                              }}
                               transition={{
-                                duration: 0.45,
+                                duration: prefersReduced ? 0 : 0.45,
                                 ease: MOBILE_FLUID_EASE,
                               }}
-                              className={`w-full rounded-lg transition-colors ${
+                              className={`w-full rounded-full transition-colors ${
                                 isSelected
-                                  ? "chart-fill-role"
-                                  : hasWeekFilter
-                                  ? "bg-black/15 dark:bg-white/15"
-                                  : "bg-[var(--role-accent-solid)]/45"
+                                  ? "bg-[#c76d45]"
+                                  : "bg-[#2c705c] group-hover:bg-[#c76d45]"
                               }`}
                             />
                           </div>
                           <span
-                            className={`text-[10px] font-semibold edufit-tabular ${
-                              isSelected ? "text-role-accent" : "opacity-70"
+                            className={`text-[10.5px] font-medium edufit-tabular ${
+                              isSelected
+                                ? "text-[#c76d45] dark:text-[#df865e] font-semibold"
+                                : "opacity-70"
                             }`}
                           >
                             M{d.week}
@@ -2037,18 +2551,19 @@ export default function ProgramPage() {
 
             {/* Kanan (4 Kolom): Panel Dosis & Aturan Kesiapan Harian */}
             <motion.section
-              {...staggerReveal(2)}
-              className="xl:col-span-4 rounded-[24px] p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] flex flex-col justify-between gap-4"
+              {...staggerReveal(3)}
+              className="xl:col-span-4 edufit-card-secondary p-5 sm:p-6 flex flex-col justify-between gap-4"
             >
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-xs font-semibold text-role-accent inline-flex items-center gap-1.5">
-                    <HeartPulse size={14} /> Kesiapan Harian &amp; Dosis
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-solid)] text-[11px] font-medium">
+                    <HeartPulse size={12.5} className="text-[#c76d45]" />
+                    <span>Kesiapan Harian</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => fetchAllAlgorithms(true)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center edufit-surface-subtle cursor-pointer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center edufit-card-primary !rounded-full cursor-pointer"
                     title="Muat Ulang Data"
                   >
                     <RotateCcw
@@ -2057,7 +2572,7 @@ export default function ProgramPage() {
                     />
                   </button>
                 </div>
-                <h2 className="text-lg font-semibold tracking-tight">
+                <h2 className="text-xl font-medium tracking-[-0.025em]">
                   Kalibrasi Adaptif Mobile
                 </h2>
                 <p className="text-xs opacity-65 mt-0.5 leading-relaxed">
@@ -2067,36 +2582,36 @@ export default function ProgramPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 edufit-tabular">
-                <div className="p-3.5 rounded-2xl bg-[var(--ref-card-subtle)]">
+                <div className="p-3.5 rounded-2xl edufit-card-primary !rounded-2xl">
                   <span className="text-[11px] opacity-60 block">
                     Tidur Ideal
                   </span>
-                  <span className="text-lg font-semibold">
+                  <span className="text-lg font-medium">
                     {readinessRules.sleep_optimal_min}–
                     {readinessRules.sleep_optimal_max} jam
                   </span>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-[var(--ref-card-subtle)]">
+                <div className="p-3.5 rounded-2xl edufit-card-primary !rounded-2xl">
                   <span className="text-[11px] opacity-60 block">
                     Target Minum
                   </span>
-                  <span className="text-lg font-semibold text-sky-accent">
+                  <span className="text-lg font-medium text-role-accent">
                     {readinessRules.hydration_target_glasses} gelas
                   </span>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-[var(--ref-card-subtle)]">
+                <div className="p-3.5 rounded-2xl edufit-card-primary !rounded-2xl">
                   <span className="text-[11px] opacity-60 block">
                     Rata Jeda Otot
                   </span>
-                  <span className="text-lg font-semibold text-role-accent">
+                  <span className="text-lg font-medium text-[#c76d45] dark:text-[#df865e]">
                     {avgRestSec > 0 ? `${avgRestSec} dtk` : "Aktif"}
                   </span>
                 </div>
-                <div className="p-3.5 rounded-2xl bg-[var(--ref-card-subtle)]">
+                <div className="p-3.5 rounded-2xl edufit-card-primary !rounded-2xl">
                   <span className="text-[11px] opacity-60 block">
                     Pulih Aktif
                   </span>
-                  <span className="text-lg font-semibold">
+                  <span className="text-lg font-medium">
                     {activeRestCount.toLocaleString("id-ID")}
                   </span>
                 </div>
@@ -2105,22 +2620,28 @@ export default function ProgramPage() {
               <button
                 type="button"
                 onClick={openReadinessModal}
-                className="w-full h-11 px-4 rounded-full text-xs font-semibold btn-forest-contrast inline-flex items-center justify-center gap-2 cursor-pointer edufit-tactile"
+                className="group w-full h-11 pl-5 pr-1.5 rounded-full text-xs font-medium btn-forest-contrast inline-flex items-center justify-between gap-2 cursor-pointer edufit-tactile"
               >
-                <HeartPulse size={15} /> Atur Kesiapan Harian
+                <span className="inline-flex items-center gap-2">
+                  <HeartPulse size={14.5} />
+                  <span>Atur Kesiapan Harian</span>
+                </span>
+                <span className="w-8 h-8 rounded-full bg-white text-[#111111] flex items-center justify-center transition-transform duration-300 group-hover:rotate-12">
+                  <ArrowUpRight size={14} strokeWidth={2.1} />
+                </span>
               </button>
             </motion.section>
           </div>
 
-          {/* ZONA 3: 4 FASE PERIODISASI LATIHAN (EDITORIAL STRIP CARDS) */}
+          {/* ZONA 4: 4 FASE PERIODISASI LATIHAN (ARSITEKTURAL BENTO) */}
           {uniquePhasesSummary.length > 0 && (
             <div className="mb-6 relative z-10">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-3.5">
                 <div>
-                  <span className="text-xs font-semibold text-role-accent block">
+                  <span className="inline-flex items-center rounded-full border border-[var(--ref-border)] bg-[var(--ref-card-solid)] px-3 py-0.5 text-[11px] font-medium mb-1">
                     Tahapan Periodisasi 8 Minggu
                   </span>
-                  <h3 className="text-lg sm:text-xl font-semibold tracking-tight">
+                  <h3 className="text-lg sm:text-xl font-medium tracking-[-0.02em]">
                     4 Fase Latihan
                   </h3>
                 </div>
@@ -2128,7 +2649,7 @@ export default function ProgramPage() {
                   <button
                     type="button"
                     onClick={() => setFilterPhase("all")}
-                    className="h-8 px-4 rounded-full text-xs font-semibold cursor-pointer btn-role-primary shrink-0 edufit-tactile"
+                    className="h-8 px-4 rounded-full text-xs font-medium cursor-pointer btn-role-primary shrink-0 edufit-tactile"
                   >
                     Tampilkan Semua Fase
                   </button>
@@ -2146,12 +2667,8 @@ export default function ProgramPage() {
                       : ph.name === "Fase Penguatan"
                       ? "Minggu 5–6"
                       : "Minggu 7–8";
-                  const spineClass =
-                    idx === 0
-                      ? "edufit-grade-11-accent"
-                      : idx === 1
-                      ? "edufit-grade-10-accent"
-                      : "edufit-grade-12-accent";
+                  const bentoClass =
+                    BENTO_SHOWCASE_CLASSES[idx % BENTO_SHOWCASE_CLASSES.length];
 
                   return (
                     <button
@@ -2160,26 +2677,24 @@ export default function ProgramPage() {
                       onClick={() =>
                         setFilterPhase(isSelected ? "all" : ph.name)
                       }
-                      className={`edufit-book-card ${spineClass} text-left cursor-pointer min-h-[126px] ${
-                        isSelected
-                          ? "ring-2 ring-[var(--role-accent-solid)]"
-                          : ""
+                      className={`p-5 rounded-[22px] text-left cursor-pointer min-h-[128px] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5 ${bentoClass} ${
+                        isSelected ? "bento-showcase-selected" : ""
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5 mb-2">
-                        <span className="text-[11px] font-semibold edufit-tabular opacity-65">
+                        <span className="text-[11px] font-medium edufit-tabular opacity-65">
                           {weekSpan}
                         </span>
-                        <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold edufit-tabular badge-tint-role">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-medium edufit-tabular badge-tint-role">
                           ~{ph.avgMin} mnt
                         </span>
                       </div>
 
-                      <div className="text-base font-semibold tracking-tight mb-2">
+                      <div className="text-base font-medium tracking-tight mb-2">
                         {ph.name}
                       </div>
 
-                      <div className="flex items-center justify-between text-xs pt-2 border-t border-hairline edufit-tabular">
+                      <div className="flex items-center justify-between text-xs pt-2 border-t border-black/8 dark:border-white/10 edufit-tabular">
                         <span className="opacity-60">Resep</span>
                         <span className="font-semibold text-role-accent">
                           {ph.count.toLocaleString("id-ID")}
@@ -2192,8 +2707,8 @@ export default function ProgramPage() {
             </div>
           )}
 
-          {/* ZONA 4: DAFTAR RESEP — FITT PROTOCOL MATRIX CARD & TABEL */}
-          <section className="rounded-[24px] p-4 min-[375px]:p-5 sm:p-6 bg-[var(--ref-card-bg)] border border-[var(--ref-border)] relative z-10 overflow-hidden">
+          {/* ZONA 5: DAFTAR RESEP — FITT MATRIX CARD & TABEL + PILIH MASSAL */}
+          <section className="edufit-card-primary p-4 min-[375px]:p-5 sm:p-6 relative z-10 overflow-hidden">
             <div className="space-y-3 pb-4 mb-5 border-b border-hairline">
               <div className="flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-3">
                 {/* Tab Minggu M1-M8 */}
@@ -2213,7 +2728,9 @@ export default function ProgramPage() {
                     <button
                       key={w}
                       type="button"
-                      onClick={() => setFilterWeek(filterWeek === w ? "all" : w)}
+                      onClick={() =>
+                        setFilterWeek(filterWeek === w ? "all" : w)
+                      }
                       className={`px-2.5 sm:px-3 py-1.5 rounded-full text-xs edufit-tabular font-medium whitespace-nowrap transition-all cursor-pointer ${
                         filterWeek === w
                           ? "seg-btn-active font-semibold shadow-2xs"
@@ -2225,9 +2742,9 @@ export default function ProgramPage() {
                   ))}
                 </div>
 
-                {/* Search + Mode Kartu/Tabel + Items Per Page */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <div className="relative flex-1 sm:w-60">
+                {/* Search + Mode Pilih Massal + Mode Kartu/Tabel + Page Size */}
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
+                  <div className="relative flex-1 sm:w-52">
                     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 opacity-50" />
                     <input
                       type="text"
@@ -2247,12 +2764,30 @@ export default function ProgramPage() {
                     )}
                   </div>
 
-                  {/* Sakelar Kartu FITT Matrix vs Tabel */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSelectMode((prev) => {
+                        const next = !prev;
+                        if (!next) setSelectedIds([]);
+                        return next;
+                      });
+                    }}
+                    className={`h-9 px-3.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer edufit-tactile ${
+                      isSelectMode
+                        ? "bg-[var(--role-panel-bg)] text-[var(--role-panel-text)]"
+                        : "edufit-surface-subtle"
+                    }`}
+                  >
+                    <CheckSquare size={13.5} />
+                    <span>{isSelectMode ? "Selesai" : "Pilih Massal"}</span>
+                  </button>
+
                   <div className="grid grid-cols-2 sm:flex p-1 rounded-full edufit-surface-subtle shrink-0">
                     <button
                       type="button"
                       onClick={() => setRecipeViewMode("cards")}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                         recipeViewMode === "cards"
                           ? "seg-btn-active font-semibold"
                           : "seg-btn-idle"
@@ -2263,7 +2798,7 @@ export default function ProgramPage() {
                     <button
                       type="button"
                       onClick={() => setRecipeViewMode("table")}
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                         recipeViewMode === "table"
                           ? "seg-btn-active font-semibold"
                           : "seg-btn-idle"
@@ -2279,7 +2814,7 @@ export default function ProgramPage() {
                         key={sz}
                         type="button"
                         onClick={() => setItemsPerPage(sz)}
-                        className={`px-2.5 py-1.5 rounded-full text-xs font-medium edufit-tabular text-center cursor-pointer transition-all ${
+                        className={`px-2.5 py-1 rounded-full text-xs font-medium edufit-tabular text-center cursor-pointer transition-all ${
                           itemsPerPage === sz
                             ? "seg-btn-active font-semibold shadow-2xs"
                             : "seg-btn-idle"
@@ -2298,7 +2833,7 @@ export default function ProgramPage() {
                   <button
                     type="button"
                     onClick={() => setFilterComponent("all")}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                       filterComponent === "all"
                         ? "seg-btn-active font-semibold shadow-2xs"
                         : "edufit-surface-subtle"
@@ -2315,7 +2850,7 @@ export default function ProgramPage() {
                           filterComponent === comp ? "all" : comp
                         )
                       }
-                      className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                         filterComponent === comp
                           ? "seg-btn-active font-semibold shadow-2xs"
                           : "edufit-surface-subtle"
@@ -2326,6 +2861,74 @@ export default function ProgramPage() {
                   ))}
                 </div>
               )}
+
+              {/* BULK ACTION BAR (MUNCUL SAAT PILIH MASSAL AKTIF) */}
+              <AnimatePresence>
+                {isSelectMode && (
+                  <motion.div
+                    initial={
+                      prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }
+                    }
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={
+                      prefersReduced ? { opacity: 0 } : { opacity: 0, y: -6 }
+                    }
+                    transition={{ duration: 0.2 }}
+                    className="p-3.5 rounded-[18px] telemetry-bar-primary flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleToggleSelectCurrentPage}
+                        className="px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/20 text-xs font-medium text-white cursor-pointer"
+                      >
+                        {allOnPageSelected
+                          ? "Batal Halaman Ini"
+                          : `Pilih Halaman Ini (${currentItems.length})`}
+                      </button>
+                      {selectedIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedIds([])}
+                          className="px-2.5 py-1 rounded-full bg-white/8 hover:bg-white/15 text-[11px] text-white/80 cursor-pointer"
+                        >
+                          Kosongkan
+                        </button>
+                      )}
+                      <span className="text-xs font-medium text-[#f6c8a8] edufit-tabular">
+                        {selectedIds.length} resep dipilih
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={selectedIds.length === 0}
+                        onClick={() => setIsBulkAdjustModalOpen(true)}
+                        className="h-9 px-4 rounded-full bg-[#2c705c] hover:brightness-110 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                      >
+                        <Sliders size={13} />
+                        <span>Kalibrasi Dosis ({selectedIds.length})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={selectedIds.length === 0}
+                        onClick={() =>
+                          setDeleteTarget({
+                            kind: "bulk",
+                            ids: [...selectedIds],
+                          })
+                        }
+                        className="h-9 px-4 rounded-full bg-[#be3a34] hover:bg-[#9b2822] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+                      >
+                        <Trash2 size={13} />
+                        <span>Hapus ({selectedIds.length})</span>
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* ISI: FITT PROTOCOL MATRIX CARDS ATAU TABEL */}
@@ -2347,47 +2950,85 @@ export default function ProgramPage() {
                     row.phase,
                     Number(row.week) || 1
                   );
+                  const isSelected = selectedIds.includes(row.id);
+
                   return (
-                    <article key={row.id} className="edufit-fitt-matrix">
+                    <article
+                      key={row.id}
+                      onClick={() => {
+                        if (isSelectMode) toggleSelectId(row.id);
+                      }}
+                      className={`edufit-fitt-matrix ${
+                        isSelectMode ? "cursor-pointer" : ""
+                      } ${isSelected ? "bento-showcase-selected" : ""}`}
+                    >
                       {/* Header Baris Profil */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                          <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold edufit-tabular bg-[var(--role-nav-active-bg)] text-white">
+                          {isSelectMode && (
+                            <span
+                              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                                isSelected
+                                  ? "bg-[#2c705c] text-white"
+                                  : "edufit-surface-subtle opacity-70"
+                              }`}
+                            >
+                              {isSelected ? (
+                                <Check size={12.5} strokeWidth={2.6} />
+                              ) : (
+                                <Square size={11.5} />
+                              )}
+                            </span>
+                          )}
+                          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold edufit-tabular bg-[var(--role-nav-active-bg)] text-white">
                             M{row.week} · S{row.meeting}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold ${
+                            className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-medium ${
                               row.gender === "L"
                                 ? "badge-tint-sky"
-                                : "badge-tint-rose"
+                                : "badge-tint-amber"
                             }`}
                           >
                             {row.gender === "P" ? "Putri" : "Putra"}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold badge-tint-role">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-medium badge-tint-role">
                             {row.tkji_category}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md text-[10.5px] font-medium edufit-surface-subtle">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-medium edufit-surface-subtle">
                             {row.bmi_category}
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div
+                          className="flex items-center gap-1 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openDuplicateModal(row)}
+                            className="w-7.5 h-7.5 rounded-full flex items-center justify-center cursor-pointer edufit-surface-subtle hover:opacity-80"
+                            title="Duplikat Resep"
+                          >
+                            <Copy size={12} />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(row)}
                             className="w-7.5 h-7.5 rounded-full flex items-center justify-center cursor-pointer edufit-surface-subtle hover:opacity-80"
                             title="Ubah Resep"
                           >
-                            <Edit3 size={12.5} />
+                            <Edit3 size={12} />
                           </button>
                           <button
                             type="button"
-                            onClick={() => setDeleteTarget(row)}
+                            onClick={() =>
+                              setDeleteTarget({ kind: "single", item: row })
+                            }
                             className="w-7.5 h-7.5 rounded-full flex items-center justify-center cursor-pointer badge-tint-rose hover:opacity-80"
                             title="Hapus Resep"
                           >
-                            <Trash2 size={12.5} />
+                            <Trash2 size={12} />
                           </button>
                         </div>
                       </div>
@@ -2398,7 +3039,7 @@ export default function ProgramPage() {
                           {normalizedPhase}
                         </span>
                         <h4
-                          className="text-sm sm:text-base font-semibold leading-snug line-clamp-2 mt-0.5"
+                          className="text-sm sm:text-base font-medium leading-snug line-clamp-2 mt-0.5"
                           title={row.program_name}
                         >
                           {row.program_name}
@@ -2411,7 +3052,7 @@ export default function ProgramPage() {
                           <span className="text-[10px] opacity-60 block">
                             Komponen (T)
                           </span>
-                          <span className="text-xs font-semibold truncate block">
+                          <span className="text-xs font-medium truncate block">
                             {getComponentLabel(row.component)}
                           </span>
                         </div>
@@ -2419,7 +3060,7 @@ export default function ProgramPage() {
                           <span className="text-[10px] opacity-60 block">
                             Intensitas (I)
                           </span>
-                          <span className="text-xs font-semibold truncate block">
+                          <span className="text-xs font-medium truncate block">
                             {row.intensity || "—"}
                           </span>
                         </div>
@@ -2435,13 +3076,12 @@ export default function ProgramPage() {
                           <span className="text-[10px] opacity-60 block">
                             Pemulihan
                           </span>
-                          <span className="text-xs font-semibold block">
+                          <span className="text-xs font-medium block">
                             {restSec > 0 ? `Jeda ${restSec} dtk` : "Pulih Aktif"}
                           </span>
                         </div>
                       </div>
 
-                      {/* Panduan Ringkas */}
                       {row.instruction_id && (
                         <p className="text-[11.5px] opacity-70 leading-relaxed line-clamp-2 pt-2 border-t border-hairline">
                           {row.instruction_id}
@@ -2456,6 +3096,7 @@ export default function ProgramPage() {
                 <table className="w-full text-left border-collapse whitespace-nowrap">
                   <thead>
                     <tr className="border-b border-hairline text-[11px] font-semibold opacity-60">
+                      {isSelectMode && <th className="py-3 px-2 w-9" />}
                       <th className="py-3 px-3">Sesi</th>
                       <th className="py-3 px-3">Profil Siswa</th>
                       <th className="py-3 px-3">Latihan &amp; Panduan</th>
@@ -2473,38 +3114,66 @@ export default function ProgramPage() {
                         row.phase,
                         Number(row.week) || 1
                       );
+                      const isSelected = selectedIds.includes(row.id);
+
                       return (
                         <tr
                           key={row.id}
-                          className="border-b border-hairline transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
+                          onClick={() => {
+                            if (isSelectMode) toggleSelectId(row.id);
+                          }}
+                          className={`border-b border-hairline transition-colors ${
+                            isSelectMode ? "cursor-pointer" : ""
+                          } ${
+                            isSelected
+                              ? "crex-table-row-selected"
+                              : "hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
+                          }`}
                         >
+                          {isSelectMode && (
+                            <td className="py-3.5 px-2">
+                              <span
+                                className={`w-6 h-6 rounded-full inline-flex items-center justify-center ${
+                                  isSelected
+                                    ? "bg-[#2c705c] text-white"
+                                    : "edufit-surface-subtle opacity-70"
+                                }`}
+                              >
+                                {isSelected ? (
+                                  <Check size={12.5} strokeWidth={2.6} />
+                                ) : (
+                                  <Square size={11.5} />
+                                )}
+                              </span>
+                            </td>
+                          )}
                           <td className="py-3.5 px-3">
-                            <span className="px-2.5 py-1 rounded-xl text-[11px] font-semibold edufit-tabular inline-block bg-[var(--role-nav-active-bg)] text-white">
+                            <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold edufit-tabular inline-block bg-[var(--role-nav-active-bg)] text-white">
                               M{row.week} · S{row.meeting}
                             </span>
                           </td>
                           <td className="py-3.5 px-3">
                             <div className="flex items-center gap-1.5 text-xs">
                               <span
-                                className={`font-semibold px-2 py-0.5 rounded-lg ${
+                                className={`font-medium px-2.5 py-0.5 rounded-full ${
                                   row.gender === "L"
                                     ? "badge-tint-sky"
-                                    : "badge-tint-rose"
+                                    : "badge-tint-amber"
                                 }`}
                               >
                                 {row.gender === "P" ? "Putri" : "Putra"}
                               </span>
-                              <span className="font-medium px-2 py-0.5 rounded-lg edufit-surface-subtle">
+                              <span className="font-medium px-2.5 py-0.5 rounded-full edufit-surface-subtle">
                                 {row.bmi_category}
                               </span>
-                              <span className="px-2 py-0.5 rounded-lg badge-tint-role font-semibold">
+                              <span className="px-2.5 py-0.5 rounded-full badge-tint-role font-medium">
                                 {row.tkji_category}
                               </span>
                             </div>
                           </td>
                           <td className="py-3.5 px-3 max-w-[260px] sm:max-w-[360px]">
                             <p
-                              className="font-semibold truncate text-xs sm:text-sm"
+                              className="font-medium truncate text-xs sm:text-sm"
                               title={row.program_name}
                             >
                               {row.program_name}
@@ -2541,23 +3210,36 @@ export default function ProgramPage() {
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-3 text-right">
+                          <td
+                            className="py-3.5 px-3 text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openDuplicateModal(row)}
+                                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer edufit-surface-subtle edufit-tactile"
+                                title="Duplikat Resep"
+                              >
+                                <Copy size={13} />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => openEditModal(row)}
                                 className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer edufit-surface-subtle edufit-tactile"
                                 title="Ubah Resep"
                               >
-                                <Edit3 size={13.5} />
+                                <Edit3 size={13} />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setDeleteTarget(row)}
+                                onClick={() =>
+                                  setDeleteTarget({ kind: "single", item: row })
+                                }
                                 className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer badge-tint-rose edufit-tactile"
                                 title="Hapus Resep"
                               >
-                                <Trash2 size={13.5} />
+                                <Trash2 size={13} />
                               </button>
                             </div>
                           </td>
@@ -2662,7 +3344,7 @@ export default function ProgramPage() {
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2 text-xs font-semibold cursor-pointer btn-role-primary edufit-tactile"
+                      className="px-4 py-2 text-xs font-medium cursor-pointer btn-role-primary edufit-tactile"
                     >
                       Buka
                     </button>
@@ -2675,7 +3357,7 @@ export default function ProgramPage() {
       )}
 
       {/* ====================================================================
-          MODAL 1: TAMBAH / UBAH RESEP LATIHAN
+          MODAL 1: TAMBAH / UBAH / DUPLIKAT RESEP (100% BEBAS NATIVE <select>)
          ==================================================================== */}
       <AnimatePresence>
         {isModalOpen && editData && (
@@ -2688,30 +3370,39 @@ export default function ProgramPage() {
               onClick={() => setIsModalOpen(false)}
             />
             <motion.div
-              initial={{ y: 36, opacity: 0, scale: 0.98 }}
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 32, opacity: 0, scale: 0.98 }
+              }
               animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 28, opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.26, ease: MOBILE_FLUID_EASE }}
-              className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto no-scrollbar p-5 sm:p-7 md:p-8 relative z-10 edufit-sheet-modal"
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 24, opacity: 0, scale: 0.98 }
+              }
+              transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+              className="w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto no-scrollbar p-5 sm:p-7 md:p-8 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 edufit-sheet-modal"
             >
               <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto mb-4" />
 
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
               >
                 <X size={17} />
               </button>
 
-              <span className="text-xs font-semibold text-role-accent block mb-1 pr-10">
+              <span className="text-xs font-semibold text-role-accent block mb-1 pr-12">
                 Pengaturan Latihan Kelas XII
               </span>
-              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight mb-5 pr-8">
+              <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em] mb-5 pr-10">
                 {isCreating ? "Tambah Resep Latihan" : "Ubah Resep Latihan"}
               </h2>
 
               <form onSubmit={handleSaveAlgorithm} className="space-y-4">
+                {/* Minggu, Pertemuan, Gender */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <label className="text-[11px] font-medium opacity-70 block mb-1.5">
@@ -2775,113 +3466,121 @@ export default function ProgramPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-medium opacity-70 block mb-1.5">
-                      Komponen Kebugaran
-                    </label>
-                    <select
-                      required
-                      value={editData.component || ""}
-                      onChange={(e) => {
-                        const nextComp = e.target.value;
-                        setEditData({
-                          ...editData,
-                          component: nextComp,
-                          rest_time_sec: nextComp.startsWith("lari_")
-                            ? 0
-                            : Number(editData.rest_time_sec) > 0
-                            ? editData.rest_time_sec
-                            : 60,
-                        });
-                      }}
-                      className="w-full px-3.5 py-2.5 rounded-[16px] text-xs sm:text-sm font-medium outline-none edufit-surface-subtle cursor-pointer"
-                    >
-                      {modalComponentChoices.map((cKey) => (
-                        <option key={cKey} value={cKey}>
+                {/* Komponen Kebugaran (Custom Pill Selector) */}
+                <div>
+                  <label className="text-[11px] font-medium opacity-70 block mb-2">
+                    Komponen Kebugaran ({modalGender === "P" ? "Putri" : "Putra"})
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {modalComponentChoices.map((cKey) => {
+                      const active = editData.component === cKey;
+                      return (
+                        <button
+                          key={cKey}
+                          type="button"
+                          onClick={() =>
+                            setEditData({
+                              ...editData,
+                              component: cKey,
+                              rest_time_sec: cKey.startsWith("lari_")
+                                ? 0
+                                : Number(editData.rest_time_sec) > 0
+                                ? editData.rest_time_sec
+                                : 60,
+                            })
+                          }
+                          className={`px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer transition-all ${
+                            active
+                              ? "seg-btn-active font-semibold shadow-2xs"
+                              : "edufit-surface-subtle opacity-80 hover:opacity-100"
+                          }`}
+                        >
                           {getComponentLabel(cKey)}
-                        </option>
-                      ))}
-                      {!modalComponentChoices.includes(
-                        String(editData.component || "")
-                      ) &&
-                        editData.component && (
-                          <option value={editData.component}>
-                            {getComponentLabel(editData.component)}
-                          </option>
-                        )}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="text-[11px] font-medium opacity-70 block mb-1.5">
-                      Tahap / Fase Latihan
-                    </label>
-                    <select
-                      required
-                      value={editData.phase || "Fase Adaptasi"}
-                      onChange={(e) =>
-                        setEditData({ ...editData, phase: e.target.value })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-[16px] text-xs sm:text-sm font-medium outline-none edufit-surface-subtle cursor-pointer"
-                    >
-                      {CANONICAL_PHASES.map((ph) => (
-                        <option key={ph} value={ph}>
-                          {ph}
-                        </option>
-                      ))}
-                    </select>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-[11px] font-medium opacity-70 block mb-1.5">
-                      Kategori IMT
-                    </label>
-                    <select
-                      required
-                      value={editData.bmi_category || "Normal"}
-                      onChange={(e) =>
-                        setEditData({
-                          ...editData,
-                          bmi_category: e.target.value,
-                        })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-[16px] text-xs sm:text-sm font-medium outline-none edufit-surface-subtle cursor-pointer"
-                    >
-                      {CANONICAL_BMI_CATEGORIES.map((bm) => (
-                        <option key={bm} value={bm}>
-                          {bm}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-[10.5px] opacity-60 mt-1 leading-snug">
-                      Bila &quot;Sangat Kurus&quot; kosong, siswa otomatis
-                      mendapat resep kategori &quot;Kurus&quot;.
-                    </p>
+                {/* Fase Latihan (Custom Pill Selector) */}
+                <div>
+                  <label className="text-[11px] font-medium opacity-70 block mb-2">
+                    Tahap / Fase Latihan
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {CANONICAL_PHASES.map((ph) => {
+                      const active = editData.phase === ph;
+                      return (
+                        <button
+                          key={ph}
+                          type="button"
+                          onClick={() => setEditData({ ...editData, phase: ph })}
+                          className={`px-3 py-2 rounded-full text-[11px] font-medium cursor-pointer transition-all truncate ${
+                            active
+                              ? "seg-btn-active font-semibold shadow-2xs"
+                              : "edufit-surface-subtle opacity-80 hover:opacity-100"
+                          }`}
+                        >
+                          {ph.replace("Fase ", "")}
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div>
-                    <label className="text-[11px] font-medium opacity-70 block mb-1.5">
-                      Kategori TKJI
-                    </label>
-                    <select
-                      required
-                      value={editData.tkji_category || "Sedang"}
-                      onChange={(e) =>
-                        setEditData({
-                          ...editData,
-                          tkji_category: e.target.value,
-                        })
-                      }
-                      className="w-full px-3.5 py-2.5 rounded-[16px] text-xs sm:text-sm font-medium outline-none edufit-surface-subtle cursor-pointer"
-                    >
-                      {CANONICAL_TKJI_CATEGORIES.map((tk) => (
-                        <option key={tk} value={tk}>
+                </div>
+
+                {/* Kategori TKJI (Custom Pill Selector) */}
+                <div>
+                  <label className="text-[11px] font-medium opacity-70 block mb-2">
+                    Kategori TKJI
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CANONICAL_TKJI_CATEGORIES.map((tk) => {
+                      const active = editData.tkji_category === tk;
+                      return (
+                        <button
+                          key={tk}
+                          type="button"
+                          onClick={() =>
+                            setEditData({ ...editData, tkji_category: tk })
+                          }
+                          className={`px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer transition-all ${
+                            active
+                              ? "seg-btn-active font-semibold shadow-2xs"
+                              : "edufit-surface-subtle opacity-80 hover:opacity-100"
+                          }`}
+                        >
                           {tk}
-                        </option>
-                      ))}
-                    </select>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Kategori IMT (Custom Pill Selector) */}
+                <div>
+                  <label className="text-[11px] font-medium opacity-70 block mb-2">
+                    Kategori IMT
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CANONICAL_BMI_CATEGORIES.map((bm) => {
+                      const active = editData.bmi_category === bm;
+                      return (
+                        <button
+                          key={bm}
+                          type="button"
+                          onClick={() =>
+                            setEditData({ ...editData, bmi_category: bm })
+                          }
+                          className={`px-3.5 py-2 rounded-full text-xs font-medium cursor-pointer transition-all ${
+                            active
+                              ? "seg-btn-active font-semibold shadow-2xs"
+                              : "edufit-surface-subtle opacity-80 hover:opacity-100"
+                          }`}
+                        >
+                          {bm}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -2897,7 +3596,7 @@ export default function ProgramPage() {
                       setEditData({ ...editData, program_name: e.target.value })
                     }
                     placeholder="Contoh: Pull-up 3 set x 8 repetisi"
-                    className="w-full px-4 py-3 rounded-[16px] text-xs sm:text-sm font-semibold outline-none edufit-surface-subtle"
+                    className="w-full px-4 py-3 rounded-[16px] text-xs sm:text-sm font-medium outline-none edufit-surface-subtle"
                   />
                 </div>
 
@@ -2981,9 +3680,12 @@ export default function ProgramPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full h-12 mt-2 font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50 btn-role-primary edufit-tactile"
+                  className="w-full h-12 mt-2 font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50 btn-role-primary inline-flex items-center justify-center gap-2 edufit-tactile"
                 >
-                  {isSubmitting ? "Menyimpan..." : "Simpan Resep Latihan"}
+                  <Save size={14} />
+                  <span>
+                    {isSubmitting ? "Menyimpan..." : "Simpan Resep Latihan"}
+                  </span>
                 </button>
               </form>
             </motion.div>
@@ -2992,7 +3694,272 @@ export default function ProgramPage() {
       </AnimatePresence>
 
       {/* ====================================================================
-          MODAL 2: PENGATURAN KESIAPAN HARIAN SISWA
+          MODAL 2: IMPOR MASSAL RESEP FITT (EXCEL / TAB / PIPE)
+         ==================================================================== */}
+      <AnimatePresence>
+        {isBulkImportOpen && (
+          <div className="edufit-admin-theme fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 edufit-modal-open">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+              onClick={() => !isSavingBulkImport && setIsBulkImportOpen(false)}
+            />
+            <motion.div
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 32, opacity: 0, scale: 0.98 }
+              }
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 24, opacity: 0, scale: 0.98 }
+              }
+              transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+              className="w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto no-scrollbar p-5 sm:p-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 edufit-sheet-modal space-y-4"
+            >
+              <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto" />
+              <button
+                type="button"
+                disabled={isSavingBulkImport}
+                onClick={() => setIsBulkImportOpen(false)}
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+              >
+                <X size={17} />
+              </button>
+
+              <div>
+                <span className="text-xs font-semibold text-role-accent block mb-1 pr-12">
+                  Impor Cepat dari Excel / Spreadsheet
+                </span>
+                <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em] pr-10">
+                  Tempel Banyak Resep FITT Sekaligus
+                </h2>
+                <p className="text-xs opacity-70 mt-1 leading-relaxed">
+                  Pisahkan kolom dengan Tab atau <strong>|</strong>. Urutan 11
+                  kolom (Fase otomatis mengikuti Minggu):
+                  <br />
+                  <span className="font-semibold text-role-accent">
+                    Minggu | Sesi | L/P | Komponen | TKJI | IMT | Nama Latihan |
+                    Panduan | Intensitas | Durasi | Istirahat(dtk)
+                  </span>
+                </p>
+              </div>
+
+              <textarea
+                rows={7}
+                value={bulkRawText}
+                onChange={(e) => setBulkRawText(e.target.value)}
+                placeholder={`1 | 1 | L | lari_60m | Sedang | Normal | Sprint Akselerasi 3x40m | Lari cepat dari start berdiri dengan ayunan lengan aktif | 80% | 20 | 0`}
+                className="w-full p-3.5 rounded-[18px] text-xs leading-relaxed outline-none edufit-surface-subtle"
+              />
+
+              <div className="p-3.5 rounded-[18px] edufit-surface-subtle flex items-center justify-between gap-2 text-xs">
+                <span>Resep valid terdeteksi siap disimpan:</span>
+                <span className="px-3 py-1 rounded-full edufit-tabular font-semibold badge-tint-role">
+                  {bulkPreviewAlgorithms.length} Resep
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={isSavingBulkImport}
+                  onClick={() => setIsBulkImportOpen(false)}
+                  className="h-12 rounded-full text-xs font-semibold cursor-pointer edufit-surface-subtle edufit-tactile"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    bulkPreviewAlgorithms.length === 0 || isSavingBulkImport
+                  }
+                  onClick={handleSaveBulkImport}
+                  className="h-12 rounded-full text-xs font-semibold cursor-pointer btn-role-primary shadow-md disabled:opacity-45 edufit-tactile"
+                >
+                  {isSavingBulkImport
+                    ? "Menyimpan..."
+                    : `Simpan ${bulkPreviewAlgorithms.length} Resep`}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ====================================================================
+          MODAL 3: KALIBRASI DOSIS MASSAL (FASE / INTENSITAS / DURASI / JEDA)
+         ==================================================================== */}
+      <AnimatePresence>
+        {isBulkAdjustModalOpen && (
+          <div className="edufit-admin-theme fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 edufit-modal-open">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+              onClick={() =>
+                !isSavingBulkAdjust && setIsBulkAdjustModalOpen(false)
+              }
+            />
+            <motion.div
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 32, opacity: 0, scale: 0.98 }
+              }
+              animate={{ y: 0, opacity: 1, scale: 1 }}
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 24, opacity: 0, scale: 0.98 }
+              }
+              transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+              className="w-full sm:max-w-lg p-5 sm:p-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 edufit-sheet-modal"
+            >
+              <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto mb-4" />
+              <button
+                type="button"
+                disabled={isSavingBulkAdjust}
+                onClick={() => setIsBulkAdjustModalOpen(false)}
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+              >
+                <X size={17} />
+              </button>
+
+              <span className="text-xs font-semibold text-role-accent block mb-1 pr-12">
+                Pembaruan Massal ({selectedIds.length} Resep Terpilih)
+              </span>
+              <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em] mb-1.5 pr-10">
+                Kalibrasi Dosis Serentak
+              </h2>
+              <p className="text-xs opacity-65 mb-5 leading-relaxed">
+                Isi hanya kolom yang ingin diubah. Kolom kosong akan
+                mempertahankan nilai asli masing-masing resep.
+              </p>
+
+              <form onSubmit={handleSaveBulkAdjust} className="space-y-4">
+                <div>
+                  <label className="text-[11px] font-medium opacity-70 block mb-2">
+                    Ubah Fase (Opsional)
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBulkAdjustDraft({ ...bulkAdjustDraft, phase: "" })
+                      }
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+                        bulkAdjustDraft.phase === ""
+                          ? "seg-btn-active font-semibold"
+                          : "edufit-surface-subtle"
+                      }`}
+                    >
+                      Biarkan Asli
+                    </button>
+                    {CANONICAL_PHASES.map((ph) => (
+                      <button
+                        key={ph}
+                        type="button"
+                        onClick={() =>
+                          setBulkAdjustDraft({ ...bulkAdjustDraft, phase: ph })
+                        }
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+                          bulkAdjustDraft.phase === ph
+                            ? "seg-btn-active font-semibold"
+                            : "edufit-surface-subtle"
+                        }`}
+                      >
+                        {ph.replace("Fase ", "")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[11px] font-medium opacity-70 block mb-1.5">
+                      Intensitas Baru
+                    </label>
+                    <input
+                      type="text"
+                      value={bulkAdjustDraft.intensity}
+                      onChange={(e) =>
+                        setBulkAdjustDraft({
+                          ...bulkAdjustDraft,
+                          intensity: e.target.value,
+                        })
+                      }
+                      placeholder="Tetap"
+                      className="w-full px-3.5 py-2.5 rounded-[14px] text-sm font-semibold edufit-tabular outline-none edufit-surface-subtle"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium opacity-70 block mb-1.5">
+                      Durasi (Menit)
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={180}
+                      value={bulkAdjustDraft.duration_min}
+                      onChange={(e) =>
+                        setBulkAdjustDraft({
+                          ...bulkAdjustDraft,
+                          duration_min: e.target.value,
+                        })
+                      }
+                      placeholder="Tetap"
+                      className="w-full px-3.5 py-2.5 rounded-[14px] text-sm font-semibold edufit-tabular outline-none edufit-surface-subtle"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-medium opacity-70 block mb-1.5">
+                      Istirahat (Detik)
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={600}
+                      value={bulkAdjustDraft.rest_time_sec}
+                      onChange={(e) =>
+                        setBulkAdjustDraft({
+                          ...bulkAdjustDraft,
+                          rest_time_sec: e.target.value,
+                        })
+                      }
+                      placeholder="Tetap"
+                      className="w-full px-3.5 py-2.5 rounded-[14px] text-sm font-semibold edufit-tabular outline-none edufit-surface-subtle"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSavingBulkAdjust}
+                  className="w-full h-12 font-semibold text-xs cursor-pointer shadow-md disabled:opacity-50 btn-role-primary inline-flex items-center justify-center gap-2 edufit-tactile"
+                >
+                  <Save size={14} />
+                  <span>
+                    {isSavingBulkAdjust
+                      ? "Menerapkan..."
+                      : `Terapkan ke ${selectedIds.length} Resep`}
+                  </span>
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ====================================================================
+          MODAL 4: PENGATURAN KESIAPAN HARIAN SISWA
          ==================================================================== */}
       <AnimatePresence>
         {isReadinessModalOpen && (
@@ -3005,23 +3972,31 @@ export default function ProgramPage() {
               onClick={() => setIsReadinessModalOpen(false)}
             />
             <motion.div
-              initial={{ y: 36, opacity: 0, scale: 0.98 }}
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 32, opacity: 0, scale: 0.98 }
+              }
               animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 28, opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.26, ease: MOBILE_FLUID_EASE }}
-              className="w-full sm:max-w-3xl max-h-[92vh] overflow-y-auto no-scrollbar p-5 sm:p-7 md:p-8 relative z-10 edufit-sheet-modal"
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 24, opacity: 0, scale: 0.98 }
+              }
+              transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+              className="w-full sm:max-w-3xl max-h-[92dvh] overflow-y-auto no-scrollbar p-5 sm:p-7 md:p-8 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 edufit-sheet-modal"
             >
               <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto mb-4" />
 
               <button
                 type="button"
                 onClick={() => setIsReadinessModalOpen(false)}
-                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
               >
                 <X size={17} />
               </button>
 
-              <div className="flex flex-wrap items-center gap-2 mb-1 pr-10">
+              <div className="flex flex-wrap items-center gap-2 mb-1 pr-12">
                 <span className="text-xs font-semibold text-role-accent">
                   Penyesuaian Dosis Otomatis
                 </span>
@@ -3032,7 +4007,7 @@ export default function ProgramPage() {
                   </span>
                 )}
               </div>
-              <h2 className="text-xl sm:text-2xl font-semibold tracking-tight mb-1.5 pr-8">
+              <h2 className="text-xl sm:text-2xl font-medium tracking-[-0.025em] mb-1.5 pr-10">
                 Aturan Kesiapan Harian Siswa
               </h2>
               <p className="text-xs sm:text-sm opacity-65 mb-5 leading-relaxed">
@@ -3181,7 +4156,7 @@ export default function ProgramPage() {
                       <span className="text-xs font-semibold text-role-accent">
                         Target Minum Harian
                       </span>
-                      <span className="text-[11px] edufit-tabular text-sky-accent font-semibold">
+                      <span className="text-[11px] edufit-tabular text-role-accent font-semibold">
                         {readinessHydrationTargetMl.toLocaleString("id-ID")} ml
                       </span>
                     </div>
@@ -3392,7 +4367,7 @@ export default function ProgramPage() {
       </AnimatePresence>
 
       {/* ====================================================================
-          MODAL 3: KONFIRMASI HAPUS RESEP
+          MODAL 5: KONFIRMASI HAPUS (SATUAN ATAU MASSAL)
          ==================================================================== */}
       <AnimatePresence>
         {deleteTarget && (
@@ -3405,11 +4380,19 @@ export default function ProgramPage() {
               onClick={() => !isDeleting && setDeleteTarget(null)}
             />
             <motion.div
-              initial={{ y: 30, opacity: 0, scale: 0.98 }}
+              initial={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 28, opacity: 0, scale: 0.98 }
+              }
               animate={{ y: 0, opacity: 1, scale: 1 }}
-              exit={{ y: 20, opacity: 0, scale: 0.98 }}
-              transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
-              className="w-full sm:max-w-md p-5 sm:p-7 relative z-10 space-y-4 edufit-sheet-modal"
+              exit={
+                prefersReduced
+                  ? { opacity: 0 }
+                  : { y: 20, opacity: 0, scale: 0.98 }
+              }
+              transition={{ duration: 0.22, ease: MOBILE_FLUID_EASE }}
+              className="w-full sm:max-w-md p-5 sm:p-7 pb-[calc(1.25rem+env(safe-area-inset-bottom))] relative z-10 space-y-4 edufit-sheet-modal"
             >
               <div className="sm:hidden w-11 h-1 rounded-full bg-current opacity-20 mx-auto" />
 
@@ -3421,24 +4404,29 @@ export default function ProgramPage() {
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setDeleteTarget(null)}
-                  className="w-9 h-9 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
+                  className="w-10 h-10 rounded-full flex items-center justify-center opacity-75 hover:opacity-100 cursor-pointer edufit-surface-subtle edufit-tactile"
                 >
                   <X size={16} />
                 </button>
               </div>
 
               <div className="space-y-1">
-                <span className="text-xs edufit-tabular font-semibold text-rose-500 block">
-                  Minggu {deleteTarget.week} · Sesi {deleteTarget.meeting} ·{" "}
-                  {deleteTarget.gender === "P" ? "Putri" : "Putra"} ·{" "}
-                  {deleteTarget.bmi_category}
+                <span className="text-xs edufit-tabular font-semibold text-rose-accent block">
+                  {deleteTarget.kind === "single"
+                    ? `Minggu ${deleteTarget.item.week} · Sesi ${deleteTarget.item.meeting} · ${
+                        deleteTarget.item.gender === "P" ? "Putri" : "Putra"
+                      } · ${deleteTarget.item.bmi_category}`
+                    : "Penghapusan Massal"}
                 </span>
-                <h3 className="text-xl font-semibold tracking-tight">
-                  Hapus Resep Latihan?
+                <h3 className="text-xl font-medium tracking-tight">
+                  {deleteTarget.kind === "single"
+                    ? "Hapus Resep Latihan?"
+                    : `Hapus ${deleteTarget.ids.length} Resep Terpilih?`}
                 </h3>
                 <p className="text-xs sm:text-sm opacity-70 leading-relaxed break-words">
-                  Resep &quot;{deleteTarget.program_name}&quot; akan dihapus
-                  permanen dari daftar latihan 8 minggu.
+                  {deleteTarget.kind === "single"
+                    ? `Resep "${deleteTarget.item.program_name}" akan dihapus permanen dari daftar latihan 8 minggu.`
+                    : `Sebanyak ${deleteTarget.ids.length} resep terpilih akan dihapus permanen dari matriks latihan 8 minggu.`}
                 </p>
               </div>
 
@@ -3455,7 +4443,7 @@ export default function ProgramPage() {
                   type="button"
                   disabled={isDeleting}
                   onClick={handleConfirmDelete}
-                  className="h-12 rounded-full text-xs font-semibold cursor-pointer bg-rose-600 hover:bg-rose-700 text-white shadow-md disabled:opacity-50 edufit-tactile"
+                  className="h-12 rounded-full text-xs font-semibold cursor-pointer bg-[#be3a34] hover:bg-[#9b2822] text-white shadow-md disabled:opacity-50 edufit-tactile"
                 >
                   {isDeleting ? "Menghapus..." : "Ya, Hapus"}
                 </button>

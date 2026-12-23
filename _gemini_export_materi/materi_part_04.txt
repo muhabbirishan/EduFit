@@ -1,0 +1,993 @@
+=== FILE: components\admin\materi\MateriPage.tsx | PART 4 | LINES 4076-5067 (of 11371) ===
+                                  {badgeTxt}
+                                </span>
+                              )}
+                              <span
+                                className={`leading-[1.58] flex-1 ${paragraphAlignClass}`}
+                              >
+                                {obj}
+                              </span>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+
+                {b.operationalNote && b.operationalNote.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-note`}
+                    className="text-[11px] italic leading-relaxed mp-text-muted pt-1"
+                  >
+                    {b.operationalNote}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 4. PARAGRAF BACAAN (`paragraph`) — Mengalir Datar Tanpa Kotak di Dalam Bab */}
+        {b.type === "paragraph" &&
+          (b.value?.trim() || b.title?.trim() || isActivelyFocused) && (
+            <div
+              className={
+                isInsideContainer
+                  ? `space-y-1.5 text-[12.6px] leading-[1.66] ${paragraphAlignClass}`
+                  : `rounded-[24px] p-4.5 mp-card space-y-1.5 text-[12.6px] leading-[1.66] ${paragraphAlignClass}`
+              }
+            >
+              {b.title && b.title.trim() !== "" && (
+                <h4
+                  id={`preview-node-${b.id}-subnode-title`}
+                  className="font-semibold text-[13.2px] mp-text-main"
+                >
+                  {b.title}
+                </h4>
+              )}
+              {b.value && b.value.trim() !== "" ? (
+                <div
+                  id={`preview-node-${b.id}-subnode-body`}
+                  className="space-y-2.5 mp-text-body"
+                >
+                  {b.value
+                    .split(/\n\s*\n/)
+                    .filter(Boolean)
+                    .map((para, pIdx) => (
+                      <p
+                        key={pIdx}
+                        className={`whitespace-pre-line ${paragraphIndentClass}`}
+                      >
+                        {para.trim()}
+                      </p>
+                    ))}
+                </div>
+              ) : (
+                <p className="italic mp-text-muted">Ketik isi paragraf...</p>
+              )}
+            </div>
+          )}
+
+        {/* 5. DAFTAR POIN & RANGKUMAN (`list`) — Datar & Sejajar Tanpa Kotak Abu-abu Ganda */}
+        {b.type === "list" &&
+          (() => {
+            const normList = ensureUnifiedListBlock(b);
+            const sps = normList.subPoints || [];
+            const hasHeader = Boolean(
+              normList.headingCode?.trim() || normList.title?.trim()
+            );
+
+            return (
+              <div
+                className={
+                  isInsideContainer
+                    ? "space-y-2"
+                    : "rounded-[24px] p-4.5 mp-card space-y-3"
+                }
+              >
+                {hasHeader &&
+                  (isInsideContainer ? (
+                    <h4 className="font-semibold text-[13.2px] mp-text-main">
+                      {normList.headingCode?.trim() && (
+                        <span className="font-mono mp-text-orange mr-1.5">
+                          {normList.headingCode.trim()}.
+                        </span>
+                      )}
+                      {normList.title}
+                    </h4>
+                  ) : (
+                    renderChapterCardHeader(
+                      normList.id,
+                      normList.headingCode,
+                      normList.title,
+                      isNodeCollapsed,
+                      "orange"
+                    )
+                  ))}
+
+                {(!isNodeCollapsed || isInsideContainer) && (
+                  <div
+                    className={
+                      !isInsideContainer && hasHeader
+                        ? "pt-3 mp-divider-t space-y-2.5"
+                        : "space-y-2.5"
+                    }
+                  >
+                    {normList.introText && normList.introText.trim() !== "" && (
+                      <p
+                        id={`preview-node-${normList.id}-subnode-intro`}
+                        className={`text-[12.6px] leading-[1.6] mp-text-body ${paragraphAlignClass}`}
+                      >
+                        {normList.introText}
+                      </p>
+                    )}
+
+                    <div className="space-y-2.5">
+                      {sps.map((sp, spIdx) => {
+                        const resolvedCode =
+                          sp.code !== undefined
+                            ? sp.code.trim()
+                            : formatPointBadge(
+                                normList.subPointStyle || "alpha_lower",
+                                spIdx
+                              );
+                        const isSpCollapsed = Boolean(
+                          previewCollapsedNodes[sp.id]
+                        );
+                        const hasDetails =
+                          (Array.isArray(sp.nestedPoints) &&
+                            sp.nestedPoints.length > 0) ||
+                          Boolean(sp.extraParagraph?.trim()) ||
+                          Boolean(sp.imageUrl?.trim()) ||
+                          (Array.isArray(sp.attachedBlocks) &&
+                            sp.attachedBlocks.length > 0);
+
+                        return (
+                          <div
+                            key={sp.id || spIdx}
+                            id={`preview-node-${sp.id}`}
+                            className="space-y-1.5"
+                          >
+                            <div className="flex items-start justify-between gap-2 text-[12.5px]">
+                              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                {resolvedCode !== "" && (
+                                  <span className="font-mono font-semibold shrink-0 min-w-[18px] mp-text-orange">
+                                    {resolvedCode}
+                                  </span>
+                                )}
+                                <div
+                                  className={`min-w-0 flex-1 leading-[1.6] ${paragraphAlignClass}`}
+                                >
+                                  {sp.title && sp.title.trim() !== "" && (
+                                    <strong className="font-semibold mr-1 mp-text-main">
+                                      {sp.text?.trim()
+                                        ? `${sp.title}:`
+                                        : sp.title}
+                                    </strong>
+                                  )}
+                                  <span className="whitespace-pre-line mp-text-body">
+                                    {sp.text}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {hasDetails && (
+                                <button
+                                  type="button"
+                                  onClick={() => togglePreviewCollapse(sp.id)}
+                                  className="mp-text-muted mt-0.5 shrink-0 cursor-pointer"
+                                >
+                                  {isSpCollapsed ? (
+                                    <ChevronDown size={13} />
+                                  ) : (
+                                    <ChevronUp size={13} />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+
+                            {!isSpCollapsed && (
+                              <>
+                                {Array.isArray(sp.nestedPoints) &&
+                                  sp.nestedPoints.length > 0 && (
+                                    <div className="pl-6 space-y-1.5 pt-0.5">
+                                      {sp.nestedPoints.map((np, npIdx) => {
+                                        const npCode =
+                                          np.code !== undefined
+                                            ? np.code
+                                            : formatPointBadge(
+                                                sp.nestedPointStyle ||
+                                                  "paren_number",
+                                                npIdx
+                                              );
+                                        return (
+                                          <div
+                                            key={np.id || npIdx}
+                                            id={`preview-node-${np.id}`}
+                                            className={`flex items-start gap-2 text-[12px] leading-[1.56] mp-text-sub ${paragraphAlignClass}`}
+                                          >
+                                            {npCode !== "" && (
+                                              <span className="font-mono font-semibold mp-text-azure shrink-0">
+                                                {npCode}
+                                              </span>
+                                            )}
+                                            <div>
+                                              {np.title &&
+                                                np.title.trim() !== "" && (
+                                                  <strong className="font-semibold mr-1 mp-text-main">
+                                                    {np.text?.trim()
+                                                      ? `${np.title}:`
+                                                      : np.title}
+                                                  </strong>
+                                                )}
+                                              <span>{np.text}</span>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
+                                {sp.extraParagraph &&
+                                  sp.extraParagraph.trim() !== "" && (
+                                    <p
+                                      id={`preview-node-${sp.id}-subnode-extra`}
+                                      className={`pl-6 text-[11.5px] italic leading-[1.52] mp-text-muted ${paragraphAlignClass}`}
+                                    >
+                                      {sp.extraParagraph}
+                                    </p>
+                                  )}
+
+                                {sp.imageUrl && sp.imageUrl.trim() !== "" && (
+                                  <div
+                                    id={`preview-node-${sp.id}-subnode-img`}
+                                    className="pt-1.5"
+                                  >
+                                    <div
+                                      onClick={() =>
+                                        setZoomedImageUrl(sp.imageUrl || null)
+                                      }
+                                      className="relative cursor-zoom-in rounded-[16px] overflow-hidden mp-card-sub p-1"
+                                    >
+                                      <img
+                                        src={sp.imageUrl}
+                                        alt={sp.title || "Ilustrasi"}
+                                        className="w-full max-h-48 object-contain rounded-[12px] mx-auto"
+                                      />
+                                    </div>
+                                    {sp.imageSource &&
+                                      sp.imageSource.trim() !== "" && (
+                                        <span className="text-[10px] block mt-1 mp-text-muted">
+                                          {sp.imageSource}
+                                        </span>
+                                      )}
+                                  </div>
+                                )}
+
+                                {Array.isArray(sp.attachedBlocks) &&
+                                  sp.attachedBlocks.length > 0 && (
+                                    <div className="pt-1.5 space-y-2.5">
+                                      {sp.attachedBlocks.map((attBlk, attIdx) =>
+                                        renderPreviewBlockNode(
+                                          attBlk,
+                                          attIdx,
+                                          true
+                                        )
+                                      )}
+                                    </div>
+                                  )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {normList.listFooterNote &&
+                      normList.listFooterNote.trim() !== "" && (
+                        <p
+                          id={`preview-node-${normList.id}-subnode-footer`}
+                          className={`text-[11.5px] italic leading-[1.54] mp-text-muted pt-1 ${paragraphAlignClass}`}
+                        >
+                          {normList.listFooterNote}
+                        </p>
+                      )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+        {/* 6. KOTAK SOROTAN EDITORIAL (`callout`) — Garis Kiri 3px + Tint Adaptif */}
+        {b.type === "callout" &&
+          (() => {
+            const normCall = ensureUnifiedCalloutBlock(b);
+            const hlMeta = getHighlightTypeMeta(
+              normCall.highlightType,
+              normCall.highlightCustomLabel,
+              previewPhoneDark
+            );
+            const hasPoints =
+              Array.isArray(normCall.highlightPoints) &&
+              normCall.highlightPoints.some((p) => String(p || "").trim());
+
+            return (
+              <div
+                className={`p-3.5 rounded-r-[16px] rounded-l-[6px] ${hlMeta.bgClass} ${hlMeta.textClass} text-[12.4px] space-y-1.5`}
+              >
+                {hlMeta.badgeLabel && hlMeta.badgeLabel.trim() !== "" && (
+                  <span
+                    id={`preview-node-${b.id}-subnode-label`}
+                    className={`text-[10.5px] font-semibold uppercase tracking-wide block ${hlMeta.bulletColorClass}`}
+                  >
+                    {hlMeta.badgeLabel}
+                  </span>
+                )}
+
+                {normCall.value && normCall.value.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-body`}
+                    className={`leading-[1.6] whitespace-pre-line ${paragraphAlignClass}`}
+                  >
+                    {normCall.value}
+                  </p>
+                )}
+
+                {hasPoints && (
+                  <div className="space-y-1.5 pt-0.5">
+                    {(normCall.highlightPoints || [])
+                      .filter((ptItem) => String(ptItem || "").trim() !== "")
+                      .map((ptItem, pIdx) => {
+                        const badge = formatPointBadge(
+                          normCall.highlightPointStyle || "bullet",
+                          pIdx
+                        );
+                        return (
+                          <div
+                            key={pIdx}
+                            id={`preview-node-${b.id}-subnode-pt-${pIdx}`}
+                            className={`flex items-start gap-2 leading-[1.54] ${paragraphAlignClass}`}
+                          >
+                            {badge !== "" && (
+                              <span
+                                className={`font-mono font-semibold shrink-0 ${hlMeta.bulletColorClass}`}
+                              >
+                                {badge}
+                              </span>
+                            )}
+                            <span>{ptItem}</span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+
+                {normCall.highlightFooterText &&
+                  normCall.highlightFooterText.trim() !== "" && (
+                    <p
+                      id={`preview-node-${b.id}-subnode-footer`}
+                      className={`text-[11.2px] italic mp-text-sub leading-[1.5] pt-0.5 ${paragraphAlignClass}`}
+                    >
+                      {normCall.highlightFooterText}
+                    </p>
+                  )}
+              </div>
+            );
+          })()}
+
+        {/* 7. GAMBAR & INFOGRAFIS (`figure`) — Bersih Tanpa Bingkai Berat */}
+        {b.type === "figure" && (b.imageUrl?.trim() || isActivelyFocused) && (
+          <div
+            className={
+              isInsideContainer
+                ? "space-y-2"
+                : "rounded-[24px] p-4 mp-card space-y-2"
+            }
+          >
+            {b.title && b.title.trim() !== "" && (
+              <h4
+                id={`preview-node-${b.id}-subnode-title`}
+                className="font-semibold text-[13px] mp-text-main"
+              >
+                {b.title}
+              </h4>
+            )}
+            {b.imageUrl ? (
+              <div
+                onClick={() => setZoomedImageUrl(b.imageUrl || null)}
+                className="relative rounded-[18px] overflow-hidden mp-card-sub cursor-zoom-in"
+              >
+                <img
+                  src={b.imageUrl}
+                  alt={b.title || "Infografis"}
+                  className="w-full max-h-64 object-contain mx-auto"
+                />
+                <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-[8px] bg-black/65 text-white text-[9.5px] font-medium flex items-center gap-1">
+                  <Maximize2 size={9} /> Perbesar
+                </span>
+              </div>
+            ) : (
+              <div className="py-5 text-center text-xs rounded-[16px] mp-card-sub mp-text-muted">
+                Unggah gambar dari komputer Anda...
+              </div>
+            )}
+            {(b.caption?.trim() || b.imageSource?.trim()) && (
+              <div
+                id={`preview-node-${b.id}-subnode-caption`}
+                className="flex flex-wrap items-center justify-between gap-1 px-0.5"
+              >
+                {b.caption && b.caption.trim() !== "" && (
+                  <span className="text-[11px] italic mp-text-sub">
+                    {b.caption}
+                  </span>
+                )}
+                {b.imageSource && b.imageSource.trim() !== "" && (
+                  <span className="text-[10px] mp-text-muted">
+                    {b.imageSource}
+                  </span>
+                )}
+              </div>
+            )}
+            {b.conclusionText && b.conclusionText.trim() !== "" && (
+              <p
+                id={`preview-node-${b.id}-subnode-conclusion`}
+                className={`text-[12.2px] leading-[1.58] mp-text-body ${paragraphAlignClass}`}
+              >
+                {b.conclusionText}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* 8. TABEL DATA & NORMA (`table`) — Header Adaptif Light/Dark */}
+        {b.type === "table" && (
+          <div
+            className={
+              isInsideContainer
+                ? "space-y-2"
+                : "rounded-[24px] p-4.5 mp-card space-y-2.5"
+            }
+          >
+            {isInsideContainer ? (
+              (b.tableTitle?.trim() ||
+                b.title?.trim() ||
+                (b.hasCategoryFilter && (b.tableVariants?.length || 0) > 1)) && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {(b.tableTitle?.trim() || b.title?.trim()) && (
+                    <h4 className="font-semibold text-[13px] mp-text-main">
+                      {b.tableTitle || b.title}
+                    </h4>
+                  )}
+                  {b.hasCategoryFilter && (b.tableVariants?.length || 0) > 1 && (
+                    <div className="flex items-center gap-1 p-0.5 rounded-full mp-card-sub">
+                      {b.tableVariants?.map((v, vIdx) => {
+                        const active =
+                          (previewSelectedVariant[b.id] || 0) === vIdx;
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() =>
+                              setPreviewSelectedVariant({
+                                ...previewSelectedVariant,
+                                [b.id]: vIdx,
+                              })
+                            }
+                            className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold cursor-pointer ${
+                              active ? "mp-pill-orange" : "mp-text-sub"
+                            }`}
+                          >
+                            {v.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            ) : (
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode,
+                b.tableTitle || b.title,
+                isNodeCollapsed,
+                "orange",
+                b.hasCategoryFilter && (b.tableVariants?.length || 0) > 1 ? (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex items-center gap-1 p-0.5 rounded-full mp-card-sub"
+                  >
+                    {b.tableVariants?.map((v, vIdx) => {
+                      const active =
+                        (previewSelectedVariant[b.id] || 0) === vIdx;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() =>
+                            setPreviewSelectedVariant({
+                              ...previewSelectedVariant,
+                              [b.id]: vIdx,
+                            })
+                          }
+                          className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-semibold cursor-pointer ${
+                            active ? "mp-pill-orange" : "mp-text-sub"
+                          }`}
+                        >
+                          {v.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null
+              )
+            )}
+
+            {(!isNodeCollapsed || isInsideContainer) &&
+              (() => {
+                const activeVar =
+                  b.tableVariants?.[previewSelectedVariant[b.id] || 0] ||
+                  b.tableVariants?.[0];
+                if (!activeVar) return null;
+                return (
+                  <>
+                    <div className="mp-table-shell">
+                      <div className="overflow-x-auto no-scrollbar">
+                        <table className="w-full text-left border-collapse text-[11.5px]">
+                          <thead>
+                            <tr
+                              id={`preview-node-${b.id}-subnode-headers`}
+                              className="mp-table-head"
+                            >
+                              {activeVar.headers.map((h, hIdx) => (
+                                <th
+                                  key={hIdx}
+                                  className="py-2.5 px-3 font-semibold whitespace-nowrap"
+                                >
+                                  {h}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="mp-divide-y">
+                            {activeVar.rows.map((r, rIdx) => (
+                              <tr
+                                key={rIdx}
+                                id={`preview-node-${b.id}-subnode-row-${rIdx}`}
+                                className="mp-table-row"
+                              >
+                                {r.map((c, cIdx) => (
+                                  <td
+                                    key={cIdx}
+                                    className={`py-2 px-3 align-top leading-snug ${
+                                      cIdx === 0
+                                        ? "font-semibold mp-text-main"
+                                        : "mp-text-body"
+                                    }`}
+                                  >
+                                    {c}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {(activeVar.summaryText?.trim() ||
+                        activeVar.summaryBadge?.trim()) && (
+                        <div
+                          id={`preview-node-${b.id}-subnode-summary`}
+                          className="px-3 py-2 mp-divider-t flex items-center justify-between gap-2 text-[11px] mp-card-sub"
+                        >
+                          <span className="font-medium mp-text-main">
+                            {activeVar.summaryText}
+                          </span>
+                          {activeVar.summaryBadge &&
+                            activeVar.summaryBadge.trim() !== "" && (
+                              <span className="px-2 py-0.5 font-mono text-[9.5px] font-semibold shrink-0 mp-tag-orange">
+                                {activeVar.summaryBadge}
+                              </span>
+                            )}
+                        </div>
+                      )}
+                    </div>
+
+                    {b.tableSource && b.tableSource.trim() !== "" && (
+                      <span
+                        id={`preview-node-${b.id}-subnode-source`}
+                        className="text-[10px] block mp-text-muted"
+                      >
+                        {b.tableSource}
+                      </span>
+                    )}
+                  </>
+                );
+              })()}
+          </div>
+        )}
+
+        {/* 9. RUMUS & KALKULATOR OTOMATIS (`formula`) — Adaptif Light/Dark */}
+        {b.type === "formula" && (
+          <div
+            className={
+              isInsideContainer
+                ? "p-3.5 rounded-[18px] mp-card-sub space-y-2.5"
+                : "rounded-[24px] p-4.5 mp-card space-y-3"
+            }
+          >
+            {isInsideContainer ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold mp-text-azure">
+                  {b.title || b.overline || "Rumus & Perhitungan"}
+                </span>
+                {b.formulaCategoryBadge?.trim() && (
+                  <span className="px-2 py-0.5 text-[9.5px] font-semibold mp-tag-orange">
+                    {b.formulaCategoryBadge}
+                  </span>
+                )}
+              </div>
+            ) : (
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode,
+                b.title || b.overline || "Rumus & Perhitungan",
+                isNodeCollapsed,
+                "azure",
+                b.formulaCategoryBadge?.trim() ? (
+                  <span className="px-2 py-0.5 text-[9.5px] font-semibold mp-tag-orange">
+                    {b.formulaCategoryBadge}
+                  </span>
+                ) : null
+              )
+            )}
+
+            {(!isNodeCollapsed || isInsideContainer) && (
+              <>
+                {b.formulaMode === "imt_calc" ? (
+                  (() => {
+                    const w = parseFloat(simImtWeight) || 0;
+                    const hCm = parseFloat(simImtHeight) || 0;
+                    const hM = hCm / 100;
+                    const imtVal =
+                      w > 0 && hM > 0 ? Number((w / (hM * hM)).toFixed(1)) : 0;
+                    const imtCat =
+                      imtVal === 0
+                        ? "Isi BB & TB"
+                        : imtVal < 17
+                        ? "Sangat Kurus"
+                        : imtVal < 18.5
+                        ? "Kurus"
+                        : imtVal <= 24.9
+                        ? "Normal"
+                        : imtVal <= 29.9
+                        ? "Overweight"
+                        : "Obesitas";
+
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div className="p-2.5 rounded-[14px] mp-card">
+                            <label className="text-[10px] block mp-text-muted">
+                              Berat (kg)
+                            </label>
+                            <input
+                              type="number"
+                              value={simImtWeight}
+                              onChange={(e) => setSimImtWeight(e.target.value)}
+                              className="w-full bg-transparent font-mono font-semibold text-sm outline-none mp-text-main"
+                            />
+                          </div>
+                          <div className="p-2.5 rounded-[14px] mp-card">
+                            <label className="text-[10px] block mp-text-muted">
+                              Tinggi (cm)
+                            </label>
+                            <input
+                              type="number"
+                              value={simImtHeight}
+                              onChange={(e) => setSimImtHeight(e.target.value)}
+                              className="w-full bg-transparent font-mono font-semibold text-sm outline-none mp-text-main"
+                            />
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-[16px] flex items-center justify-between gap-2 mp-tag-orange">
+                          <div>
+                            <span className="text-[10px] mp-text-sub block">
+                              Hasil Simulasi IMT
+                            </span>
+                            <span className="font-mono font-semibold text-xl tracking-tight mp-text-main">
+                              {imtVal > 0 ? `${imtVal} kg/m²` : "—"}
+                            </span>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-[10px] mp-pill-orange text-[10px] font-semibold">
+                            {imtCat}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : b.formulaMode === "tkji_calc" ? (
+                  (() => {
+                    const totalScore = simTkjiScores.reduce((a, c) => a + c, 0);
+                    const tkjiPred =
+                      totalScore >= 22
+                        ? "Baik Sekali"
+                        : totalScore >= 18
+                        ? "Baik"
+                        : totalScore >= 14
+                        ? "Sedang"
+                        : totalScore >= 10
+                        ? "Kurang"
+                        : "Kurang Sekali";
+                    const labels = [
+                      "Lari 60m",
+                      "Gantung",
+                      "Sit-Up",
+                      "Loncat Tegak",
+                      "Lari Jauh",
+                    ];
+
+                    return (
+                      <div className="space-y-2">
+                        {labels.map((lbl, pIdx) => (
+                          <div
+                            key={lbl}
+                            className="flex items-center gap-2 text-[11px]"
+                          >
+                            <span className="w-20 font-medium truncate mp-text-sub">
+                              {lbl}
+                            </span>
+                            <div className="grid grid-cols-5 gap-1.5 flex-1">
+                              {[1, 2, 3, 4, 5].map((val) => {
+                                const active = simTkjiScores[pIdx] === val;
+                                return (
+                                  <button
+                                    key={val}
+                                    type="button"
+                                    onClick={() => {
+                                      const next = [...simTkjiScores];
+                                      next[pIdx] = val;
+                                      setSimTkjiScores(next);
+                                    }}
+                                    className={`h-7 rounded-[10px] font-mono text-[11px] font-semibold cursor-pointer ${
+                                      active
+                                        ? "mp-pill-orange"
+                                        : "mp-card mp-text-sub"
+                                    }`}
+                                  >
+                                    {val}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                        <div className="p-3 rounded-[16px] flex items-center justify-between gap-2 mt-1 mp-tag-orange">
+                          <div>
+                            <span className="text-[10px] mp-text-sub block">
+                              Total Skor Simulasi
+                            </span>
+                            <span className="font-mono font-semibold text-xl tracking-tight mp-text-main">
+                              {totalScore} / 25
+                            </span>
+                          </div>
+                          <span className="px-2.5 py-1 rounded-[10px] mp-pill-orange text-[10px] font-semibold">
+                            {tkjiPred}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : (
+                  <div
+                    id={`preview-node-${b.id}-subnode-expr`}
+                    className="p-3.5 rounded-[14px] flex items-center justify-center text-center overflow-x-auto mp-card"
+                  >
+                    {b.formulaMode === "linear" ? (
+                      <span className="font-mono font-semibold text-[12.5px] mp-text-orange">
+                        {b.formulaLinearExpr}
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-2 font-mono text-[12px]">
+                        {b.formulaLeft && b.formulaLeft.trim() !== "" && (
+                          <span className="font-semibold mp-text-orange">
+                            {b.formulaLeft} =
+                          </span>
+                        )}
+                        <div className="inline-flex flex-col items-center">
+                          <span className="mp-divider-b px-2 pb-0.5 font-medium mp-text-main">
+                            {b.formulaNumerator}
+                          </span>
+                          <span className="px-2 pt-0.5 font-medium mp-text-azure">
+                            {b.formulaDenominator}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {Array.isArray(b.formulaSteps) &&
+                  b.formulaSteps.some((st) => st.expression?.trim()) && (
+                    <div className="space-y-1.5">
+                      {b.formulaCaseTitle &&
+                        b.formulaCaseTitle.trim() !== "" && (
+                          <span
+                            id={`preview-node-${b.id}-subnode-casetitle`}
+                            className="text-[11px] font-semibold block mp-text-orange"
+                          >
+                            {b.formulaCaseTitle}
+                          </span>
+                        )}
+                      <div className="mp-divide-y">
+                        {b.formulaSteps
+                          .filter((st) => st.expression?.trim())
+                          .map((step, stIdx) => (
+                            <div
+                              key={stIdx}
+                              id={`preview-node-${b.id}-subnode-step-${stIdx}`}
+                              className="py-1.5 flex items-center justify-between gap-2 text-[11.5px]"
+                            >
+                              <span className="mp-text-sub">{step.label}</span>
+                              <span className="font-mono font-semibold mp-text-main">
+                                {step.expression}
+                              </span>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                {b.formulaResult && b.formulaResult.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-result`}
+                    className="px-3 py-2 rounded-[12px] flex items-center justify-between text-[11.8px] mp-tag-orange"
+                  >
+                    <span className="font-medium mp-text-main">
+                      {b.formulaResultLabel ?? "Hasil Akhir:"}
+                    </span>
+                    <span className="font-mono font-bold mp-text-orange">
+                      {b.formulaResult}
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* 10. PANDUAN GERAKAN & PROSEDUR TES TKJI (`procedure`) */}
+        {b.type === "procedure" && (
+          <div
+            className={
+              isInsideContainer
+                ? idx > 0
+                  ? "pt-3.5 mp-divider-t space-y-2.5"
+                  : "space-y-2.5"
+                : "rounded-[24px] p-4.5 mp-card space-y-3"
+            }
+          >
+            {isInsideContainer ? (
+              <button
+                type="button"
+                onClick={() => togglePreviewCollapse(b.id)}
+                className="w-full text-left flex items-start justify-between gap-2 cursor-pointer"
+              >
+                <h4 className="font-semibold text-[13.5px] leading-snug mp-text-main flex-1">
+                  {(b.headingCode || b.procCode)?.trim() && (
+                    <span className="font-mono mp-text-azure mr-1.5">
+                      {(b.headingCode || b.procCode)?.trim()}.
+                    </span>
+                  )}
+                  {b.title}
+                </h4>
+                <span className="mp-text-muted mt-0.5 shrink-0">
+                  {isNodeCollapsed ? (
+                    <ChevronDown size={14} />
+                  ) : (
+                    <ChevronUp size={14} />
+                  )}
+                </span>
+              </button>
+            ) : (
+              renderChapterCardHeader(
+                b.id,
+                b.headingCode || b.procCode,
+                b.title,
+                isNodeCollapsed,
+                "azure"
+              )
+            )}
+
+            {!isNodeCollapsed && (
+              <div className="space-y-2.5">
+                {b.imageUrl && b.imageUrl.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-img`}
+                    className="space-y-1"
+                  >
+                    <div
+                      onClick={() => setZoomedImageUrl(b.imageUrl || null)}
+                      className="relative cursor-zoom-in rounded-[18px] overflow-hidden mp-card-sub"
+                    >
+                      <img
+                        src={b.imageUrl}
+                        alt={b.title || "Prosedur"}
+                        className="w-full max-h-56 object-contain mx-auto"
+                      />
+                    </div>
+                    {b.imageSource && b.imageSource.trim() !== "" && (
+                      <span className="text-[10px] block mp-text-muted">
+                        {b.imageSource}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {b.procPurpose && b.procPurpose.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-purpose`}
+                    className={`text-[12.4px] leading-[1.6] mp-text-body ${paragraphAlignClass}`}
+                  >
+                    {b.procPurposeLabel?.trim() && (
+                      <strong className="font-semibold mp-text-main mr-1">
+                        {b.procPurposeLabel.replace(/:$/, "")}:
+                      </strong>
+                    )}
+                    {b.procPurpose}
+                  </p>
+                )}
+
+                {b.procTools && b.procTools.trim() !== "" && (
+                  <p
+                    id={`preview-node-${b.id}-subnode-tools`}
+                    className={`text-[12.4px] leading-[1.6] mp-text-body ${paragraphAlignClass}`}
+                  >
+                    {b.procToolsLabel?.trim() && (
+                      <strong className="font-semibold mp-text-main mr-1">
+                        {b.procToolsLabel.replace(/:$/, "")}:
+                      </strong>
+                    )}
+                    {b.procTools}
+                  </p>
+                )}
+
+                {(b.procSteps || []).some((s) =>
+                  String(s.label || s.text || "").trim()
+                ) && (
+                  <div className="space-y-2 pt-1">
+                    {b.procStepsHeader && b.procStepsHeader.trim() !== "" && (
+                      <span
+                        id={`preview-node-${b.id}-subnode-stepsheader`}
+                        className="text-[11px] font-semibold uppercase tracking-wide block mp-text-orange"
+                      >
+                        {b.procStepsHeader}
+                      </span>
+                    )}
+                    {(b.procSteps || [])
+                      .filter(
+                        (s) => String(s.label || s.text || "").trim() !== ""
+                      )
+                      .map((st, sIdx) => (
+                        <div
+                          key={sIdx}
+                          id={`preview-node-${b.id}-subnode-step-${sIdx}`}
+                          className={`text-[12.4px] leading-[1.58] ${paragraphAlignClass}`}
+                        >
+                          {st.label?.trim() && (
+                            <strong className="font-semibold mp-text-main mr-1">
+                              {st.label.replace(/:$/, "")}:
+                            </strong>
+                          )}
+                          <span className="mp-text-body">{st.text}</span>
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                {b.procMistakes && b.procMistakes.trim() !== "" && (
+                  <div
+                    id={`preview-node-${b.id}-subnode-mistakes`}
+                    className="p-3 rounded-r-[14px] rounded-l-[6px] mp-callout-peringatan text-[12px]"
+                  >
+                    {b.procMistakesLabel?.trim() && (
+                      <span className="text-[10px] font-semibold uppercase text-[#E11D48] block">

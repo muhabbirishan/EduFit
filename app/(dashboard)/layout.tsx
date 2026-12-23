@@ -16,34 +16,67 @@ export default function DashboardLayout({
   const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
 
   useEffect(() => {
-    const checkAuth = async () => {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) {
-        router.replace("/login");
-        return;
-      }
+    let active = true;
 
-      const { data: profile } = await supabase
-        .from("user_profiles")
-        .select("role")
-        .eq("id", session.user.id)
-        .single();
+    const verifyAdminAccess = async () => {
+      try {
+        const {
+          data: { user },
+          error: userError,
+        } = await supabase.auth.getUser();
 
-      if (!profile) {
-        await supabase.auth.signOut();
-        router.replace("/login");
-      } else if (profile.role === "guru") {
-        router.replace("/guru");
-      } else if (profile.role !== "admin") {
-        await supabase.auth.signOut();
-        router.replace("/login");
-      } else {
+        if (!active) return;
+
+        if (userError || !user) {
+          router.replace("/login");
+          return;
+        }
+
+        const { data: profile, error: profileError } = await supabase
+          .from("user_profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (!active) return;
+
+        const role = String(profile?.role ?? "")
+          .trim()
+          .toLowerCase();
+
+        if (profileError || role !== "admin") {
+          await supabase.auth.signOut();
+          if (active) {
+            setIsAllowed(false);
+            router.replace("/login");
+          }
+          return;
+        }
+
         setIsAllowed(true);
+      } catch {
+        if (active) {
+          setIsAllowed(false);
+          router.replace("/login");
+        }
       }
     };
-    checkAuth();
+
+    verifyAdminAccess();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT" && active) {
+        setIsAllowed(false);
+        router.replace("/login");
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [router]);
 
   if (!isAllowed) {

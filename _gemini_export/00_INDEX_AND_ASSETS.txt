@@ -1,0 +1,154 @@
+=== PROJECT EXPORT SUMMARY ===
+Root: D:\Purwanto\edufit-web
+Total Source Files Bundled: 63
+Total Code TXT Parts: 24
+
+=== BUNDLE MAPPING ===
+[01_code_bundle.txt] (24.6 KB | 8 file)
+  - package.json
+  - next.config.ts
+  - tsconfig.json
+  - eslint.config.mjs
+  - AGENTS.md
+  - README.md
+  - .gitignore
+  - lib\edufitRules.ts
+
+[02_code_bundle.txt] (74.5 KB | 1 file)
+  - lib\materiDocxParser.ts
+
+[03_code_bundle.txt] (19.8 KB | 1 file)
+  - lib\materiPdfParser.ts
+
+[04_code_bundle.txt] (47.9 KB | 1 file)
+  - lib\materiWordReformatter.ts
+
+[05_code_bundle.txt] (18.6 KB | 13 file)
+  - lib\serverAuth.ts
+  - lib\supabase.ts
+  - app\(dashboard)\admin\arsip\page.tsx
+  - app\(dashboard)\admin\evaluasi\page.tsx
+  - app\(dashboard)\admin\institusi\page.tsx
+  - app\(dashboard)\admin\instrumen\page.tsx
+  - app\(dashboard)\admin\materi\page.tsx
+  - app\(dashboard)\admin\page.tsx
+  - app\(dashboard)\admin\praktik\page.tsx
+  - app\(dashboard)\admin\program\page.tsx
+  - app\(dashboard)\layout.tsx
+  - app\api\create-teacher\route.ts
+  - app\edufit-meridian.css
+
+[06_code_bundle.txt] (33.7 KB | 1 file)
+  - app\globals.css
+
+[07_code_bundle.txt] (2.6 KB | 4 file)
+  - app\layout.tsx
+  - app\login\page.tsx
+  - app\page.tsx
+  - app\providers.tsx
+
+[08_code_bundle.txt] (119.6 KB | 1 file)
+  - components\admin\AdminDashboard.tsx
+
+[09_code_bundle.txt] (1.4 KB | 1 file)
+  - components\admin\adminShared.ts
+
+[10_code_bundle.txt] (106.9 KB | 1 file)
+  - components\admin\arsip\ArsipPage.tsx
+
+[11_code_bundle.txt] (116.1 KB | 1 file)
+  - components\admin\evaluasi\EvaluasiPage.tsx
+
+[12_code_bundle.txt] (87.3 KB | 1 file)
+  - components\admin\institusi\InstitusiPage.tsx
+
+[13_code_bundle.txt] (66 KB | 1 file)
+  - components\admin\instrumen\InstrumenPage.tsx
+
+[14_code_bundle.txt] (49.4 KB | 1 file)
+  - components\admin\materi\DocumentImportModal.tsx
+
+[15_code_bundle.txt] (430.7 KB | 1 file)
+  - components\admin\materi\MateriPage.tsx
+
+[16_code_bundle.txt] (69 KB | 1 file)
+  - components\admin\praktik\PraktikPage.tsx
+
+[17_code_bundle.txt] (137.1 KB | 1 file)
+  - components\admin\program\ProgramPage.tsx
+
+[18_code_bundle.txt] (10.5 KB | 1 file)
+  - components\auth\LoginPage.tsx
+
+[19_code_bundle.txt] (28.8 KB | 2 file)
+  - components\dashboard\Sidebar.tsx
+  - components\landing\AnalyticsJourneySection.tsx
+
+[20_code_bundle.txt] (30 KB | 7 file)
+  - components\landing\AppScreensCarouselSection.tsx
+  - components\landing\AppScreensShowcase.tsx
+  - components\landing\ConfidenceBentoSection.tsx
+  - components\landing\DownloadCtaSection.tsx
+  - components\landing\EduFitLogo.tsx
+  - components\landing\ExpandingPillarsDeck.tsx
+  - components\landing\HeroEditorialSection.tsx
+
+[21_code_bundle.txt] (28.8 KB | 3 file)
+  - components\landing\HeroNotchSection.tsx
+  - components\landing\landing.css
+  - components\landing\landingData.ts
+
+[22_code_bundle.txt] (31.5 KB | 8 file)
+  - components\landing\LandingFooter.tsx
+  - components\landing\LandingHeader.tsx
+  - components\landing\LandingPage.tsx
+  - components\landing\MensSanaManifestoSection.tsx
+  - components\landing\ProgramTracksSection.tsx
+  - components\landing\ShowcaseSplitSection.tsx
+  - components\landing\SmartImage.tsx
+  - components\landing\TeamSection.tsx
+
+[23_code_bundle.txt] (28 KB | 2 file)
+  - components\landing\WelcomeMosaicSection.tsx
+  - components\shared\DynamicIsland.tsx
+
+[24_code_bundle.txt] (16.3 KB | 1 file)
+  - components\shared\SplitBenchmarkBoard.tsx
+
+=== PUBLIC ASSETS LIST ===
+  - public\app-arm64-v8a-release.apk (41214.3 KB)
+  - public\file.svg (0.4 KB)
+  - public\globe.svg (1 KB)
+  - public\images\about-1.jpg (958.9 KB)
+  - public\images\about-main.jpg (958.9 KB)
+  - public\images\admin-mentor-portrait.jpg (173.6 KB)
+  - public\images\algo-backdrop.jpg (770.5 KB)
+  - public\images\algo-backdrop1.jpg (949.9 KB)
+  - public\images\avatar-1.jpg (323.4 KB)
+  - public\images\avatar-2.jpg (1539.2 KB)
+  - public\images\big blck logo edufit.png (26.2 KB)
+  - public\images\big white logo edufit.png (27.4 KB)
+  - public\images\card-1.jpg (388.9 KB)
+  - public\images\card-2.jpg (814.4 KB)
+  - public\images\card-3.jpg (935.3 KB)
+  - public\images\device-macbook-m1.png (93.7 KB)
+  - public\images\e.png (23.5 KB)
+  - public\images\fasilitas-1.jpg (958.9 KB)
+  - public\images\fasilitas-2.jpg (958.9 KB)
+  - public\images\fasilitas-3.jpg (958.9 KB)
+  - public\images\hero-bg.jpg (1206.7 KB)
+  - public\images\intro-card.jpg (1196.1 KB)
+  - public\images\logo edufit.zip (101.8 KB)
+  - public\images\logo.png (31.6 KB)
+  - public\images\logo-hitam.png (31.6 KB)
+  - public\images\logo-putih.png (61.3 KB)
+  - public\images\mid blck logo.png (23.9 KB)
+  - public\images\mid white logo.png (23.5 KB)
+  - public\images\motivate-bg.jpg (863.4 KB)
+  - public\images\onboarding.png (1206.7 KB)
+  - public\images\profile.png (1876.8 KB)
+  - public\images\video_thumb.png (1798.2 KB)
+  - public\images\workout_bg.png (1685 KB)
+  - public\next.svg (1.3 KB)
+  - public\vercel.svg (0.1 KB)
+  - public\window.svg (0.4 KB)

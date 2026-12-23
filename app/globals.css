@@ -3,69 +3,69 @@
 
 @theme {
   /* ========================================================================
-     1. PALET DASAR EDUFIT
+     1. PALET DASAR EDUFIT (SELARAS LANDING PAGE RALLYO CLUB)
      ======================================================================== */
-  --color-primary: #232325;
+  --color-primary: #111111;
   --color-on-primary: #ffffff;
-  --color-primary-container: #2c2c2e;
-  --color-on-primary-container: #f5f3ef;
-  --color-secondary: #eab308;
-  --color-on-secondary: #1c1b18;
-  --color-secondary-container: #f8d568;
-  --color-on-secondary-container: #422006;
-  --color-secondary-fixed: #fef08a;
-  --color-secondary-fixed-dim: #f8d568;
-  --color-on-secondary-fixed: #1c1917;
-  --color-tertiary: #232325;
+  --color-primary-container: #262626;
+  --color-on-primary-container: #f4f4f3;
+  --color-secondary: #2c705c;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #e6f0ec;
+  --color-on-secondary-container: #1e5243;
+  --color-secondary-fixed: #e6f0ec;
+  --color-secondary-fixed-dim: #c9e0d7;
+  --color-on-secondary-fixed: #111111;
+  --color-tertiary: #c76d45;
   --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #323236;
-  --color-on-tertiary-container: #e5e5e7;
-  --color-tertiary-fixed: #f5f5f4;
-  --color-background: #f4f2ed;
-  --color-on-background: #1c1b18;
-  --color-surface: #fbfaf7;
-  --color-on-surface: #1c1b18;
-  --color-surface-variant: #eae6dd;
-  --color-on-surface-variant: #57534e;
+  --color-tertiary-container: #f9f1ec;
+  --color-on-tertiary-container: #7d3a1e;
+  --color-tertiary-fixed: #f4f4f3;
+  --color-background: #e8e8e6;
+  --color-on-background: #111111;
+  --color-surface: #ffffff;
+  --color-on-surface: #111111;
+  --color-surface-variant: #f4f4f3;
+  --color-on-surface-variant: #5a5d5e;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f7f5f0;
-  --color-surface-container-high: #ece8df;
-  --color-outline: #78716c;
-  --color-outline-variant: #d6d3cd;
+  --color-surface-container-low: #f4f4f3;
+  --color-surface-container-high: #ecece9;
+  --color-outline: #5a5d5e;
+  --color-outline-variant: #dcdcd9;
 
   /* TOKEN WARNA INTI */
-  --color-finora-sand: #e6e1d6;
-  --color-finora-cream: #f5f2eb;
-  --color-finora-subtle: #ebe7de;
-  --color-forest-ultra: #161618;
-  --color-forest-deep: #1e1e20;
-  --color-forest-primary: #232325;
-  --color-forest-card: #28282b;
-  --color-gold-accent: #f8d568;
-  --color-gold-bright: #facc15;
-  --color-gold-dark: #d99b26;
-  --color-emerald-verde: #10b981;
-  --color-orange-terra: #ea580c;
-  --color-ink-dark: #1c1b18;
-  --color-ink-muted: #78716c;
-  --color-ink-light: #fafaf9;
+  --color-finora-sand: #e8e8e6;
+  --color-finora-cream: #f4f4f3;
+  --color-finora-subtle: #ecece9;
+  --color-forest-ultra: #0a0a0a;
+  --color-forest-deep: #111111;
+  --color-forest-primary: #181918;
+  --color-forest-card: #1f201f;
+  --color-gold-accent: #c76d45;
+  --color-gold-bright: #f17c42;
+  --color-gold-dark: #b35c36;
+  --color-emerald-verde: #2c705c;
+  --color-orange-terra: #c76d45;
+  --color-ink-dark: #111111;
+  --color-ink-muted: #5a5d5e;
+  --color-ink-light: #f4f4f3;
 
-  /* KUNCI FONT TUNGGAL SERAGAM (--font-poppins) */
-  --font-jakarta: var(--font-poppins), sans-serif;
-  --font-bebas: var(--font-poppins), sans-serif;
-  --font-sans: var(--font-poppins), sans-serif;
-  --font-mono: var(--font-poppins), sans-serif;
+  /* TIPOGRAFI NEO-GROTESQUE SERAGAM LANDING PAGE (--font-dm-sans) */
+  --font-jakarta: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-bebas: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-sans: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-mono: var(--font-dm-sans), var(--font-poppins), sans-serif;
 
-  --font-headline-xl: var(--font-poppins), sans-serif;
-  --font-headline-lg: var(--font-poppins), sans-serif;
-  --font-headline-md: var(--font-poppins), sans-serif;
-  --font-headline-sm: var(--font-poppins), sans-serif;
-  --font-body-lg: var(--font-poppins), sans-serif;
-  --font-body-md: var(--font-poppins), sans-serif;
-  --font-body-sm: var(--font-poppins), sans-serif;
-  --font-label-lg: var(--font-poppins), sans-serif;
-  --font-label-md: var(--font-poppins), sans-serif;
-  --font-label-caps: var(--font-poppins), sans-serif;
+  --font-headline-xl: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-headline-lg: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-headline-md: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-headline-sm: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-body-lg: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-body-md: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-body-sm: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-label-lg: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-label-md: var(--font-dm-sans), var(--font-poppins), sans-serif;
+  --font-label-caps: var(--font-dm-sans), var(--font-poppins), sans-serif;
 
   /* SPACING KUSTOM EDUFIT */
   --spacing-margin-mobile: 1.25rem;
@@ -78,34 +78,16 @@
   --spacing-gutter: 1.5rem;
 }
 
-@keyframes edufitBorderPulse {
-  0%,
-  100% {
-    box-shadow: inset 4px 0 0 0 rgba(234, 88, 12, 0.95);
-  }
-  50% {
-    box-shadow: inset 4px 0 0 0 rgba(251, 146, 60, 0.45);
-  }
-}
-
-@keyframes edufitMarqueeLeft {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 @keyframes edufitSpotlightPulse {
   0%,
   100% {
     box-shadow: 0 0 0 2px var(--role-accent-solid),
-      0 0 0 6px rgba(234, 88, 12, 0.22);
+      0 0 0 6px rgba(44, 112, 92, 0.24);
   }
+
   50% {
     box-shadow: 0 0 0 2px var(--role-accent-solid),
-      0 0 0 10px rgba(234, 88, 12, 0.08);
+      0 0 0 10px rgba(44, 112, 92, 0.08);
   }
 }
 
@@ -115,237 +97,243 @@
   }
 
   /* ========================================================================
-     1A. TOKEN SEMANTIK COLORFUL GLOBAL + TEMA DEFAULT & RUANG GURU (LIGHT MODE)
-     Tema utama Guru: Vibrant Solar Orange (#ea580c) dipadu palet colorful
-     (Emerald, Sky, Amber, Rose, Violet, Teal, Indigo)
+     1A. TOKEN SEMANTIK GLOBAL & TEMA ADMIN LIGHT MODE
+         (STONE #E8E8E6 × SOFT #F4F4F3 × MATTE #111111 × FOREST TEAL #2C705C × TERRACOTTA #C76D45)
      ======================================================================== */
   :root,
-  .edufit-guru-theme {
-    --bg-dashboard: #f5f3ee;
+  .edufit-admin-theme {
+    --edufit-sidebar-offset: 0px;
+    --bg-dashboard: #e8e8e6;
     --card-surface: #ffffff;
-    --text-main: #141518;
-    --text-muted: #5c626d;
-    --border-color: rgba(20, 21, 24, 0.08);
+    --text-main: #111111;
+    --text-muted: #5a5d5e;
+    --border-color: rgba(17, 17, 17, 0.085);
+    --sidebar-bg: #111111;
+    --sidebar-icon: #a1a4a5;
+    --sidebar-icon-active: #2c705c;
 
-    --ref-canvas-bg: #f5f3ee;
+    --ref-canvas-bg: #e8e8e6;
     --ref-canvas-gradient: none;
 
     --ref-card-bg: rgba(255, 255, 255, 0.98);
     --ref-card-solid: #ffffff;
-    --ref-card-secondary: #f3f4f7;
-    --ref-card-subtle: #eff1f5;
-    --ref-border: rgba(20, 21, 24, 0.085);
-    --ref-border-strong: rgba(20, 21, 24, 0.16);
-    --ref-card-border: rgba(20, 21, 24, 0.08);
-    --ref-card-border-strong: rgba(234, 88, 12, 0.3);
-    --ref-card-shadow: 0 8px 24px -8px rgba(20, 21, 24, 0.065);
+    --ref-card-secondary: #f4f4f3;
+    --ref-card-subtle: #ecece9;
+    --ref-border: rgba(17, 17, 17, 0.085);
+    --ref-border-strong: rgba(17, 17, 17, 0.16);
+    --ref-card-border: rgba(17, 17, 17, 0.075);
+    --ref-card-border-strong: rgba(44, 112, 92, 0.3);
+    --ref-card-shadow: 0 8px 24px -10px rgba(17, 17, 17, 0.06);
 
-    --ref-nav-shell: rgba(255, 255, 255, 0.94);
-    --ref-nav-active-bg: #18191d;
+    --ref-nav-shell: rgba(244, 244, 243, 0.94);
+    --ref-nav-active-bg: #111111;
     --ref-nav-active-text: #ffffff;
-    --ref-nav-idle-text: #565d67;
+    --ref-nav-idle-text: #5a5d5e;
 
-    --ref-text: #141518;
-    --ref-text-primary: #141518;
-    --ref-text-secondary: #3b4048;
-    --ref-text-muted: #5c626d;
+    --ref-text: #111111;
+    --ref-text-primary: #111111;
+    --ref-text-secondary: #2b2d2e;
+    --ref-text-muted: #5a5d5e;
 
-    /* AKSEN UTAMA GURU: VIBRANT ORANGE */
-    --role-accent: #ea580c;
-    --role-accent-solid: #ea580c;
+    /* AKSEN UTAMA ADMIN: FOREST TEAL × MATTE BLACK × TERRACOTTA */
+    --role-accent: #2c705c;
+    --role-accent-solid: #2c705c;
     --role-accent-on-solid: #ffffff;
-    --role-accent-border: rgba(234, 88, 12, 0.28);
-    --role-accent-soft: #fff2e8;
-    --role-accent-soft-text: #c2410c;
-    --role-panel-bg: #18191d;
-    --role-panel-text: #f8f9fa;
-    --role-panel-accent: #fb923c;
-    --role-nav-active-bg: #18191d;
+    --role-accent-border: rgba(44, 112, 92, 0.28);
+    --role-accent-soft: #e6f0ec;
+    --role-accent-soft-text: #1e5243;
+    --role-panel-bg: #111111;
+    --role-panel-text: #f4f4f3;
+    --role-panel-accent: #e89872;
+    --role-nav-active-bg: #111111;
     --role-nav-active-text: #ffffff;
-    --role-ring: #ea580c;
+    --role-ring: #2c705c;
 
-    /* TOKEN WARNA SEMANTIK COLORFUL (LIGHT MODE) */
-    --ref-accent-gold: #d97706;
-    --ref-accent-gold-bright: #f59e0b;
-    --ref-accent-gold-soft: #fef3c7;
-    --ref-accent-gold-text: #b45309;
-    --ref-accent-emerald: #059669;
-    --ref-accent-sky: #0284c7;
-    --ref-accent-violet: #7c3aed;
-    --ref-accent-terra: #ea580c;
-    --ref-accent-rose: #e11d48;
-    --ref-accent-teal: #0d9488;
-    --ref-accent-indigo: #4f46e5;
+    /* TOKEN WARNA SEMANTIK (LIGHT MODE — ARSITEKTURAL & EARTHY) */
+    --ref-accent-gold: #c76d45;
+    --ref-accent-gold-bright: #f17c42;
+    --ref-accent-gold-soft: #f9ede6;
+    --ref-accent-gold-text: #9d4e2d;
+    --ref-accent-emerald: #2c705c;
+    --ref-accent-sky: #4e6e85;
+    --ref-accent-violet: #6b5b7b;
+    --ref-accent-terra: #c76d45;
+    --ref-accent-rose: #be3a34;
+    --ref-accent-teal: #2c705c;
+    --ref-accent-indigo: #3f4f63;
 
-    /* TINT BADGE COLORFUL (LIGHT MODE) */
-    --ref-tint-emerald-bg: #ecfdf5;
-    --ref-tint-emerald-border: rgba(16, 185, 129, 0.3);
-    --ref-tint-emerald-text: #047857;
+    /* TINT BADGE (LIGHT MODE) */
+    --ref-tint-emerald-bg: #e6f0ec;
+    --ref-tint-emerald-border: rgba(44, 112, 92, 0.28);
+    --ref-tint-emerald-text: #1e5243;
 
-    --ref-tint-sky-bg: #eff6ff;
-    --ref-tint-sky-border: rgba(14, 165, 233, 0.3);
-    --ref-tint-sky-text: #0369a1;
+    --ref-tint-sky-bg: #ebf1f5;
+    --ref-tint-sky-border: rgba(78, 110, 133, 0.28);
+    --ref-tint-sky-text: #2d4c63;
 
-    --ref-tint-amber-bg: #fffbeb;
-    --ref-tint-amber-border: rgba(245, 158, 11, 0.34);
-    --ref-tint-amber-text: #b45309;
+    --ref-tint-amber-bg: #faf0ea;
+    --ref-tint-amber-border: rgba(199, 109, 69, 0.32);
+    --ref-tint-amber-text: #9a4b29;
 
-    --ref-tint-rose-bg: #fff1f2;
-    --ref-tint-rose-border: rgba(244, 63, 94, 0.3);
-    --ref-tint-rose-text: #be123c;
+    --ref-tint-rose-bg: #fceeed;
+    --ref-tint-rose-border: rgba(190, 58, 52, 0.28);
+    --ref-tint-rose-text: #9b2822;
 
-    --ref-tint-violet-bg: #f5f3ff;
-    --ref-tint-violet-border: rgba(139, 92, 246, 0.3);
-    --ref-tint-violet-text: #6d28d9;
+    --ref-tint-violet-bg: #f2f0f5;
+    --ref-tint-violet-border: rgba(107, 91, 123, 0.26);
+    --ref-tint-violet-text: #4f3f5f;
 
-    --ref-tint-teal-bg: #f0fdfa;
-    --ref-tint-teal-border: rgba(20, 184, 166, 0.3);
-    --ref-tint-teal-text: #0f766e;
+    --ref-tint-teal-bg: #e6f0ec;
+    --ref-tint-teal-border: rgba(44, 112, 92, 0.28);
+    --ref-tint-teal-text: #1e5243;
 
-    --ref-tint-indigo-bg: #eef2ff;
-    --ref-tint-indigo-border: rgba(99, 102, 241, 0.3);
-    --ref-tint-indigo-text: #4338ca;
+    --ref-tint-indigo-bg: #eef0f4;
+    --ref-tint-indigo-border: rgba(63, 79, 99, 0.26);
+    --ref-tint-indigo-text: #2c3a4c;
 
     /* PANEL GELAP & TRACK */
-    --ref-dark-panel: #18191d;
-    --ref-dark-panel-ultra: #101114;
-    --ref-dark-panel-sub: #22252c;
-    --ref-dark-panel-text: #f8f9fa;
-    --ref-dark-panel-muted: #98a0ac;
+    --ref-dark-panel: #111111;
+    --ref-dark-panel-ultra: #0a0a0a;
+    --ref-dark-panel-sub: #1c1c1c;
+    --ref-dark-panel-text: #f4f4f3;
+    --ref-dark-panel-muted: #a1a4a5;
 
-    --ref-track-bg: rgba(20, 21, 24, 0.08);
-    --ref-gauge-track: rgba(20, 21, 24, 0.12);
+    --ref-track-bg: rgba(17, 17, 17, 0.08);
+    --ref-gauge-track: rgba(17, 17, 17, 0.12);
     --ref-stripe-pattern: repeating-linear-gradient(
       -45deg,
-      rgba(20, 21, 24, 0.03),
-      rgba(20, 21, 24, 0.03) 6px,
+      rgba(17, 17, 17, 0.03),
+      rgba(17, 17, 17, 0.03) 6px,
       transparent 6px,
       transparent 14px
     );
 
     /* WARNA GRAFIK BATANG & LINGKARAN GAUGE */
-    --ref-chart-primary: #18191d;
-    --ref-chart-gold: #f59e0b;
-    --ref-chart-emerald: #10b981;
-    --ref-chart-sky: #0ea5e9;
-    --ref-chart-terra: #f97316;
-    --ref-chart-violet: #8b5cf6;
-    --ref-chart-rose: #f43f5e;
+    --ref-chart-primary: #111111;
+    --ref-chart-gold: #c76d45;
+    --ref-chart-emerald: #2c705c;
+    --ref-chart-sky: #597a32;
+    --ref-chart-terra: #c76d45;
+    --ref-chart-violet: #6b5b7b;
+    --ref-chart-rose: #be3a34;
 
-    --ref-gauge-gold: #f59e0b;
-    --ref-gauge-emerald: #10b981;
-    --ref-gauge-sky: #0ea5e9;
-    --ref-gauge-terra: #f97316;
-    --ref-gauge-violet: #8b5cf6;
+    --ref-gauge-gold: #c76d45;
+    --ref-gauge-emerald: #2c705c;
+    --ref-gauge-sky: #597a32;
+    --ref-gauge-terra: #c76d45;
+    --ref-gauge-violet: #6b5b7b;
 
-    /* 4 VARIASI BENTO COLORFUL RINGAN (TIDAK MONOTON) */
-    --bento-0-bg: #fff8f1;
-    --bento-0-border: rgba(234, 88, 12, 0.18);
-    --bento-1-bg: #f4f9ff;
-    --bento-1-border: rgba(14, 165, 233, 0.18);
-    --bento-2-bg: #f2fbf7;
-    --bento-2-border: rgba(16, 185, 129, 0.18);
-    --bento-3-bg: #f8f5ff;
-    --bento-3-border: rgba(139, 92, 246, 0.18);
+    /* 4 VARIASI KARTU BENTO ARSITEKTURAL (PUTIH, STONE, SAGE TEAL, LINEN TERRACOTTA) */
+    --bento-0-bg: #ffffff;
+    --bento-0-border: rgba(17, 17, 17, 0.08);
+    --bento-1-bg: #f4f4f3;
+    --bento-1-border: rgba(17, 17, 17, 0.09);
+    --bento-2-bg: #edf4f1;
+    --bento-2-border: rgba(44, 112, 92, 0.2);
+    --bento-3-bg: #f9f1ec;
+    --bento-3-border: rgba(199, 109, 69, 0.22);
   }
 
   /* ========================================================================
-     1B. FALLBACK DARK ROOT + DARK MODE GURU (OBSIDIAN × VIBRANT ORANGE & COLORFUL)
+     1B. TEMA ADMIN DARK MODE (OBSIDIAN STONE × FOREST TEAL × TERRACOTTA)
      ======================================================================== */
   .dark,
   .dark :root,
-  .dark .edufit-guru-theme {
-    --bg-dashboard: #0c0d10;
-    --card-surface: #15171c;
-    --text-main: #f4f5f7;
-    --text-muted: #98a0ac;
-    --border-color: rgba(255, 255, 255, 0.08);
+  .dark .edufit-admin-theme {
+    --bg-dashboard: #101110;
+    --card-surface: #181918;
+    --text-main: #f4f4f3;
+    --text-muted: #989c9d;
+    --border-color: rgba(255, 255, 255, 0.085);
+    --sidebar-bg: #0c0d0c;
+    --sidebar-icon: #8a8e8f;
+    --sidebar-icon-active: #52b092;
 
-    --ref-canvas-bg: #0c0d10;
+    --ref-canvas-bg: #101110;
     --ref-canvas-gradient: none;
 
-    --ref-card-bg: rgba(21, 23, 28, 0.98);
-    --ref-card-solid: #15171c;
-    --ref-card-secondary: #1b1e25;
-    --ref-card-subtle: #22262f;
-    --ref-border: rgba(255, 255, 255, 0.085);
-    --ref-border-strong: rgba(255, 255, 255, 0.16);
-    --ref-card-border: rgba(255, 255, 255, 0.075);
-    --ref-card-border-strong: rgba(251, 146, 60, 0.34);
+    --ref-card-bg: rgba(24, 25, 24, 0.98);
+    --ref-card-solid: #181918;
+    --ref-card-secondary: #1f201f;
+    --ref-card-subtle: #262726;
+    --ref-border: rgba(255, 255, 255, 0.09);
+    --ref-border-strong: rgba(255, 255, 255, 0.17);
+    --ref-card-border: rgba(255, 255, 255, 0.08);
+    --ref-card-border-strong: rgba(82, 176, 146, 0.34);
     --ref-card-shadow: none;
 
-    --ref-nav-shell: rgba(21, 23, 28, 0.94);
-    --ref-nav-active-bg: #ea580c;
+    --ref-nav-shell: rgba(24, 25, 24, 0.95);
+    --ref-nav-active-bg: #2c705c;
     --ref-nav-active-text: #ffffff;
-    --ref-nav-idle-text: #98a0ac;
+    --ref-nav-idle-text: #989c9d;
 
-    --ref-text: #f4f5f7;
-    --ref-text-primary: #f4f5f7;
-    --ref-text-secondary: #d4d8e0;
-    --ref-text-muted: #98a0ac;
+    --ref-text: #f4f4f3;
+    --ref-text-primary: #f4f4f3;
+    --ref-text-secondary: #d4d6d5;
+    --ref-text-muted: #989c9d;
 
-    /* AKSEN UTAMA GURU DARK */
-    --role-accent: #fb923c;
-    --role-accent-solid: #ea580c;
+    /* AKSEN UTAMA ADMIN DARK */
+    --role-accent: #52b092;
+    --role-accent-solid: #2c705c;
     --role-accent-on-solid: #ffffff;
-    --role-accent-border: rgba(251, 146, 60, 0.34);
-    --role-accent-soft: rgba(234, 88, 12, 0.18);
-    --role-accent-soft-text: #fdba74;
-    --role-panel-bg: #1b1e26;
-    --role-panel-text: #f4f5f7;
-    --role-panel-accent: #fb923c;
-    --role-nav-active-bg: #ea580c;
+    --role-accent-border: rgba(82, 176, 146, 0.34);
+    --role-accent-soft: rgba(44, 112, 92, 0.22);
+    --role-accent-soft-text: #8ad6bc;
+    --role-panel-bg: #1d1f1e;
+    --role-panel-text: #f4f4f3;
+    --role-panel-accent: #e89872;
+    --role-nav-active-bg: #2c705c;
     --role-nav-active-text: #ffffff;
-    --role-ring: #fb923c;
+    --role-ring: #52b092;
 
-    /* TOKEN WARNA SEMANTIK COLORFUL (DARK MODE) */
-    --ref-accent-gold: #fbbf24;
-    --ref-accent-gold-bright: #fcd34d;
-    --ref-accent-gold-soft: rgba(245, 158, 11, 0.18);
-    --ref-accent-gold-text: #fcd34d;
-    --ref-accent-emerald: #34d399;
-    --ref-accent-sky: #38bdf8;
-    --ref-accent-violet: #a78bfa;
-    --ref-accent-terra: #fb923c;
-    --ref-accent-rose: #fb7185;
-    --ref-accent-teal: #2dd4bf;
-    --ref-accent-indigo: #818cf8;
+    /* TOKEN WARNA SEMANTIK (DARK MODE) */
+    --ref-accent-gold: #df865e;
+    --ref-accent-gold-bright: #f19a72;
+    --ref-accent-gold-soft: rgba(199, 109, 69, 0.2);
+    --ref-accent-gold-text: #f3b293;
+    --ref-accent-emerald: #52b092;
+    --ref-accent-sky: #7ba6c2;
+    --ref-accent-violet: #a997bd;
+    --ref-accent-terra: #df865e;
+    --ref-accent-rose: #e6736e;
+    --ref-accent-teal: #52b092;
+    --ref-accent-indigo: #8d9fb5;
 
-    /* TINT BADGE COLORFUL (DARK MODE) */
-    --ref-tint-emerald-bg: rgba(16, 185, 129, 0.16);
-    --ref-tint-emerald-border: rgba(52, 211, 153, 0.32);
-    --ref-tint-emerald-text: #6ee7b7;
+    /* TINT BADGE (DARK MODE) */
+    --ref-tint-emerald-bg: rgba(44, 112, 92, 0.22);
+    --ref-tint-emerald-border: rgba(82, 176, 146, 0.34);
+    --ref-tint-emerald-text: #8ad6bc;
 
-    --ref-tint-sky-bg: rgba(14, 165, 233, 0.16);
-    --ref-tint-sky-border: rgba(56, 189, 248, 0.32);
-    --ref-tint-sky-text: #7dd3fc;
+    --ref-tint-sky-bg: rgba(78, 110, 133, 0.22);
+    --ref-tint-sky-border: rgba(123, 166, 194, 0.32);
+    --ref-tint-sky-text: #a5cbe3;
 
-    --ref-tint-amber-bg: rgba(245, 158, 11, 0.16);
-    --ref-tint-amber-border: rgba(251, 191, 36, 0.34);
-    --ref-tint-amber-text: #fcd34d;
+    --ref-tint-amber-bg: rgba(199, 109, 69, 0.2);
+    --ref-tint-amber-border: rgba(223, 134, 94, 0.34);
+    --ref-tint-amber-text: #f3b293;
 
-    --ref-tint-rose-bg: rgba(244, 63, 94, 0.16);
-    --ref-tint-rose-border: rgba(251, 113, 133, 0.32);
-    --ref-tint-rose-text: #fda4af;
+    --ref-tint-rose-bg: rgba(190, 58, 52, 0.2);
+    --ref-tint-rose-border: rgba(230, 115, 110, 0.34);
+    --ref-tint-rose-text: #f5a6a2;
 
-    --ref-tint-violet-bg: rgba(139, 92, 246, 0.18);
-    --ref-tint-violet-border: rgba(167, 139, 250, 0.34);
-    --ref-tint-violet-text: #c4b5fd;
+    --ref-tint-violet-bg: rgba(107, 91, 123, 0.22);
+    --ref-tint-violet-border: rgba(169, 151, 189, 0.32);
+    --ref-tint-violet-text: #cabbe0;
 
-    --ref-tint-teal-bg: rgba(20, 184, 166, 0.16);
-    --ref-tint-teal-border: rgba(45, 212, 191, 0.32);
-    --ref-tint-teal-text: #5eead4;
+    --ref-tint-teal-bg: rgba(44, 112, 92, 0.22);
+    --ref-tint-teal-border: rgba(82, 176, 146, 0.34);
+    --ref-tint-teal-text: #8ad6bc;
 
-    --ref-tint-indigo-bg: rgba(99, 102, 241, 0.18);
-    --ref-tint-indigo-border: rgba(129, 140, 248, 0.34);
-    --ref-tint-indigo-text: #a5b4fc;
+    --ref-tint-indigo-bg: rgba(63, 79, 99, 0.24);
+    --ref-tint-indigo-border: rgba(141, 159, 181, 0.32);
+    --ref-tint-indigo-text: #b7c6d8;
 
     /* PANEL GELAP & TRACK */
-    --ref-dark-panel: #1b1e26;
-    --ref-dark-panel-ultra: #0e1015;
-    --ref-dark-panel-sub: #242833;
-    --ref-dark-panel-text: #f4f5f7;
-    --ref-dark-panel-muted: #98a0ac;
+    --ref-dark-panel: #1b1d1c;
+    --ref-dark-panel-ultra: #0d0e0d;
+    --ref-dark-panel-sub: #252726;
+    --ref-dark-panel-text: #f4f4f3;
+    --ref-dark-panel-muted: #989c9d;
 
     --ref-track-bg: rgba(255, 255, 255, 0.09);
     --ref-gauge-track: rgba(255, 255, 255, 0.13);
@@ -358,134 +346,32 @@
     );
 
     /* WARNA GRAFIK BATANG & LINGKARAN GAUGE */
-    --ref-chart-primary: #fb923c;
-    --ref-chart-gold: #fbbf24;
-    --ref-chart-emerald: #34d399;
-    --ref-chart-sky: #38bdf8;
-    --ref-chart-terra: #fb923c;
-    --ref-chart-violet: #a78bfa;
-    --ref-chart-rose: #fb7185;
+    --ref-chart-primary: #52b092;
+    --ref-chart-gold: #df865e;
+    --ref-chart-emerald: #52b092;
+    --ref-chart-sky: #85ad55;
+    --ref-chart-terra: #df865e;
+    --ref-chart-violet: #a997bd;
+    --ref-chart-rose: #e6736e;
 
-    --ref-gauge-gold: #fbbf24;
-    --ref-gauge-emerald: #34d399;
-    --ref-gauge-sky: #38bdf8;
-    --ref-gauge-terra: #fb923c;
-    --ref-gauge-violet: #a78bfa;
+    --ref-gauge-gold: #df865e;
+    --ref-gauge-emerald: #52b092;
+    --ref-gauge-sky: #85ad55;
+    --ref-gauge-terra: #df865e;
+    --ref-gauge-violet: #a997bd;
 
-    /* 4 VARIASI BENTO COLORFUL DARK MODE */
-    --bento-0-bg: #1e1814;
-    --bento-0-border: rgba(251, 146, 60, 0.2);
-    --bento-1-bg: #141a22;
-    --bento-1-border: rgba(56, 189, 248, 0.2);
-    --bento-2-bg: #131e1a;
-    --bento-2-border: rgba(52, 211, 153, 0.2);
-    --bento-3-bg: #1a1724;
-    --bento-3-border: rgba(167, 139, 250, 0.2);
+    /* 4 VARIASI BENTO DARK MODE */
+    --bento-0-bg: #181918;
+    --bento-0-border: rgba(255, 255, 255, 0.09);
+    --bento-1-bg: #1e1f1e;
+    --bento-1-border: rgba(255, 255, 255, 0.1);
+    --bento-2-bg: #141f1b;
+    --bento-2-border: rgba(82, 176, 146, 0.24);
+    --bento-3-bg: #211915;
+    --bento-3-border: rgba(223, 134, 94, 0.25);
   }
 
-  /* ========================================================================
-     1C. TEMA ADMIN — EXECUTIVE ROYAL BLUE & EMERALD (LIGHT & DARK MODE)
-     ======================================================================== */
-  .edufit-admin-theme {
-    --edufit-sidebar-offset: 0px;
-    --bg-dashboard: #f2f5f8;
-    --card-surface: #ffffff;
-    --text-main: #111418;
-    --text-muted: #5c6670;
-    --border-color: rgba(17, 20, 24, 0.08);
-    --sidebar-bg: #0f172a;
-    --sidebar-icon: #94a3b8;
-    --sidebar-icon-active: #2563eb;
-
-    --ref-canvas-bg: #f2f5f8;
-    --ref-canvas-gradient: none;
-
-    --ref-card-bg: rgba(255, 255, 255, 0.98);
-    --ref-card-solid: #ffffff;
-    --ref-card-secondary: #f1f4f8;
-    --ref-card-subtle: #edf1f6;
-    --ref-card-border: rgba(17, 20, 24, 0.08);
-    --ref-card-border-strong: rgba(21, 69, 163, 0.28);
-    --ref-card-shadow: 0 8px 24px -8px rgba(17, 20, 24, 0.065);
-
-    --ref-nav-shell: rgba(255, 255, 255, 0.94);
-    --ref-nav-active-bg: #091e4c;
-    --ref-nav-active-text: #ffffff;
-    --ref-nav-idle-text: #525d6b;
-
-    --ref-text: #111418;
-    --ref-text-primary: #111418;
-    --ref-text-secondary: #39434f;
-    --ref-text-muted: #5c6670;
-
-    --role-accent: #1545a3;
-    --role-accent-solid: #1545a3;
-    --role-accent-on-solid: #ffffff;
-    --role-accent-border: rgba(21, 69, 163, 0.28);
-    --role-accent-soft: #eaf1ff;
-    --role-accent-soft-text: #0f3685;
-    --role-panel-bg: #091e4c;
-    --role-panel-text: #f4f7fb;
-    --role-panel-accent: #45cdfc;
-    --role-nav-active-bg: #091e4c;
-    --role-nav-active-text: #ffffff;
-    --role-ring: #2386ea;
-
-    --ref-chart-primary: #091e4c;
-    --ref-chart-gold: #2386ea;
-    --ref-gauge-gold: #2386ea;
-  }
-
-  .dark .edufit-admin-theme {
-    --bg-dashboard: #090b0f;
-    --card-surface: #14171f;
-    --text-main: #f3f5f8;
-    --text-muted: #93a0b0;
-    --border-color: rgba(255, 255, 255, 0.08);
-    --sidebar-bg: #0b0e14;
-    --sidebar-icon: #7a8899;
-    --sidebar-icon-active: #45cdfc;
-
-    --ref-canvas-bg: #090b0f;
-    --ref-canvas-gradient: none;
-
-    --ref-card-bg: rgba(20, 23, 31, 0.98);
-    --ref-card-solid: #14171f;
-    --ref-card-secondary: #1a1f2a;
-    --ref-card-subtle: #202634;
-    --ref-card-border: rgba(255, 255, 255, 0.075);
-    --ref-card-border-strong: rgba(69, 205, 252, 0.32);
-    --ref-card-shadow: none;
-
-    --ref-nav-shell: rgba(20, 23, 31, 0.94);
-    --ref-nav-active-bg: #2386ea;
-    --ref-nav-active-text: #ffffff;
-    --ref-nav-idle-text: #93a0b0;
-
-    --ref-text: #f3f5f8;
-    --ref-text-primary: #f3f5f8;
-    --ref-text-secondary: #cfd7e2;
-    --ref-text-muted: #93a0b0;
-
-    --role-accent: #45cdfc;
-    --role-accent-solid: #2386ea;
-    --role-accent-on-solid: #ffffff;
-    --role-accent-border: rgba(69, 205, 252, 0.32);
-    --role-accent-soft: rgba(35, 134, 234, 0.18);
-    --role-accent-soft-text: #93ddff;
-    --role-panel-bg: #151c2c;
-    --role-panel-text: #f3f5f8;
-    --role-panel-accent: #45cdfc;
-    --role-nav-active-bg: #2386ea;
-    --role-nav-active-text: #ffffff;
-    --role-ring: #45cdfc;
-
-    --ref-chart-primary: #45cdfc;
-    --ref-chart-gold: #2386ea;
-    --ref-gauge-gold: #2386ea;
-  }
-
-  /* FONT TUNGGAL (--font-poppins) */
+  /* TIPOGRAFI NEO-GROTESQUE SERAGAM LANDING & PORTAL ADMIN (--font-dm-sans) */
   html,
   body,
   h1,
@@ -505,17 +391,23 @@
   .font-sans,
   code,
   pre {
-    font-family: var(--font-poppins), sans-serif !important;
+    font-family: var(--font-dm-sans), var(--font-poppins), sans-serif !important;
   }
 
-  /* ANGKA TABULAR RAPI UNTUK KPI, TABEL, & STOPWATCH */
+  /* ANGKA TABULAR RAPI UNTUK KPI & TABEL */
   .font-mono,
   .font-clean-num,
   .tabular-nums,
   .edufit-tabular {
-    font-family: var(--font-poppins), sans-serif !important;
+    font-family: var(--font-dm-sans), var(--font-poppins), sans-serif !important;
     font-variant-numeric: tabular-nums !important;
     font-feature-settings: "tnum" 1;
+  }
+
+  /* PERTAHANKAN POPPINS KHUSUS SIMULATOR HP FLUTTER DI CMS MATERI */
+  .edufit-mobile-preview,
+  .edufit-mobile-preview * {
+    font-family: var(--font-poppins), sans-serif !important;
   }
 
   body {
@@ -528,35 +420,23 @@
     padding-left: 0px !important;
   }
 
-  /* KANVAS POLOS TERKALIBRASI PER ROLE & LANDING PAGE */
-  body:has(.edufit-landing-theme) {
-    background-color: #f5f6f8 !important;
+  /* KANVAS TERKALIBRASI LANDING PAGE & ADMIN */
+  body:has(.rallyo-root) {
+    background-color: #e8e8e6 !important;
     background-image: none !important;
-  }
-  .dark body:has(.edufit-landing-theme) {
-    background-color: #09090b !important;
-    background-image: none !important;
-  }
-
-  body:has(.edufit-guru-theme) {
-    background-color: #f5f3ee !important;
-    background-image: none !important;
-  }
-  .dark body:has(.edufit-guru-theme) {
-    background-color: #0c0d10 !important;
-    background-image: none !important;
+    color: #111111;
   }
 
   body:has(.edufit-admin-theme) {
-    background-color: #f2f5f8 !important;
-    background-image: none !important;
-  }
-  .dark body:has(.edufit-admin-theme) {
-    background-color: #090b0f !important;
+    background-color: #e8e8e6 !important;
     background-image: none !important;
   }
 
-  body:has(.edufit-modal-open) #edufit-top-navbar,
+  .dark body:has(.edufit-admin-theme) {
+    background-color: #101110 !important;
+    background-image: none !important;
+  }
+
   body:has(.edufit-modal-open) #edufit-admin-top-navbar {
     opacity: 0;
     pointer-events: none;
@@ -564,7 +444,7 @@
 }
 
 /* ==========================================================================
-   3. KOMPONEN DESAIN TERPADU EDUFIT (RUANG LEBAR, COLORFUL, & DYNAMIC ISLAND)
+   3. KOMPONEN DESAIN TERPADU EDUFIT ADMIN (SELARAS RALLYO CLUB)
    ========================================================================== */
 @layer components {
   /* KARTU UTAMA & SEKUNDER */
@@ -597,13 +477,14 @@
     color: var(--ref-text-primary);
   }
 
-  /* TACTILE BOUNCE PRESS — HANYA UNTUK ELEMEN INTERAKTIF (BUTTON / LINK) */
+  /* TACTILE BOUNCE PRESS — HANYA UNTUK ELEMEN INTERAKTIF */
   .edufit-tactile {
     transition: transform 175ms cubic-bezier(0.34, 1.56, 0.64, 1),
       opacity 180ms ease,
       background-color 200ms ease,
       border-color 200ms ease;
   }
+
   .edufit-tactile:active {
     transform: scale(0.97);
   }
@@ -634,7 +515,7 @@
     border: 1px solid rgba(255, 255, 255, 0.08);
     color: var(--ref-dark-panel-text);
     border-radius: 24px;
-    box-shadow: 0 14px 32px -12px rgba(15, 24, 20, 0.24);
+    box-shadow: 0 14px 32px -12px rgba(17, 17, 17, 0.24);
   }
 
   .andreas-sky-card,
@@ -701,6 +582,7 @@
     border-bottom: 1.5px solid var(--ref-card-border);
     transition: border-color 0.2s ease;
   }
+
   .edufit-underline-select:hover,
   .edufit-underline-select-active {
     border-bottom-color: var(--role-accent);
@@ -711,12 +593,14 @@
     background-size: 22px 22px;
     opacity: 0.025;
   }
+
   .pattern-millimeter-grid {
     background-image: linear-gradient(currentColor 1px, transparent 1px),
       linear-gradient(90deg, currentColor 1px, transparent 1px);
     background-size: 26px 26px;
     opacity: 0.025;
   }
+
   .pattern-diagonal-stripes {
     background-image: repeating-linear-gradient(
       -45deg,
@@ -728,114 +612,61 @@
     opacity: 0.025;
   }
 
-  /* 4 KARTU BENTO COLORFUL RINGAN */
+  /* 4 KARTU BENTO ARSITEKTURAL BERSIH (TANPA GARIS WARNA DI SISI KIRI) */
   .bento-showcase-0 {
     background-color: var(--bento-0-bg);
     border: 1px solid var(--bento-0-border);
     color: var(--ref-text-primary);
   }
+
   .bento-showcase-1 {
     background-color: var(--bento-1-bg);
     border: 1px solid var(--bento-1-border);
     color: var(--ref-text-primary);
   }
+
   .bento-showcase-2 {
     background-color: var(--bento-2-bg);
     border: 1px solid var(--bento-2-border);
     color: var(--ref-text-primary);
   }
+
   .bento-showcase-3 {
     background-color: var(--bento-3-bg);
     border: 1px solid var(--bento-3-border);
     color: var(--ref-text-primary);
   }
+
   .bento-showcase-selected {
     border-color: var(--role-accent-solid);
     box-shadow: 0 0 0 2px var(--role-ring);
   }
 
-  /* ========================================================================
-     6 WARNA UNIK PER POS UJIAN LIVE TKJI (COLORFUL STATION IDENTITY)
-     Pos 1: Lari 60m (Orange) | Pos 2: Gantung (Sky) | Pos 3: Sit-Up (Violet)
-     Pos 4: Loncat (Emerald) | Pos 5: Lari Jauh (Rose) | Pos 6: IMT (Teal)
-     ======================================================================== */
-  .tkji-pos-1 {
-    background-color: var(--role-accent-soft);
-    border: 1.5px solid var(--role-accent-border);
-    color: var(--role-accent-soft-text);
-  }
-  .tkji-pos-2 {
-    background-color: var(--ref-tint-sky-bg);
-    border: 1.5px solid var(--ref-tint-sky-border);
-    color: var(--ref-tint-sky-text);
-  }
-  .tkji-pos-3 {
-    background-color: var(--ref-tint-violet-bg);
-    border: 1.5px solid var(--ref-tint-violet-border);
-    color: var(--ref-tint-violet-text);
-  }
-  .tkji-pos-4 {
-    background-color: var(--ref-tint-emerald-bg);
-    border: 1.5px solid var(--ref-tint-emerald-border);
-    color: var(--ref-tint-emerald-text);
-  }
-  .tkji-pos-5 {
-    background-color: var(--ref-tint-rose-bg);
-    border: 1.5px solid var(--ref-tint-rose-border);
-    color: var(--ref-tint-rose-text);
-  }
-  .tkji-pos-6 {
-    background-color: var(--ref-tint-teal-bg);
-    border: 1.5px solid var(--ref-tint-teal-border);
-    color: var(--ref-tint-teal-text);
+  /* AKSEN JENJANG HALUS UNTUK KARTU FASE & BENCHMARK */
+  .edufit-grade-10-accent {
+    border-color: rgba(44, 112, 92, 0.24);
   }
 
-  /* STATUS BARIS LIVE ASESMEN */
-  .edufit-status-active {
-    background-color: rgba(245, 158, 11, 0.12);
-    border-left: 5px solid #ea580c;
-  }
-  .dark .edufit-status-active {
-    background-color: rgba(251, 146, 60, 0.14);
-    border-left: 5px solid #fb923c;
-  }
-  .edufit-status-completed {
-    background-color: rgba(16, 185, 129, 0.11);
-    border-left: 5px solid #059669;
-  }
-  .dark .edufit-status-completed {
-    background-color: rgba(16, 185, 129, 0.15);
-    border-left: 5px solid #34d399;
-  }
-  .edufit-status-partial {
-    background-color: rgba(14, 165, 233, 0.1);
-    border-left: 5px solid #0284c7;
-  }
-  .dark .edufit-status-partial {
-    background-color: rgba(56, 189, 248, 0.14);
-    border-left: 5px solid #38bdf8;
-  }
-  .edufit-status-queue {
-    border-left: 5px solid transparent;
+  .edufit-grade-11-accent {
+    border-color: rgba(89, 122, 50, 0.24);
   }
 
-  .animate-border-pulse {
-    animation: edufitBorderPulse 2.2s ease-in-out infinite;
+  .edufit-grade-12-accent {
+    border-color: rgba(199, 109, 69, 0.26);
   }
 
-  /* TRUE MORPHING DYNAMIC ISLAND (#000000 OBSIDIAN CAPSULE) */
+  /* DYNAMIC ISLAND CAPSULE */
   .edufit-di-capsule {
     background: #000000;
     border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow:
-      0 18px 44px -10px rgba(0, 0, 0, 0.65),
+    box-shadow: 0 18px 44px -10px rgba(0, 0, 0, 0.65),
       0 2px 10px rgba(0, 0, 0, 0.45),
       inset 0 1px 0 rgba(255, 255, 255, 0.08);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
 
-  /* KARTU MODULAR (BENCHMARK, HEATMAP, PODIUM) */
+  /* KARTU MODULAR BERSIH */
   .edufit-roster-strip {
     position: relative;
     display: flex;
@@ -845,41 +676,20 @@
     background: var(--ref-card-solid);
     border: 1px solid var(--ref-card-border);
     border-radius: 20px;
-    padding: 1rem 1.25rem 1rem 1.4rem;
+    padding: 1rem 1.25rem;
     overflow: hidden;
-  }
-
-  .edufit-roster-strip::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 12px;
-    bottom: 12px;
-    width: 4px;
-    border-radius: 0 99px 99px 0;
-    background: var(--strip-accent, var(--role-accent-solid));
   }
 
   .edufit-book-card {
     position: relative;
     background: var(--ref-card-solid);
     border: 1px solid var(--ref-card-border);
-    border-radius: 20px;
-    padding: 1.25rem 1.25rem 1.25rem 1.5rem;
+    border-radius: 24px;
+    padding: 1.25rem 1.5rem;
     overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-  }
-
-  .edufit-book-card::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 5px;
-    background: var(--book-spine, var(--role-accent-solid));
   }
 
   .edufit-media-card,
@@ -888,7 +698,7 @@
   .edufit-podium-card {
     background: var(--ref-card-solid);
     border: 1px solid var(--ref-card-border);
-    border-radius: 22px;
+    border-radius: 24px;
     display: flex;
     flex-direction: column;
   }
@@ -904,49 +714,6 @@
     overflow: hidden;
   }
 
-  .edufit-heat-cell {
-    border-radius: 10px;
-    font-variant-numeric: tabular-nums;
-    font-weight: 600;
-    font-size: 12px;
-    text-align: center;
-    padding: 0.45rem 0.5rem;
-    transition: transform 0.15s ease, filter 0.15s ease;
-  }
-  .edufit-heat-cell:hover {
-    transform: scale(1.04);
-    filter: brightness(1.05);
-  }
-  .edufit-heat-high {
-    background: var(--ref-tint-emerald-bg);
-    color: var(--ref-tint-emerald-text);
-  }
-  .edufit-heat-mid {
-    background: var(--ref-tint-amber-bg);
-    color: var(--ref-tint-amber-text);
-  }
-  .edufit-heat-low {
-    background: var(--ref-tint-rose-bg);
-    color: var(--ref-tint-rose-text);
-  }
-  .edufit-heat-empty {
-    background: var(--ref-card-subtle);
-    color: var(--ref-text-muted);
-  }
-
-  .edufit-grade-10-accent {
-    --strip-accent: #ea580c;
-    --book-spine: #ea580c;
-  }
-  .edufit-grade-11-accent {
-    --strip-accent: #0284c7;
-    --book-spine: #0284c7;
-  }
-  .edufit-grade-12-accent {
-    --strip-accent: #7c3aed;
-    --book-spine: linear-gradient(180deg, #ea580c 0%, #7c3aed 100%);
-  }
-
   /* TOMBOL & TAB PILIHAN */
   .seg-btn-active {
     background-color: var(--role-nav-active-bg);
@@ -954,11 +721,13 @@
     border-radius: 9999px;
     opacity: 1;
   }
+
   .seg-btn-idle {
     background-color: transparent;
     color: inherit;
     opacity: 0.7;
   }
+
   .seg-btn-idle:hover {
     opacity: 1;
   }
@@ -973,27 +742,35 @@
   .chart-track-pill {
     background-color: var(--ref-track-bg);
   }
+
   .chart-fill-role {
     background-color: var(--role-accent-solid);
   }
+
   .chart-fill-primary {
     background-color: var(--ref-chart-primary);
   }
+
   .chart-fill-gold {
     background-color: var(--ref-chart-gold);
   }
+
   .chart-fill-emerald {
     background-color: var(--ref-chart-emerald);
   }
+
   .chart-fill-terra {
     background-color: var(--ref-chart-terra);
   }
+
   .chart-fill-sky {
     background-color: var(--ref-chart-sky);
   }
+
   .chart-fill-violet {
     background-color: var(--ref-chart-violet);
   }
+
   .chart-fill-rose {
     background-color: var(--ref-chart-rose);
   }
@@ -1001,68 +778,81 @@
   .gauge-circle-track {
     stroke: var(--ref-gauge-track);
   }
+
   .gauge-circle-role {
     stroke: var(--role-accent-solid);
   }
+
   .gauge-circle-gold {
     stroke: var(--ref-gauge-gold);
   }
+
   .gauge-circle-emerald {
     stroke: var(--ref-gauge-emerald);
   }
+
   .gauge-circle-sky {
     stroke: var(--ref-gauge-sky);
   }
+
   .gauge-circle-terra {
     stroke: var(--ref-gauge-terra);
   }
+
   .gauge-circle-violet {
     stroke: var(--ref-gauge-violet);
   }
 
-  /* BADGE TINT SEMANTIK COLORFUL */
+  /* BADGE TINT SEMANTIK */
   .badge-tint-role {
     background-color: var(--role-accent-soft);
     border: 1px solid var(--role-accent-border);
     color: var(--role-accent-soft-text);
   }
+
   .badge-tint-emerald {
     background-color: var(--ref-tint-emerald-bg);
     border: 1px solid var(--ref-tint-emerald-border);
     color: var(--ref-tint-emerald-text);
   }
+
   .badge-tint-sky {
     background-color: var(--ref-tint-sky-bg);
     border: 1px solid var(--ref-tint-sky-border);
     color: var(--ref-tint-sky-text);
   }
+
   .badge-tint-amber {
     background-color: var(--ref-tint-amber-bg);
     border: 1px solid var(--ref-tint-amber-border);
     color: var(--ref-tint-amber-text);
   }
+
   .badge-tint-rose {
     background-color: var(--ref-tint-rose-bg);
     border: 1px solid var(--ref-tint-rose-border);
     color: var(--ref-tint-rose-text);
   }
+
   .badge-tint-violet {
     background-color: var(--ref-tint-violet-bg);
     border: 1px solid var(--ref-tint-violet-border);
     color: var(--ref-tint-violet-text);
   }
+
   .badge-tint-teal {
     background-color: var(--ref-tint-teal-bg);
     border: 1px solid var(--ref-tint-teal-border);
     color: var(--ref-tint-teal-text);
   }
+
   .badge-tint-indigo {
     background-color: var(--ref-tint-indigo-bg);
     border: 1px solid var(--ref-tint-indigo-border);
     color: var(--ref-tint-indigo-text);
   }
 
-  /* TOMBOL AKSI UTAMA */
+  /* TOMBOL AKSI UTAMA (MATTE BLACK & FOREST TEAL) */
   .btn-role-primary,
   .btn-forest-gold {
     background-color: var(--role-accent-solid);
@@ -1070,11 +860,17 @@
     border-radius: 9999px;
   }
 
+  .btn-role-primary:hover,
+  .btn-forest-gold:hover {
+    filter: brightness(1.06);
+  }
+
   .btn-forest-emerald {
     background-color: var(--role-panel-bg);
     color: var(--role-panel-text);
     border-radius: 9999px;
   }
+
   .dark .btn-forest-emerald {
     background-color: var(--role-accent-solid);
     color: var(--role-accent-on-solid);
@@ -1087,13 +883,13 @@
   }
 
   .btn-sandow-terra {
-    background-color: var(--role-panel-bg);
-    color: var(--role-panel-accent);
+    background-color: #c76d45;
+    color: #ffffff;
     border-radius: 9999px;
   }
 
   /* ========================================================================
-     4. SIMULATOR PREVIEW HP (1:1 EDUFIT MOBILE — CLEAN EDITORIAL)
+     4. SIMULATOR PREVIEW HP (1:1 EDUFIT MOBILE — CMS MATERI, UTUH)
      ======================================================================== */
   .materi-device-stage {
     background: linear-gradient(145deg, #e5eeeb 0%, #dce7e3 100%);
@@ -1105,6 +901,7 @@
     justify-content: center !important;
     padding: 0.75rem !important;
   }
+
   .dark .materi-device-stage {
     background: linear-gradient(145deg, #101916 0%, #0b110f 100%);
   }
@@ -1136,6 +933,7 @@
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
+
   .materi-phone-screen::-webkit-scrollbar {
     display: none;
     width: 0;
@@ -1148,18 +946,22 @@
     max-height: 953px !important;
     border-radius: 3rem;
   }
+
   .materi-viewport-320 {
     width: 100%;
     max-width: 320px;
   }
+
   .materi-viewport-375 {
     width: 100%;
     max-width: 375px;
   }
+
   .materi-viewport-425 {
     width: 100%;
     max-width: 425px;
   }
+
   .materi-viewport-768 {
     width: 100%;
     max-width: 100%;
@@ -1306,541 +1108,206 @@
     background: var(--mp-canvas-wave);
     color: var(--mp-text-main);
   }
+
   .mp-bar {
     background-color: transparent;
     color: var(--mp-text-main);
   }
+
   .mp-card {
     background-color: var(--mp-card);
     color: var(--mp-text-main);
     box-shadow: var(--mp-card-shadow);
     border: none;
   }
+
   .mp-card-sub {
     background-color: var(--mp-card-sub);
     color: var(--mp-text-main);
     border: none;
   }
+
   .mp-input-box {
     background-color: var(--mp-input-bg);
     color: var(--mp-text-main);
     box-shadow: var(--mp-card-shadow);
     border: none;
   }
+
   .mp-hero-adaptive {
     background: var(--mp-hero-bg);
     color: var(--mp-hero-text);
     box-shadow: var(--mp-card-shadow);
     border: none;
   }
+
   .mp-pill-orange {
     background: var(--mp-orange-grad);
     color: #ffffff;
     box-shadow: var(--mp-orange-glow);
     border: none;
   }
+
   .mp-pill-azure {
     background: var(--mp-azure-grad);
     color: #ffffff;
     box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
     border: none;
   }
+
   .mp-pill-idle {
     background-color: var(--mp-card-sub);
     color: var(--mp-text-sub);
     border: none;
   }
+
   .mp-circle-btn {
     background-color: var(--mp-circle-btn-bg);
     color: var(--mp-text-main);
     box-shadow: var(--mp-card-shadow);
     border: none;
   }
+
   .mp-tag-orange {
     background-color: var(--mp-orange-soft);
     color: var(--mp-orange-bright);
     border-radius: 10px;
   }
+
   .mp-tag-azure {
     background-color: var(--mp-azure-soft);
     color: var(--mp-azure-text);
     border-radius: 10px;
   }
+
   .mp-tag-emerald {
     background-color: var(--mp-emerald-soft);
     color: var(--mp-emerald-text);
     border-radius: 10px;
   }
+
   .mp-tag-amber {
     background-color: var(--mp-amber-soft);
     color: var(--mp-amber-text);
     border-radius: 10px;
   }
+
   .mp-tag-rose {
     background-color: var(--mp-rose-soft);
     color: var(--mp-rose);
     border-radius: 10px;
   }
+
   .mp-callout-pemantik {
     background-color: var(--mp-pemantik-bg);
     color: var(--mp-pemantik-text);
     border-left: 3px solid var(--mp-pemantik-bar);
   }
+
   .mp-callout-tips {
     background-color: var(--mp-amber-soft);
     color: var(--mp-text-main);
     border-left: 3px solid var(--mp-amber-text);
   }
+
   .mp-callout-kesimpulan {
     background-color: var(--mp-azure-soft);
     color: var(--mp-text-main);
     border-left: 3px solid var(--mp-azure);
   }
+
   .mp-callout-peringatan {
     background-color: var(--mp-rose-soft);
     color: var(--mp-text-main);
     border-left: 3px solid var(--mp-rose);
   }
+
   .mp-text-main {
     color: var(--mp-text-main);
   }
+
   .mp-text-body {
     color: var(--mp-text-body);
   }
+
   .mp-text-sub {
     color: var(--mp-text-sub);
   }
+
   .mp-text-muted {
     color: var(--mp-text-muted);
   }
+
   .mp-text-orange {
     color: var(--mp-orange-bright);
   }
+
   .mp-text-azure {
     color: var(--mp-azure-text);
   }
+
   .mp-text-emerald {
     color: var(--mp-emerald-text);
   }
+
   .mp-divider-b {
     border-bottom: 1px solid var(--mp-divider);
   }
+
   .mp-divider-t {
     border-top: 1px solid var(--mp-divider);
   }
+
   .mp-divide-y > :not([hidden]) ~ :not([hidden]) {
     border-top: 1px solid var(--mp-divider);
   }
+
   .mp-track-bg {
     background-color: var(--mp-track);
   }
+
   .mp-table-shell {
     background-color: var(--mp-card);
     border: 1px solid var(--mp-divider);
     border-radius: 16px;
     overflow: hidden;
   }
+
   .mp-table-head {
     background-color: var(--mp-table-head-bg);
     color: var(--mp-table-head-text);
   }
+
   .mp-table-row {
     background-color: var(--mp-card);
   }
+
   .mp-table-row:nth-child(even) {
     background-color: var(--mp-table-row-alt);
   }
+
   .mp-bottom-nav {
     background-color: var(--mp-nav-bg);
     border-top: 1px solid var(--mp-divider);
     box-shadow: 0 -8px 24px rgba(17, 17, 20, 0.05);
   }
+
   .mp-bottom-nav-pill {
     background-color: var(--mp-nav-pill-bg);
     color: var(--mp-nav-pill-icon);
   }
+
   .mp-bottom-nav-active-label {
     color: var(--mp-nav-active-label);
   }
+
   .mp-focus-ring {
     box-shadow: 0 0 0 2px var(--mp-orange);
     border-radius: 22px;
   }
+
   .sandow-paragraph-indent {
     text-indent: 1.35rem;
-  }
-
-  /* ========================================================================
-     5. LANDING PAGE — KINETIC AZURE × OBSIDIAN / CLEAN LIGHT
-     ======================================================================== */
-  .edufit-landing-theme {
-    --landing-accent: #2563eb;
-    --landing-accent-bright: #3b82f6;
-    --landing-track: #e2e8f0;
-    --landing-thumb-bg: #2563eb;
-    --landing-thumb-ring: #ffffff;
-    --landing-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .dark .edufit-landing-theme {
-    --landing-accent: #3b82f6;
-    --landing-accent-bright: #60a5fa;
-    --landing-track: rgba(255, 255, 255, 0.14);
-    --landing-thumb-bg: #3b82f6;
-    --landing-thumb-ring: #09090b;
-  }
-
-  .edufit-arch-divider {
-    position: relative;
-    height: 1px;
-    background: rgba(37, 99, 235, 0.34);
-    margin: clamp(22px, 3.2vh, 40px) 0 clamp(26px, 3.8vh, 44px);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .dark .edufit-arch-divider,
-  .edufit-dark-grid .edufit-arch-divider {
-    background: rgba(96, 165, 250, 0.34);
-  }
-
-  .edufit-arch-node {
-    width: 7px;
-    height: 7px;
-    background: #2563eb;
-    display: block;
-    flex-shrink: 0;
-  }
-
-  .dark .edufit-arch-node,
-  .edufit-dark-grid .edufit-arch-node {
-    background: #3b82f6;
-  }
-
-  .edufit-arch-node-mid {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-
-  .edufit-arch-label {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #ffffff;
-    border: 1px solid rgba(37, 99, 235, 0.28);
-    color: #2563eb;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    padding: 5px 16px;
-    border-radius: 999px;
-    white-space: nowrap;
-  }
-
-  .dark .edufit-arch-label {
-    background: #0c0c10;
-    border-color: rgba(96, 165, 250, 0.32);
-    color: #60a5fa;
-  }
-
-  .edufit-dark-grid .edufit-arch-label {
-    background: #09090d;
-    border-color: rgba(255, 255, 255, 0.18);
-    color: #ffffff;
-  }
-
-  .edufit-marquee-track {
-    display: flex;
-    align-items: center;
-    gap: 44px;
-    width: max-content;
-    animation: edufitMarqueeLeft 28s linear infinite;
-  }
-
-  .edufit-marquee-track:hover {
-    animation-play-state: paused;
-  }
-
-  .edufit-app-3d-stage {
-    position: relative;
-    perspective: 1400px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: clamp(10px, 1.5vw, 22px);
-    padding: 30px 12px 24px;
-  }
-
-  .edufit-app-card-3d {
-    width: clamp(154px, 16.5vw, 236px);
-    aspect-ratio: 9 / 19.2;
-    flex-shrink: 0;
-    cursor: pointer;
-    transform-style: preserve-3d;
-    transition: transform 0.6s var(--landing-ease-expo),
-      opacity 0.4s ease,
-      filter 0.4s ease;
-  }
-
-  .edufit-app-card-3d[data-pos="-2"] {
-    transform: rotateY(25deg) translateY(-14px) scale(0.84);
-    opacity: 0.72;
-    z-index: 1;
-  }
-
-  .edufit-app-card-3d[data-pos="-1"] {
-    transform: rotateY(13deg) translateY(14px) scale(0.93);
-    opacity: 0.92;
-    z-index: 3;
-  }
-
-  .edufit-app-card-3d[data-pos="0"] {
-    transform: rotateY(0deg) translateY(-8px) scale(1.04);
-    opacity: 1;
-    z-index: 6;
-    filter: drop-shadow(0 28px 46px rgba(37, 99, 235, 0.24));
-  }
-
-  .edufit-app-card-3d[data-pos="1"] {
-    transform: rotateY(-13deg) translateY(14px) scale(0.93);
-    opacity: 0.92;
-    z-index: 3;
-  }
-
-  .edufit-app-card-3d[data-pos="2"] {
-    transform: rotateY(-25deg) translateY(-14px) scale(0.84);
-    opacity: 0.72;
-    z-index: 1;
-  }
-
-  .edufit-app-card-3d:hover {
-    opacity: 1;
-  }
-
-  @media (max-width: 768px) {
-    .edufit-app-3d-stage {
-      perspective: none;
-      justify-content: flex-start;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      -webkit-overflow-scrolling: touch;
-      gap: 16px;
-      padding: 16px 4px 20px;
-    }
-
-    .edufit-app-card-3d {
-      width: 228px;
-      transform: none !important;
-      opacity: 1 !important;
-      filter: none !important;
-      scroll-snap-align: center;
-    }
-  }
-
-  .edufit-dark-grid {
-    background-color: #09090d;
-    background-image: linear-gradient(
-        to right,
-        rgba(255, 255, 255, 0.04) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        to bottom,
-        rgba(255, 255, 255, 0.04) 1px,
-        transparent 1px
-      );
-    background-size: 64px 64px;
-  }
-
-  .edufit-ambient-glow {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(
-        ellipse 64% 48% at 72% 24%,
-        rgba(37, 99, 235, 0.28) 0%,
-        rgba(29, 78, 216, 0.12) 45%,
-        transparent 75%
-      ),
-      radial-gradient(
-        ellipse 70% 42% at 50% 100%,
-        rgba(59, 130, 246, 0.24) 0%,
-        transparent 72%
-      );
-  }
-
-  .edufit-grain {
-    position: absolute;
-    inset: 0;
-    opacity: 0.11;
-    pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-
-  .edufit-flywheel-grid {
-    position: relative;
-    width: min(516px, 100%);
-    aspect-ratio: 1 / 1;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    gap: 12px;
-  }
-
-  .edufit-flywheel-petal {
-    position: relative;
-    background: linear-gradient(145deg, #2563eb 0%, #1d4ed8 58%, #1e3a8a 100%);
-    color: #ffffff;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    box-shadow: 0 18px 40px rgba(37, 99, 235, 0.22);
-    transition: transform 0.35s var(--landing-ease-expo), filter 0.3s ease;
-  }
-
-  .edufit-flywheel-petal:hover {
-    transform: scale(1.024);
-    filter: brightness(1.08);
-    z-index: 3;
-  }
-
-  .edufit-petal-1 {
-    border-radius: 112px 24px 24px 24px;
-    padding: 32px 34px 36px 34px;
-  }
-  .edufit-petal-2 {
-    border-radius: 24px 112px 24px 24px;
-    padding: 32px 28px 36px 38px;
-  }
-  .edufit-petal-4 {
-    border-radius: 24px 24px 24px 112px;
-    padding: 36px 34px 30px 34px;
-  }
-  .edufit-petal-3 {
-    border-radius: 24px 24px 112px 24px;
-    padding: 36px 28px 30px 38px;
-  }
-
-  .edufit-flywheel-center {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: clamp(92px, 12vw, 118px);
-    height: clamp(92px, 12vw, 118px);
-    border-radius: 50%;
-    background: #ffffff;
-    display: grid;
-    place-items: center;
-    z-index: 6;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
-  }
-
-  .edufit-petal-arrow {
-    position: absolute;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: #ffffff;
-    color: #2563eb;
-    display: grid;
-    place-items: center;
-    z-index: 7;
-    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
-  }
-
-  .edufit-pa-top {
-    top: 23%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-  .edufit-pa-right {
-    top: 50%;
-    right: 23%;
-    transform: translate(50%, -50%);
-  }
-  .edufit-pa-bottom {
-    bottom: 23%;
-    left: 50%;
-    transform: translate(-50%, 50%);
-  }
-  .edufit-pa-left {
-    top: 50%;
-    left: 23%;
-    transform: translate(-50%, -50%);
-  }
-
-  @media (max-width: 640px) {
-    .edufit-flywheel-grid {
-      aspect-ratio: auto;
-      grid-template-columns: 1fr;
-      grid-template-rows: auto;
-      gap: 10px;
-    }
-
-    .edufit-flywheel-petal {
-      border-radius: 22px !important;
-      padding: 22px !important;
-    }
-
-    .edufit-flywheel-center,
-    .edufit-petal-arrow {
-      display: none;
-    }
-  }
-
-  input[type="range"].edufit-landing-slider {
-    -webkit-appearance: none;
-    appearance: none;
-    background: transparent;
-    cursor: pointer;
-    height: 20px;
-  }
-
-  input[type="range"].edufit-landing-slider::-webkit-slider-runnable-track {
-    background: var(--landing-track);
-    height: 6px;
-    border-radius: 999px;
-  }
-
-  input[type="range"].edufit-landing-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    margin-top: -5px;
-    width: 16px;
-    height: 16px;
-    border-radius: 999px;
-    background-color: var(--landing-thumb-bg);
-    border: 2.5px solid var(--landing-thumb-ring);
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  input[type="range"].edufit-landing-slider::-webkit-slider-thumb:hover {
-    transform: scale(1.16);
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.5);
-  }
-
-  input[type="range"].edufit-landing-slider::-moz-range-track {
-    background: var(--landing-track);
-    height: 6px;
-    border-radius: 999px;
-  }
-
-  input[type="range"].edufit-landing-slider::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    border-radius: 999px;
-    background-color: var(--landing-thumb-bg);
-    border: 2.5px solid var(--landing-thumb-ring);
-    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  input[type="range"].edufit-landing-slider::-moz-range-thumb:hover {
-    transform: scale(1.16);
   }
 }
 
@@ -1848,34 +1315,44 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
   .border-hairline {
     border-color: var(--ref-card-border);
   }
+
   .text-role-accent {
     color: var(--role-accent);
   }
+
   .text-emerald-accent {
     color: var(--ref-accent-emerald);
   }
+
   .text-gold-accent {
     color: var(--ref-accent-gold);
   }
+
   .text-sky-accent {
     color: var(--ref-accent-sky);
   }
+
   .text-violet-accent {
     color: var(--ref-accent-violet);
   }
+
   .text-terra-accent {
     color: var(--ref-accent-terra);
   }
+
   .text-rose-accent {
     color: var(--ref-accent-rose);
   }
+
   .text-teal-accent {
     color: var(--ref-accent-teal);
   }

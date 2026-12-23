@@ -1,11 +1,12 @@
 "use client";
 
+import EduFitLogo from "@/components/landing/EduFitLogo";
 import {
   formatRelativeTime,
   isValidStudentReflectionUnit,
 } from "@/lib/edufitRules";
 import { supabase } from "@/lib/supabase";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   Archive,
@@ -54,11 +55,10 @@ export default function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
+  const prefersReduced = useReducedMotion();
   const [mounted, setMounted] = useState(false);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  // 0 = /images/edufit-*.png, 1 = /images/logo-*.png, 2 = fallback tipografi
-  const [logoStage, setLogoStage] = useState<0 | 1 | 2>(0);
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
 
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
@@ -88,10 +88,6 @@ export default function Sidebar({
       );
     }
   }, []);
-
-  useEffect(() => {
-    setLogoStage(0);
-  }, [resolvedTheme]);
 
   useEffect(() => {
     if (typeof isMobileOpen === "boolean") setMobileMenuOpen(isMobileOpen);
@@ -377,19 +373,6 @@ export default function Sidebar({
 
   const isDark = mounted && resolvedTheme === "dark";
 
-  const logoSrc =
-    logoStage === 0
-      ? isDark
-        ? "/images/edufit-putih.png"
-        : "/images/edufit-hitam.png"
-      : isDark
-      ? "/images/logo-putih.png"
-      : "/images/logo-hitam.png";
-
-  const handleLogoError = () => {
-    setLogoStage((prev) => (prev === 0 ? 1 : 2));
-  };
-
   const isLinkActive = (href: string) => {
     if (href === "/admin") return pathname === "/admin";
     return Boolean(pathname?.startsWith(href));
@@ -397,7 +380,7 @@ export default function Sidebar({
 
   return (
     <>
-      {/* 0. KONFIRMASI KELUAR — DIBUNGKUS .edufit-admin-theme AGAR TEMA TIDAK BOCOR */}
+      {/* 0. KONFIRMASI KELUAR */}
       {mounted &&
         typeof document !== "undefined" &&
         createPortal(
@@ -413,10 +396,18 @@ export default function Sidebar({
                 />
 
                 <motion.div
-                  initial={{ opacity: 0, y: 28, scale: 0.97 }}
+                  initial={
+                    prefersReduced
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: 24, scale: 0.97 }
+                  }
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 20, scale: 0.97 }}
-                  transition={{ duration: 0.24, ease: MOBILE_FLUID_EASE }}
+                  exit={
+                    prefersReduced
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: 16, scale: 0.97 }
+                  }
+                  transition={{ duration: 0.22, ease: MOBILE_FLUID_EASE }}
                   onClick={(e) => e.stopPropagation()}
                   className="relative z-10 w-full sm:max-w-[390px] edufit-sheet-modal p-5 sm:p-6"
                 >
@@ -458,7 +449,7 @@ export default function Sidebar({
                       type="button"
                       disabled={isLoggingOut}
                       onClick={confirmSignOut}
-                      className="h-12 rounded-full text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-md cursor-pointer disabled:opacity-50 edufit-tactile"
+                      className="h-12 rounded-full text-xs font-semibold bg-[#be3a34] hover:bg-[#9b2822] text-white shadow-md cursor-pointer disabled:opacity-50 edufit-tactile"
                     >
                       {isLoggingOut ? "Memproses..." : "Ya, Keluar"}
                     </button>
@@ -470,11 +461,11 @@ export default function Sidebar({
           document.body
         )}
 
-      {/* 1. STICKY TOP NAVBAR ADMIN (PURE MERIDIAN MIDNIGHT BLUE) */}
+      {/* 1. STICKY TOP NAVBAR ADMIN (SELARAS RALLYO CLUB STONE × MATTE BLACK × FOREST TEAL) */}
       <header
         ref={headerRef}
         id="edufit-admin-top-navbar"
-        className={`edufit-admin-theme sticky top-0 z-40 w-full bg-[var(--ref-canvas-bg)]/95 backdrop-blur-md border-b border-hairline transition-all duration-300 ease-out will-change-transform ${
+        className={`edufit-admin-theme sticky top-0 z-40 w-full bg-[var(--ref-canvas-bg)]/92 backdrop-blur-md border-b border-hairline transition-all duration-300 ease-out will-change-transform ${
           isHeaderHidden
             ? "-translate-y-full opacity-0 pointer-events-none"
             : "translate-y-0 opacity-100"
@@ -482,35 +473,16 @@ export default function Sidebar({
       >
         <div className="relative w-full max-w-[1600px] mx-auto px-3.5 min-[375px]:px-[22px] sm:px-7 lg:px-10 py-2.5 sm:py-3">
           <div className="flex items-center justify-between gap-2 sm:gap-4">
-            {/* KIRI: LOGO BRAND TERSTANDARDISASI (edufit-*.png -> logo-*.png -> Tipografi) */}
+            {/* KIRI: LOGO ASLI TERSTANDARDISASI (NOL 404, 1:1 DENGAN LANDING & LOGIN) */}
             <Link
               href="/admin"
-              className="flex items-center gap-2 shrink-0 py-0.5 edufit-tactile focus:outline-none"
+              className="flex items-center gap-2.5 shrink-0 py-1 edufit-tactile focus:outline-none"
+              aria-label="EduFit Portal Pengelola"
             >
-              {mounted && logoStage < 2 ? (
-                <div className="flex items-center gap-2.5">
-                  <div className="h-9 min-[375px]:h-10 sm:h-11 w-[112px] min-[375px]:w-[132px] sm:w-[156px] flex items-center overflow-visible">
-                    <img
-                      src={logoSrc}
-                      alt="EduFit"
-                      onError={handleLogoError}
-                      className="h-20 min-[375px]:h-24 sm:h-28 md:h-32 w-auto max-w-none object-contain object-left -ml-1"
-                    />
-                  </div>
-                  <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-lg text-[10px] font-semibold tracking-wider badge-tint-role shrink-0">
-                    Pengelola
-                  </span>
-                </div>
-              ) : (
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-xl min-[375px]:text-2xl sm:text-3xl font-extrabold tracking-tighter">
-                    EduFit<span className="text-role-accent">.</span>
-                  </span>
-                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-lg text-[10px] font-semibold badge-tint-role">
-                    Pengelola
-                  </span>
-                </div>
-              )}
+              <EduFitLogo variant={isDark ? "white" : "black"} size="sm" />
+              <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[10.5px] font-medium badge-tint-role shrink-0">
+                Pengelola
+              </span>
             </Link>
 
             {/* TENGAH: DEK NAVIGASI DESKTOP (8 MENU) */}
@@ -534,11 +506,15 @@ export default function Sidebar({
                       <motion.div
                         layoutId="edufitAdminNavIndicator"
                         className="absolute inset-0 rounded-full bg-[var(--role-nav-active-bg)] shadow-sm"
-                        transition={{
-                          type: "spring",
-                          stiffness: 380,
-                          damping: 32,
-                        }}
+                        transition={
+                          prefersReduced
+                            ? { duration: 0.1 }
+                            : {
+                                type: "spring",
+                                stiffness: 380,
+                                damping: 32,
+                              }
+                        }
                       />
                     )}
                     <IconComp
@@ -554,7 +530,7 @@ export default function Sidebar({
               })}
             </nav>
 
-            {/* KANAN: TOMBOL UTILITAS BULAT 40PX */}
+            {/* KANAN: TOMBOL UTILITAS BULAT */}
             <div className="flex items-center gap-1.5 min-[375px]:gap-2 shrink-0">
               {mounted && (
                 <button
@@ -566,9 +542,13 @@ export default function Sidebar({
                 >
                   <motion.div
                     key={isDark ? "dark-icon" : "light-icon"}
-                    initial={{ rotate: -45, opacity: 0 }}
+                    initial={
+                      prefersReduced
+                        ? { opacity: 0 }
+                        : { rotate: -45, opacity: 0 }
+                    }
                     animate={{ rotate: 0, opacity: 1 }}
-                    transition={{ duration: 0.2 }}
+                    transition={{ duration: 0.18 }}
                   >
                     {isDark ? (
                       <Sun size={15} className="text-role-accent" />
@@ -591,7 +571,7 @@ export default function Sidebar({
               >
                 <Bell size={15} />
                 {recentLogs.length > 0 && (
-                  <span className="w-2 h-2 rounded-full absolute top-2 right-2 chart-fill-role" />
+                  <span className="w-2 h-2 rounded-full absolute top-2 right-2 bg-[#c76d45]" />
                 )}
               </button>
 
@@ -625,10 +605,18 @@ export default function Sidebar({
           <AnimatePresence>
             {notifOpen && (
               <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                initial={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 10, scale: 0.98 }
+                }
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                transition={{ duration: 0.22, ease: MOBILE_FLUID_EASE }}
+                exit={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 6, scale: 0.98 }
+                }
+                transition={{ duration: 0.2, ease: MOBILE_FLUID_EASE }}
                 className="absolute top-full left-3.5 right-3.5 sm:left-auto sm:right-7 lg:right-10 mt-2 sm:w-96 rounded-[24px] p-4 z-50 shadow-2xl edufit-dropdown-menu"
               >
                 <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-hairline">
@@ -723,10 +711,18 @@ export default function Sidebar({
           <AnimatePresence>
             {mobileMenuOpen && (
               <motion.div
-                initial={{ opacity: 0, y: -8, scale: 0.99 }}
+                initial={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: -8, scale: 0.99 }
+                }
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.99 }}
-                transition={{ duration: 0.2, ease: MOBILE_FLUID_EASE }}
+                exit={
+                  prefersReduced
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: -8, scale: 0.99 }
+                }
+                transition={{ duration: 0.18, ease: MOBILE_FLUID_EASE }}
                 className="xl:hidden absolute top-full left-3.5 right-3.5 sm:left-7 sm:right-7 mt-2 p-4 sm:p-5 rounded-[24px] shadow-2xl z-50 max-h-[calc(100vh-5rem)] overflow-y-auto no-scrollbar edufit-dropdown-menu"
               >
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -761,7 +757,7 @@ export default function Sidebar({
                       handleCloseMobileMenu();
                       setLogoutModalOpen(true);
                     }}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer bg-rose-600 text-white hover:bg-rose-700 edufit-tactile shrink-0"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold cursor-pointer bg-[#be3a34] text-white hover:bg-[#9b2822] edufit-tactile shrink-0"
                   >
                     <LogOut size={13} /> Keluar
                   </button>

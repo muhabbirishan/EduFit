@@ -1,0 +1,272 @@
+================================================================================
+FILE: components\auth\LoginPage.tsx
+================================================================================
+"use client";
+
+import { supabase } from "@/lib/supabase";
+import { ArrowLeft, ArrowUpRight, Eye, EyeOff } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import React, { useState } from "react";
+import { toast } from "sonner";
+
+export default function LoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (isLoading) return;
+    setIsLoading(true);
+
+    try {
+      const normalizedEmail = email.trim().toLowerCase();
+
+      // 1. Autentikasi dengan Supabase
+      const { data: authData, error: authError } =
+        await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+
+      if (authError || !authData.user) {
+        throw new Error("Email atau kata sandi salah.");
+      }
+
+      // 2. Verifikasi Role dari tabel user_profiles
+      const { data: profile, error: profileError } = await supabase
+        .from("user_profiles")
+        .select("role")
+        .eq("id", authData.user.id)
+        .maybeSingle();
+
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        throw new Error("Profil pengguna tidak ditemukan.");
+      }
+
+      const role = String(profile.role ?? "")
+        .trim()
+        .toLowerCase();
+
+      // 3. Otorisasi ketat khusus Administrator Web
+      if (role === "admin") {
+        toast.success("Login Berhasil", {
+          description: "Mengarahkan ke Dashboard Administrator...",
+        });
+        router.replace("/admin");
+        return;
+      }
+
+      await supabase.auth.signOut();
+
+      if (role === "guru") {
+        toast.error("Akses Web Khusus Administrator", {
+          description:
+            "Fitur dan akun Guru PJOK kini tersedia melalui Aplikasi Mobile EduFit.",
+        });
+      } else if (role === "siswa") {
+        toast.error("Akses Web Khusus Administrator", {
+          description:
+            "Akun Siswa hanya dapat masuk melalui Aplikasi Mobile EduFit.",
+        });
+      } else {
+        toast.error("Akses Ditolak", {
+          description:
+            "Akun Anda tidak memiliki izin untuk mengakses portal web ini.",
+        });
+      }
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : "Terjadi kesalahan saat login.";
+      toast.error("Gagal Login", { description: message });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="w-full min-h-screen flex flex-col lg:flex-row overflow-x-clip bg-[#f4f1ea] text-[#18181b]">
+      {/* KOLOM KIRI: VISUAL EDITORIAL */}
+      <div className="hidden lg:flex lg:w-1/2 relative bg-[#141413] overflow-hidden">
+        <img
+          src="/images/intro-card.jpg"
+          alt="EduFit Background"
+          className="absolute inset-0 w-full h-full object-cover opacity-65 scale-105"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#141413] via-[#141413]/70 to-black/40" />
+
+        <div className="relative z-10 flex flex-col justify-between p-14 w-full text-white">
+          <Link
+            href="/"
+            className="inline-flex items-center w-fit hover:scale-105 transition-transform"
+          >
+            <img
+              src="/images/logo-putih.png"
+              alt="EduFit"
+              className="h-20 w-auto object-contain drop-shadow-md"
+            />
+          </Link>
+
+          <div className="space-y-6">
+            <div className="border-l-2 border-[#f5c84c] pl-4">
+              <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#f5c84c] block mb-1">
+                Portal Administrator
+              </span>
+              <p className="text-white/80 max-w-md text-sm leading-relaxed">
+                Pusat kendali kurikulum PJOK SMA/SMK, manajemen sekolah mitra,
+                bank soal, bahan ajar, dan analitik kebugaran jasmani terpadu.
+              </p>
+            </div>
+
+            <h2 className="text-5xl xl:text-6xl font-extrabold leading-[0.95] tracking-tight text-white">
+              SISTEM PEMANTAUAN <br />
+              <span className="text-[#f5c84c]">KEBUGARAN CERDAS</span>
+            </h2>
+          </div>
+        </div>
+      </div>
+
+      {/* KOLOM KANAN: FORM LOGIN KHUSUS ADMIN */}
+      <div className="w-full lg:w-1/2 min-h-screen flex flex-col justify-between px-4 py-6 sm:p-12 lg:p-16 relative">
+        <div className="flex items-center justify-between gap-3 w-full max-w-[400px] mx-auto lg:max-w-none">
+          <Link href="/" className="lg:hidden inline-flex items-center shrink-0">
+            <img
+              src="/images/logo-hitam.png"
+              alt="EduFit"
+              className="h-11 sm:h-14 w-auto object-contain"
+            />
+          </Link>
+
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#52525b] hover:text-[#18181b] transition-colors ml-auto py-2"
+          >
+            <ArrowLeft size={15} /> Kembali ke Beranda
+          </Link>
+        </div>
+
+        <div className="w-full max-w-[400px] mx-auto my-auto py-8">
+          <div className="mb-8 sm:mb-10">
+            <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#71717a] mb-2">
+              Otentikasi Portal Web
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-[#18181b] tracking-tight mb-2">
+              Portal Admin
+            </h1>
+            <p className="text-[#52525b] text-sm font-medium leading-relaxed">
+              Masuk menggunakan akun Administrator EduFit Anda.
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="w-full space-y-5">
+            <div className="space-y-2">
+              <label
+                htmlFor="admin-email"
+                className="text-xs font-bold uppercase tracking-wider text-[#52525b] block"
+              >
+                Email Administrator
+              </label>
+              <input
+                id="admin-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@sekolah.edu"
+                required
+                className="w-full px-4 sm:px-5 py-3.5 sm:py-4 bg-white border border-black/10 rounded-2xl text-sm font-medium focus:outline-none focus:border-[#18181b] transition-colors placeholder:text-[#a1a1aa] text-[#18181b]"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="admin-password"
+                  className="text-xs font-bold uppercase tracking-wider text-[#52525b]"
+                >
+                  Kata Sandi
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    toast.info(
+                      "Silakan hubungi Pengelola Sistem Utama untuk mereset kata sandi Administrator."
+                    )
+                  }
+                  className="text-xs font-bold text-[#71717a] hover:text-[#18181b] transition-colors cursor-pointer"
+                >
+                  Lupa sandi?
+                </button>
+              </div>
+              <div className="relative flex items-center">
+                <input
+                  id="admin-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  className="w-full pl-4 sm:pl-5 pr-12 py-3.5 sm:py-4 bg-white border border-black/10 rounded-2xl text-sm font-medium focus:outline-none focus:border-[#18181b] transition-colors placeholder:text-[#a1a1aa] text-[#18181b]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={
+                    showPassword
+                      ? "Sembunyikan kata sandi"
+                      : "Tampilkan kata sandi"
+                  }
+                  className="absolute right-3.5 p-2 text-[#71717a] hover:text-[#18181b] transition-colors cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full min-h-[52px] py-4 bg-[#18181b] text-white font-bold text-xs uppercase tracking-widest rounded-2xl hover:bg-[#f5c84c] hover:text-[#18181b] transition-all disabled:opacity-60 cursor-pointer mt-4 flex items-center justify-center gap-2 shadow-lg"
+            >
+              <span>
+                {isLoading ? "Memverifikasi Akses..." : "Masuk ke Dashboard"}
+              </span>
+              {!isLoading && <ArrowUpRight size={16} />}
+            </button>
+          </form>
+
+          {/* Informasi Akses Mobile untuk Guru & Siswa */}
+          <div className="mt-10 pt-6 border-t border-black/10 flex flex-col min-[375px]:flex-row items-start justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold text-[#18181b] block">
+                Login sebagai Guru PJOK atau Siswa?
+              </span>
+              <p className="text-xs text-[#52525b] mt-0.5 leading-relaxed">
+                Akun Guru PJOK dan Siswa dikhususkan pada Aplikasi Mobile
+                EduFit.
+              </p>
+            </div>
+            <Link
+              href="/#download"
+              className="text-xs font-bold uppercase tracking-wider underline text-[#18181b] hover:text-[#c88a04] shrink-0 pt-0.5"
+            >
+              Unduh APK
+            </Link>
+          </div>
+        </div>
+
+        <div className="w-full max-w-[400px] mx-auto lg:max-w-none flex items-center justify-between text-xs text-[#71717a] font-medium">
+          <span>© 2026 EduFit</span>
+          <span>Kurikulum PJOK SMA/SMK</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
